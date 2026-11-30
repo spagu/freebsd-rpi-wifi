@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# PROVIDE: t29b
+# REQUIRE: FILESYSTEMS
+# KEYWORD: nojail
+
+. /etc/rc.subr
+
+name="t29b"
+start_cmd="t29b_start"
+stop_cmd=":"
+
+t29b_start()
+{
+	/usr/sbin/daemon -f /bin/sh /root/t29b/boottest.sh
+}
+
+load_rc_config $name
+run_rc_command "$1"

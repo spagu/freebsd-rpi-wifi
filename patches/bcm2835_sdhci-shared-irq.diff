@@ -1,0 +1,36 @@
+--- a/sys/arm/broadcom/bcm2835/bcm2835_sdhci.c
++++ b/sys/arm/broadcom/bcm2835/bcm2835_sdhci.c
+@@ -483,8 +483,22 @@
+ bcm_sdhci_read_4(device_t dev, struct sdhci_slot *slot, bus_size_t off)
+ {
+ 	struct bcm_sdhci_softc *sc = device_get_softc(dev);
++	uint32_t val;
+ 
+-	return RD4(sc, off);
++	val = RD4(sc, off);
++	/*
++	 * While the DMA engine owns the data phase, the data interrupts are
++	 * masked in the signal enable register and bcm_sdhci_dma_intr()
++	 * reads them itself.  The status bits still latch.  On the BCM2711
++	 * the interrupt line is shared with the other SDHCI controller, so
++	 * sdhci_generic_intr() also runs while a transfer is in flight; it
++	 * must not see these bits, or it consumes the event the DMA
++	 * callback waits for and the request hangs until its timeout.
++	 */
++	if (off == SDHCI_INT_STATUS && val != 0xffffffff &&
++	    (slot->intmask & DATA_XFER_MASK) == 0)
++		val &= ~DATA_XFER_MASK;
++	return (val);
+ }
+ 
+ static void
+@@ -691,8 +705,7 @@
+ 	 * can continue via DMA, do so.  Otherwise, re-enable interrupts and
+ 	 * return.
+ 	 */
+-	reg = bcm_sdhci_read_4(slot->bus, slot, SDHCI_INT_STATUS) &
+-	    DATA_XFER_MASK;
++	reg = RD4(sc, SDHCI_INT_STATUS) & DATA_XFER_MASK;
+ 	if ((reg & DATA_PENDING_MASK) != 0 &&
+ 	    BCM_SDHCI_SEGSZ_LEFT(slot) >= BCM_SDHCI_BUFFER_SIZE) {
+ 		/* ACK any pending interrupts */

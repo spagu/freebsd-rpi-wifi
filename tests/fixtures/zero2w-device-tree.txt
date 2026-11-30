@@ -1,0 +1,2789 @@
+Node 0x48: 
+  memreserve:
+    1c 00 00 00 04 00 00 00 
+  serial-number:
+    <removed>
+  compatible:
+    72 61 73 70 62 65 72 72 79 70 69 2c 6d 6f 64 65 6c 2d 7a 65 
+    72 6f 2d 32 2d 77 00 62 72 63 6d 2c 62 63 6d 32 38 33 37 00 
+  model:
+    52 61 73 70 62 65 72 72 79 20 50 69 20 5a 65 72 6f 20 32 20 
+    57 20 52 65 76 20 31 2e 30 00 
+    'Raspberry Pi Zero 2 W Rev 1.0'
+  #address-cells:
+    00 00 00 01 
+  #size-cells:
+    00 00 00 01 
+  interrupt-parent:
+    00 00 00 01 
+  Node 0x114: framebuffer@1eaf0000
+    format:
+      61 38 72 38 67 38 62 38 00 
+      'a8r8g8b8'
+    stride:
+      00 00 0a 40 
+    height:
+      00 00 01 a0 
+    width:
+      00 00 02 90 
+    reg:
+      1e af 00 00 00 10 a8 00 
+    compatible:
+      73 69 6d 70 6c 65 2d 66 72 61 6d 65 62 75 66 66 65 72 00 
+      'simple-framebuffer'
+    status:
+      6f 6b 61 79 00 
+      'okay'
+  Node 0x1c4: psci
+    compatible:
+      61 72 6d 2c 70 73 63 69 2d 30 2e 32 00 
+      'arm,psci-0.2'
+    method:
+      73 6d 63 00 
+      'smc'
+  Node 0x200: system
+    linux,serial:
+    <removed>
+    linux,revision:
+      00 90 21 20 
+  Node 0x234: axi
+    Node 0x23c: vc_mem
+      reg:
+        1e c0 00 00 20 00 00 00 c0 00 00 00 
+  Node 0x268: aliases
+    i2c_arm:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 34 30 30 30 00 
+      '/soc/i2c@7e804000'
+    i2c:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 34 30 30 30 00 
+      '/soc/i2c@7e804000'
+    i2c_vc:
+      2f 73 6f 63 2f 69 32 63 30 6d 75 78 2f 69 32 63 40 30 00 
+      '/soc/i2c0mux/i2c@0'
+    serial0:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 30 31 30 30 30 
+      00 
+      '/soc/serial@7e201000'
+    serial1:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 31 35 30 34 30 
+      00 
+      '/soc/serial@7e215040'
+    aux:
+      2f 73 6f 63 2f 61 75 78 40 37 65 32 31 35 30 30 30 00 
+      '/soc/aux@7e215000'
+    sound:
+      2f 73 6f 63 2f 73 6f 75 6e 64 00 
+      '/soc/sound'
+    soc:
+      2f 73 6f 63 00 
+      '/soc'
+    dma:
+      2f 73 6f 63 2f 64 6d 61 40 37 65 30 30 37 30 30 30 00 
+      '/soc/dma@7e007000'
+    intc:
+      2f 73 6f 63 2f 69 6e 74 65 72 72 75 70 74 2d 63 6f 6e 74 72 
+      6f 6c 6c 65 72 40 37 65 30 30 62 32 30 30 00 
+      '/soc/interrupt-controller@7e00b200'
+    watchdog:
+      2f 73 6f 63 2f 77 61 74 63 68 64 6f 67 40 37 65 31 30 30 30 
+      30 30 00 
+      '/soc/watchdog@7e100000'
+    random:
+      2f 73 6f 63 2f 72 6e 67 40 37 65 31 30 34 30 30 30 00 
+      '/soc/rng@7e104000'
+    mailbox:
+      2f 73 6f 63 2f 6d 61 69 6c 62 6f 78 40 37 65 30 30 62 38 38 
+      30 00 
+      '/soc/mailbox@7e00b880'
+    gpio:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 00 
+      '/soc/gpio@7e200000'
+    uart0:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 30 31 30 30 30 
+      00 
+      '/soc/serial@7e201000'
+    uart1:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 31 35 30 34 30 
+      00 
+      '/soc/serial@7e215040'
+    sdhost:
+      2f 73 6f 63 2f 6d 6d 63 40 37 65 32 30 32 30 30 30 00 
+      '/soc/mmc@7e202000'
+    mmc:
+      2f 73 6f 63 2f 6d 6d 63 40 37 65 33 30 30 30 30 30 00 
+      '/soc/mmc@7e300000'
+    mmc1:
+      2f 73 6f 63 2f 6d 6d 63 6e 72 40 37 65 33 30 30 30 30 30 00 
+      '/soc/mmcnr@7e300000'
+    mmc0:
+      2f 73 6f 63 2f 6d 6d 63 40 37 65 32 30 32 30 30 30 00 
+      '/soc/mmc@7e202000'
+    i2s:
+      2f 73 6f 63 2f 69 32 73 40 37 65 32 30 33 30 30 30 00 
+      '/soc/i2s@7e203000'
+    i2c0:
+      2f 73 6f 63 2f 69 32 63 30 6d 75 78 2f 69 32 63 40 30 00 
+      '/soc/i2c0mux/i2c@0'
+    i2c1:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 34 30 30 30 00 
+      '/soc/i2c@7e804000'
+    i2c10:
+      2f 73 6f 63 2f 69 32 63 30 6d 75 78 2f 69 32 63 40 31 00 
+      '/soc/i2c0mux/i2c@1'
+    spi0:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 30 34 30 30 30 00 
+      '/soc/spi@7e204000'
+    spi1:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 31 35 30 38 30 00 
+      '/soc/spi@7e215080'
+    spi2:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 31 35 30 63 30 00 
+      '/soc/spi@7e2150c0'
+    usb:
+      2f 73 6f 63 2f 75 73 62 40 37 65 39 38 30 30 30 30 00 
+      '/soc/usb@7e980000'
+    leds:
+      2f 6c 65 64 73 00 
+      '/leds'
+    fb:
+      2f 73 6f 63 2f 66 62 00 
+      '/soc/fb'
+    thermal:
+      2f 73 6f 63 2f 74 68 65 72 6d 61 6c 40 37 65 32 31 32 30 30 
+      30 00 
+      '/soc/thermal@7e212000'
+    axiperf:
+      2f 73 6f 63 2f 61 78 69 70 65 72 66 00 
+      '/soc/axiperf'
+    i2c2:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 35 30 30 30 00 
+      '/soc/i2c@7e805000'
+  Node 0x694: chosen
+    fixup-applied:
+    u-boot,version:
+      32 30 32 35 2e 30 34 00 
+      '2025.04'
+    user-warnings:
+      46 61 69 6c 65 64 20 74 6f 20 6f 70 65 6e 20 63 6f 6d 6d 61 
+      6e 64 20 6c 69 6e 65 20 66 69 6c 65 20 27 63 6d 64 6c 69 6e 
+      65 2e 74 78 74 27 0a 
+    rng-seed:
+    <removed>
+    kaslr-seed:
+    <removed>
+    os_prefix:
+    overlay_prefix:
+      6f 76 65 72 6c 61 79 73 2f 
+    rpi-boardrev-ext:
+      00 00 00 00 
+    log:
+      1f f8 00 00 00 08 00 00 
+    bootargs:
+    <removed>
+    phandle:
+      00 00 00 33 
+    Node 0x920: bootloader
+      boot-mode:
+        00 00 00 01 
+      tryboot:
+        00 00 00 00 
+      rsts:
+        00 00 10 00 
+      partition:
+        00 00 00 00 
+  Node 0x978: reserved-memory
+    #address-cells:
+      00 00 00 01 
+    #size-cells:
+      00 00 00 01 
+    ranges:
+    phandle:
+      00 00 00 35 
+    Node 0x9c8: linux,cma
+      compatible:
+        73 68 61 72 65 64 2d 64 6d 61 2d 70 6f 6f 6c 00 
+        'shared-dma-pool'
+      size:
+        04 00 00 00 
+      reusable:
+      linux,cma-default:
+      phandle:
+        00 00 00 36 
+  Node 0xa34: thermal-zones
+    Node 0xa48: cpu-thermal
+      polling-delay-passive:
+        00 00 00 00 
+      polling-delay:
+        00 00 03 e8 
+      thermal-sensors:
+        00 00 00 02 
+      coefficients:
+        ff ff fd e6 00 06 49 60 
+      phandle:
+        00 00 00 37 
+      Node 0xaac: trips
+        phandle:
+          00 00 00 38 
+        Node 0xac8: cpu-crit
+          temperature:
+            00 01 ad b0 
+          hysteresis:
+            00 00 00 00 
+          type:
+            63 72 69 74 69 63 61 6c 00 
+            'critical'
+      Node 0xb18: cooling-maps
+        phandle:
+          00 00 00 39 
+  Node 0xb48: soc
+    compatible:
+      73 69 6d 70 6c 65 2d 62 75 73 00 
+      'simple-bus'
+    #address-cells:
+      00 00 00 01 
+    #size-cells:
+      00 00 00 01 
+    ranges:
+      7e 00 00 00 3f 00 00 00 01 00 00 00 40 00 00 00 40 00 00 00 
+      00 00 10 00 
+    dma-ranges:
+      c0 00 00 00 00 00 00 00 3f 00 00 00 
+    phandle:
+      00 00 00 3a 
+    Node 0xbd4: txp@7e004000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 74 78 70 00 
+        'brcm,bcm2835-txp'
+      reg:
+        7e 00 40 00 00 00 00 20 
+      interrupts:
+        00 00 00 01 00 00 00 0b 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 3b 
+    Node 0xc5c: cprman@7e101000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 63 70 72 6d 61 6e 00 
+        'brcm,bcm2835-cprman'
+      #clock-cells:
+        00 00 00 01 
+      reg:
+        7e 10 10 00 00 00 20 00 
+      clocks:
+        00 00 00 03 00 00 00 04 00 00 00 00 00 00 00 04 00 00 00 01 
+        00 00 00 04 00 00 00 02 00 00 00 05 00 00 00 00 00 00 00 05 
+        00 00 00 01 00 00 00 05 00 00 00 02 
+      firmware:
+        00 00 00 06 
+      phandle:
+        00 00 00 08 
+    Node 0xd18: mailbox@7e00b880
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 6d 62 6f 78 00 
+        'brcm,bcm2835-mbox'
+      reg:
+        7e 00 b8 80 00 00 00 40 
+      interrupts:
+        00 00 00 00 00 00 00 01 
+      #mbox-cells:
+        00 00 00 00 
+      phandle:
+        00 00 00 1e 
+    Node 0xd9c: gpio@7e200000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 67 70 69 6f 00 
+        'brcm,bcm2835-gpio'
+      reg:
+        7e 20 00 00 00 00 00 b4 
+      interrupts:
+        00 00 00 02 00 00 00 11 00 00 00 02 00 00 00 12 
+      gpio-controller:
+      #gpio-cells:
+        00 00 00 02 
+      interrupt-controller:
+      #interrupt-cells:
+        00 00 00 02 
+      gpio-ranges:
+        00 00 00 07 00 00 00 00 00 00 00 00 00 00 00 36 
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      gpio-line-names:
+        49 44 5f 53 44 41 00 49 44 5f 53 43 4c 00 53 44 41 31 00 53 
+        43 4c 31 00 47 50 49 4f 5f 47 43 4c 4b 00 47 50 49 4f 35 00 
+        47 50 49 4f 36 00 53 50 49 5f 43 45 31 5f 4e 00 53 50 49 5f 
+        43 45 30 5f 4e 00 53 50 49 5f 4d 49 53 4f 00 53 50 49 5f 4d 
+        4f 53 49 00 53 50 49 5f 53 43 4c 4b 00 47 50 49 4f 31 32 00 
+        47 50 49 4f 31 33 00 54 58 44 31 00 52 58 44 31 00 47 50 49 
+        4f 31 36 00 47 50 49 4f 31 37 00 47 50 49 4f 31 38 00 47 50 
+        49 4f 31 39 00 47 50 49 4f 32 30 00 47 50 49 4f 32 31 00 47 
+        50 49 4f 32 32 00 47 50 49 4f 32 33 00 47 50 49 4f 32 34 00 
+        47 50 49 4f 32 35 00 47 50 49 4f 32 36 00 47 50 49 4f 32 37 
+        00 48 44 4d 49 5f 48 50 44 5f 4e 00 53 54 41 54 55 53 5f 4c 
+        45 44 5f 4e 00 43 54 53 30 00 52 54 53 30 00 54 58 44 30 00 
+        52 58 44 30 00 53 44 31 5f 43 4c 4b 00 53 44 31 5f 43 4d 44 
+        00 53 44 31 5f 44 41 54 41 30 00 53 44 31 5f 44 41 54 41 31 
+        00 53 44 31 5f 44 41 54 41 32 00 53 44 31 5f 44 41 54 41 33 
+        00 43 41 4d 5f 47 50 49 4f 31 00 57 4c 5f 4f 4e 00 42 54 5f 
+        4f 4e 00 57 49 46 49 5f 43 4c 4b 00 53 44 41 30 00 53 43 4c 
+        30 00 53 4d 50 53 5f 53 43 4c 00 53 4d 50 53 5f 53 44 41 00 
+        53 44 5f 43 4c 4b 5f 52 00 53 44 5f 43 4d 44 5f 52 00 53 44 
+        5f 44 41 54 41 30 5f 52 00 53 44 5f 44 41 54 41 31 5f 52 00 
+        53 44 5f 44 41 54 41 32 5f 52 00 53 44 5f 44 41 54 41 33 5f 
+        52 00 
+      phandle:
+        00 00 00 07 
+      Node 0x102c: mmc_pins
+        phandle:
+          00 00 00 92 
+        brcm,pull:
+          00 00 00 00 00 00 00 02 00 00 00 02 00 00 00 02 00 00 00 02 
+          00 00 00 02 
+        brcm,function:
+          00 00 00 07 
+        brcm,pins:
+          00 00 00 30 00 00 00 31 00 00 00 32 00 00 00 33 00 00 00 34 
+          00 00 00 35 
+      Node 0x10a8: dpi_gpio0
+        brcm,pins:
+          00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 
+          00 00 00 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 09 
+          00 00 00 0a 00 00 00 0b 00 00 00 0c 00 00 00 0d 00 00 00 0e 
+          00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 12 00 00 00 13 
+          00 00 00 14 00 00 00 15 00 00 00 16 00 00 00 17 00 00 00 18 
+          00 00 00 19 00 00 00 1a 00 00 00 1b 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 3c 
+      Node 0x1158: emmc_gpio22
+        brcm,pins:
+          00 00 00 16 00 00 00 17 00 00 00 18 00 00 00 19 00 00 00 1a 
+          00 00 00 1b 
+        brcm,function:
+          00 00 00 07 
+        phandle:
+          00 00 00 3d 
+      Node 0x11b0: emmc_gpio34
+        brcm,pins:
+          00 00 00 22 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 
+          00 00 00 27 
+        brcm,function:
+          00 00 00 07 
+        brcm,pull:
+          00 00 00 00 00 00 00 02 00 00 00 02 00 00 00 02 00 00 00 02 
+          00 00 00 02 
+        phandle:
+          00 00 00 3e 
+      Node 0x122c: emmc_gpio48
+        brcm,pins:
+          00 00 00 30 00 00 00 31 00 00 00 32 00 00 00 33 00 00 00 34 
+          00 00 00 35 
+        brcm,function:
+          00 00 00 07 
+        phandle:
+          00 00 00 13 
+      Node 0x1284: gpclk0_gpio4
+        brcm,pins:
+          00 00 00 04 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 3f 
+      Node 0x12cc: gpclk1_gpio5
+        brcm,pins:
+          00 00 00 05 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 40 
+      Node 0x1314: gpclk1_gpio42
+        brcm,pins:
+          00 00 00 2a 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 41 
+      Node 0x135c: gpclk1_gpio44
+        brcm,pins:
+          00 00 00 2c 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 42 
+      Node 0x13a4: gpclk2_gpio6
+        brcm,pins:
+          00 00 00 06 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 43 
+      Node 0x13ec: gpclk2_gpio43
+        brcm,pins:
+          00 00 00 2b 
+        brcm,function:
+          00 00 00 04 
+        brcm,pull:
+          00 00 00 00 
+        phandle:
+          00 00 00 44 
+      Node 0x1444: i2c0_gpio0
+        brcm,pins:
+          00 00 00 00 00 00 00 01 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 1c 
+      Node 0x148c: i2c0_gpio28
+        brcm,pins:
+          00 00 00 1c 00 00 00 1d 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 45 
+      Node 0x14d4: i2c0_gpio44
+        brcm,pins:
+          00 00 00 2c 00 00 00 2d 
+        brcm,function:
+          00 00 00 05 
+        phandle:
+          00 00 00 1d 
+      Node 0x151c: i2c1_gpio2
+        brcm,pins:
+          00 00 00 02 00 00 00 03 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 46 
+      Node 0x1564: i2c1_gpio44
+        brcm,pins:
+          00 00 00 2c 00 00 00 2d 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 47 
+      Node 0x15ac: jtag_gpio22
+        brcm,pins:
+          00 00 00 16 00 00 00 17 00 00 00 18 00 00 00 19 00 00 00 1a 
+          00 00 00 1b 
+        brcm,function:
+          00 00 00 03 
+        phandle:
+          00 00 00 48 
+      Node 0x1604: pcm_gpio18
+        brcm,pins:
+          00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 49 
+      Node 0x1654: pcm_gpio28
+        brcm,pins:
+          00 00 00 1c 00 00 00 1d 00 00 00 1e 00 00 00 1f 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 4a 
+      Node 0x16a4: sdhost_gpio48
+        brcm,pins:
+          00 00 00 30 00 00 00 31 00 00 00 32 00 00 00 33 00 00 00 34 
+          00 00 00 35 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 0c 
+      Node 0x1700: spi0_gpio7
+        brcm,pins:
+          00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0a 00 00 00 0b 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 4b 
+      Node 0x1754: spi0_gpio35
+        brcm,pins:
+          00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00 27 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 4c 
+      Node 0x17a8: spi1_gpio16
+        brcm,pins:
+          00 00 00 10 00 00 00 11 00 00 00 12 00 00 00 13 00 00 00 14 
+          00 00 00 15 
+        brcm,function:
+          00 00 00 03 
+        phandle:
+          00 00 00 4d 
+      Node 0x1800: spi2_gpio40
+        brcm,pins:
+          00 00 00 28 00 00 00 29 00 00 00 2a 00 00 00 2b 00 00 00 2c 
+          00 00 00 2d 
+        brcm,function:
+          00 00 00 03 
+        phandle:
+          00 00 00 4e 
+      Node 0x1858: uart0_gpio14
+        brcm,pins:
+          00 00 00 0e 00 00 00 0f 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 4f 
+      Node 0x18a4: uart0_ctsrts_gpio16
+        brcm,pins:
+          00 00 00 10 00 00 00 11 
+        brcm,function:
+          00 00 00 07 
+        phandle:
+          00 00 00 50 
+      Node 0x18f4: uart0_ctsrts_gpio30
+        brcm,pins:
+          00 00 00 1e 00 00 00 1f 
+        brcm,function:
+          00 00 00 07 
+        brcm,pull:
+          00 00 00 02 00 00 00 00 
+        phandle:
+          00 00 00 51 
+      Node 0x1958: uart0_gpio32
+        brcm,pins:
+          00 00 00 20 00 00 00 21 
+        brcm,function:
+          00 00 00 07 
+        brcm,pull:
+          00 00 00 00 00 00 00 02 
+        phandle:
+          00 00 00 52 
+      Node 0x19b8: uart0_gpio36
+        brcm,pins:
+          00 00 00 24 00 00 00 25 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 53 
+      Node 0x1a04: uart0_ctsrts_gpio38
+        brcm,pins:
+          00 00 00 26 00 00 00 27 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 54 
+      Node 0x1a54: uart1_gpio14
+        brcm,pins:
+          00 00 00 0e 00 00 00 0f 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 55 
+      Node 0x1aa0: uart1_ctsrts_gpio16
+        brcm,pins:
+          00 00 00 10 00 00 00 11 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 56 
+      Node 0x1af0: uart1_gpio32
+        brcm,pins:
+          00 00 00 20 00 00 00 21 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 57 
+      Node 0x1b3c: uart1_ctsrts_gpio30
+        brcm,pins:
+          00 00 00 1e 00 00 00 1f 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 58 
+      Node 0x1b8c: uart1_gpio40
+        brcm,pins:
+          00 00 00 28 00 00 00 29 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 59 
+      Node 0x1bd8: uart1_ctsrts_gpio42
+        brcm,pins:
+          00 00 00 2a 00 00 00 2b 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 5a 
+      Node 0x1c28: i2c_slave_gpio18
+        brcm,pins:
+          00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 
+        brcm,function:
+          00 00 00 07 
+        phandle:
+          00 00 00 5b 
+      Node 0x1c80: jtag_gpio4
+        brcm,pins:
+          00 00 00 04 00 00 00 05 00 00 00 06 00 00 00 0c 00 00 00 0d 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 5c 
+      Node 0x1cd4: pwm0_gpio12
+        brcm,pins:
+          00 00 00 0c 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 5d 
+      Node 0x1d18: pwm0_gpio18
+        brcm,pins:
+          00 00 00 12 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 5e 
+      Node 0x1d5c: pwm0_gpio40
+        brcm,pins:
+          00 00 00 28 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 5f 
+      Node 0x1da0: pwm1_gpio13
+        brcm,pins:
+          00 00 00 0d 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 60 
+      Node 0x1de4: pwm1_gpio19
+        brcm,pins:
+          00 00 00 13 
+        brcm,function:
+          00 00 00 02 
+        phandle:
+          00 00 00 61 
+      Node 0x1e28: pwm1_gpio41
+        brcm,pins:
+          00 00 00 29 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 62 
+      Node 0x1e6c: pwm1_gpio45
+        brcm,pins:
+          00 00 00 2d 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 63 
+      Node 0x1eb0: dpi_18bit_cpadhi_gpio0
+        brcm,pins:
+          00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 
+          00 00 00 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 09 
+          00 00 00 0c 00 00 00 0d 00 00 00 0e 00 00 00 0f 00 00 00 10 
+          00 00 00 11 00 00 00 14 00 00 00 15 00 00 00 16 00 00 00 17 
+          00 00 00 18 00 00 00 19 
+        brcm,function:
+          00 00 00 06 
+        brcm,pull:
+          00 00 00 00 
+        phandle:
+          00 00 00 64 
+      Node 0x1f64: dpi_18bit_cpadhi_gpio2
+        brcm,pins:
+          00 00 00 02 00 00 00 03 00 00 00 04 00 00 00 05 00 00 00 06 
+          00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0c 00 00 00 0d 
+          00 00 00 0e 00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 14 
+          00 00 00 15 00 00 00 16 00 00 00 17 00 00 00 18 00 00 00 19 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 65 
+      Node 0x2000: dpi_18bit_gpio0
+        brcm,pins:
+          00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 
+          00 00 00 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 09 
+          00 00 00 0a 00 00 00 0b 00 00 00 0c 00 00 00 0d 00 00 00 0e 
+          00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 12 00 00 00 13 
+          00 00 00 14 00 00 00 15 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 66 
+      Node 0x209c: dpi_18bit_gpio2
+        brcm,pins:
+          00 00 00 02 00 00 00 03 00 00 00 04 00 00 00 05 00 00 00 06 
+          00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0a 00 00 00 0b 
+          00 00 00 0c 00 00 00 0d 00 00 00 0e 00 00 00 0f 00 00 00 10 
+          00 00 00 11 00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 67 
+      Node 0x2130: dpi_16bit_gpio0
+        brcm,pins:
+          00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 
+          00 00 00 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 09 
+          00 00 00 0a 00 00 00 0b 00 00 00 0c 00 00 00 0d 00 00 00 0e 
+          00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 12 00 00 00 13 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 68 
+      Node 0x21c4: dpi_16bit_gpio2
+        brcm,pins:
+          00 00 00 02 00 00 00 03 00 00 00 04 00 00 00 05 00 00 00 06 
+          00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0a 00 00 00 0b 
+          00 00 00 0c 00 00 00 0d 00 00 00 0e 00 00 00 0f 00 00 00 10 
+          00 00 00 11 00 00 00 12 00 00 00 13 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 69 
+      Node 0x2250: dpi_16bit_cpadhi_gpio0
+        brcm,pins:
+          00 00 00 00 00 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 
+          00 00 00 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 0c 
+          00 00 00 0d 00 00 00 0e 00 00 00 0f 00 00 00 10 00 00 00 11 
+          00 00 00 14 00 00 00 15 00 00 00 16 00 00 00 17 00 00 00 18 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 6a 
+      Node 0x22ec: dpi_16bit_cpadhi_gpio2
+        brcm,pins:
+          00 00 00 02 00 00 00 03 00 00 00 04 00 00 00 05 00 00 00 06 
+          00 00 00 07 00 00 00 08 00 00 00 0c 00 00 00 0d 00 00 00 0e 
+          00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 14 00 00 00 15 
+          00 00 00 16 00 00 00 17 00 00 00 18 
+        brcm,function:
+          00 00 00 06 
+        phandle:
+          00 00 00 6b 
+      Node 0x2380: gpioout
+        brcm,pins:
+          00 00 00 06 
+        brcm,function:
+          00 00 00 01 
+        phandle:
+          00 00 00 6c 
+      Node 0x23c0: alt0
+        brcm,pins:
+          00 00 00 04 00 00 00 05 00 00 00 07 00 00 00 08 00 00 00 09 
+          00 00 00 0a 00 00 00 0b 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 6d 
+      Node 0x2418: spi0_pins
+        brcm,pins:
+          00 00 00 09 00 00 00 0a 00 00 00 0b 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 0e 
+      Node 0x2464: spi0_cs_pins
+        brcm,pins:
+          00 00 00 08 00 00 00 07 
+        brcm,function:
+          00 00 00 01 
+        phandle:
+          00 00 00 0f 
+      Node 0x24b0: i2c0
+        brcm,pins:
+          00 00 00 00 00 00 00 01 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 6e 
+      Node 0x24f4: i2c1
+        brcm,pins:
+          00 00 00 02 00 00 00 03 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 14 
+      Node 0x2538: i2s
+        brcm,pins:
+          00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 
+        brcm,function:
+          00 00 00 04 
+        phandle:
+          00 00 00 0d 
+      Node 0x2580: sdio_pins
+        brcm,pins:
+          00 00 00 22 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 
+          00 00 00 27 
+        brcm,function:
+          00 00 00 07 
+        brcm,pull:
+          00 00 00 00 00 00 00 02 00 00 00 02 00 00 00 02 00 00 00 02 
+          00 00 00 02 
+        phandle:
+          00 00 00 1a 
+      Node 0x25fc: bt_pins
+        brcm,pins:
+        brcm,function:
+        brcm,pull:
+        phandle:
+          00 00 00 0a 
+      Node 0x2640: uart0_pins
+        brcm,pins:
+        brcm,function:
+        brcm,pull:
+        phandle:
+          00 00 00 09 
+      Node 0x2688: uart1_pins
+        brcm,pins:
+        brcm,function:
+        brcm,pull:
+        phandle:
+          00 00 00 12 
+      Node 0x26d0: audio_pins
+        brcm,pins:
+        brcm,function:
+        phandle:
+          00 00 00 1f 
+    Node 0x2710: serial@7e201000
+      compatible:
+        61 72 6d 2c 70 6c 30 31 31 00 61 72 6d 2c 70 72 69 6d 65 63 
+        65 6c 6c 00 
+      reg:
+        7e 20 10 00 00 00 02 00 
+      interrupts:
+        00 00 00 02 00 00 00 19 
+      clocks:
+        00 00 00 08 00 00 00 13 00 00 00 08 00 00 00 14 
+      clock-names:
+        75 61 72 74 63 6c 6b 00 61 70 62 5f 70 63 6c 6b 00 
+      arm,primecell-periphid:
+        00 24 10 11 
+      cts-event-workaround:
+      skip-init:
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 09 
+      status:
+        6f 6b 61 79 00 
+        'okay'
+      phandle:
+        00 00 00 25 
+      Node 0x281c: bluetooth
+        compatible:
+          62 72 63 6d 2c 62 63 6d 34 33 34 33 38 2d 62 74 00 
+          'brcm,bcm43438-bt'
+        max-speed:
+          00 2d c6 c0 
+        shutdown-gpios:
+          00 00 00 07 00 00 00 2a 00 00 00 00 
+        status:
+          64 69 73 61 62 6c 65 64 00 
+          'disabled'
+        phandle:
+          00 00 00 32 
+    Node 0x28a4: mmc@7e202000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 73 64 68 6f 73 74 00 
+        'brcm,bcm2835-sdhost'
+      reg:
+        7e 20 20 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 18 
+      clocks:
+        00 00 00 08 00 00 00 14 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      dmas:
+        00 00 00 0b 20 00 00 0d 
+      dma-names:
+        72 78 2d 74 78 00 
+        'rx-tx'
+      bus-width:
+        00 00 00 04 
+      brcm,overclock-50:
+        00 00 00 00 
+      brcm,pio-limit:
+        00 00 00 01 
+      firmware:
+        00 00 00 06 
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 0c 
+      phandle:
+        00 00 00 2d 
+    Node 0x29cc: i2s@7e203000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 69 32 73 00 
+        'brcm,bcm2835-i2s'
+      reg:
+        7e 20 30 00 00 00 00 24 
+      clocks:
+        00 00 00 08 00 00 00 1f 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      dmas:
+        00 00 00 0b 00 00 00 02 00 00 00 0b 00 00 00 03 
+      dma-names:
+        74 78 00 72 78 00 
+      #sound-dai-cells:
+        00 00 00 00 
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 0d 
+      phandle:
+        00 00 00 27 
+    Node 0x2ab8: spi@7e204000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 73 70 69 00 
+        'brcm,bcm2835-spi'
+      reg:
+        7e 20 40 00 00 00 02 00 
+      interrupts:
+        00 00 00 02 00 00 00 16 
+      clocks:
+        00 00 00 08 00 00 00 14 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      status:
+        6f 6b 61 79 00 
+        'okay'
+      dmas:
+        00 00 00 0b 00 00 00 06 00 00 00 0b 00 00 00 07 
+      dma-names:
+        74 78 00 72 78 00 
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 0e 00 00 00 0f 
+      cs-gpios:
+        00 00 00 07 00 00 00 08 00 00 00 01 00 00 00 07 00 00 00 07 
+        00 00 00 01 
+      phandle:
+        00 00 00 28 
+      Node 0x2be8: spidev@0
+        compatible:
+          73 70 69 64 65 76 00 
+          'spidev'
+        reg:
+          00 00 00 00 
+        #address-cells:
+          00 00 00 01 
+        #size-cells:
+          00 00 00 00 
+        spi-max-frequency:
+          07 73 59 40 
+        phandle:
+          00 00 00 6f 
+      Node 0x2c60: spidev@1
+        compatible:
+          73 70 69 64 65 76 00 
+          'spidev'
+        reg:
+          00 00 00 01 
+        #address-cells:
+          00 00 00 01 
+        #size-cells:
+          00 00 00 00 
+        spi-max-frequency:
+          07 73 59 40 
+        phandle:
+          00 00 00 70 
+    Node 0x2cdc: i2c@7e205000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 69 32 63 00 
+        'brcm,bcm2835-i2c'
+      reg:
+        7e 20 50 00 00 00 02 00 
+      interrupts:
+        00 00 00 02 00 00 00 15 
+      clocks:
+        00 00 00 08 00 00 00 14 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      clock-frequency:
+        00 01 86 a0 
+      phandle:
+        00 00 00 1b 
+    Node 0x2da8: dpi@7e208000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 64 70 69 00 
+        'brcm,bcm2835-dpi'
+      reg:
+        7e 20 80 00 00 00 00 8c 
+      clocks:
+        00 00 00 08 00 00 00 14 00 00 00 08 00 00 00 2c 
+      clock-names:
+        63 6f 72 65 00 70 69 78 65 6c 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 71 
+    Node 0x2e50: dsi@7e209000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 64 73 69 30 00 
+        'brcm,bcm2835-dsi0'
+      reg:
+        7e 20 90 00 00 00 00 78 
+      interrupts:
+        00 00 00 02 00 00 00 04 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      #clock-cells:
+        00 00 00 01 
+      clocks:
+        00 00 00 08 00 00 00 20 00 00 00 08 00 00 00 2f 00 00 00 08 
+        00 00 00 31 
+      clock-names:
+        70 68 79 00 65 73 63 61 70 65 00 70 69 78 65 6c 00 
+      clock-output-names:
+        64 73 69 30 5f 62 79 74 65 00 64 73 69 30 5f 64 64 72 32 00 
+        64 73 69 30 5f 64 64 72 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      power-domains:
+        00 00 00 10 00 00 00 11 
+      phandle:
+        00 00 00 04 
+    Node 0x2f8c: aux@7e215000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 61 75 78 00 
+        'brcm,bcm2835-aux'
+      #clock-cells:
+        00 00 00 01 
+      reg:
+        7e 21 50 00 00 00 00 08 
+      clocks:
+        00 00 00 08 00 00 00 14 
+      phandle:
+        00 00 00 11 
+    Node 0x300c: serial@7e215040
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 61 75 78 2d 75 61 72 
+        74 00 
+        'brcm,bcm2835-aux-uart'
+      reg:
+        7e 21 50 40 00 00 00 40 
+      interrupts:
+        00 00 00 01 00 00 00 1d 
+      clocks:
+        00 00 00 11 00 00 00 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      skip-init:
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 12 
+      phandle:
+        00 00 00 26 
+      Node 0x30d8: bluetooth
+        compatible:
+          62 72 63 6d 2c 62 63 6d 34 33 34 33 38 2d 62 74 00 
+          'brcm,bcm43438-bt'
+        max-speed:
+          00 07 08 00 
+        shutdown-gpios:
+          00 00 00 07 00 00 00 2a 00 00 00 00 
+        status:
+          64 69 73 61 62 6c 65 64 00 
+          'disabled'
+        phandle:
+          00 00 00 72 
+    Node 0x3160: spi@7e215080
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 61 75 78 2d 73 70 69 
+        00 
+        'brcm,bcm2835-aux-spi'
+      reg:
+        7e 21 50 80 00 00 00 40 
+      interrupts:
+        00 00 00 01 00 00 00 1d 
+      clocks:
+        00 00 00 11 00 00 00 01 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 73 
+    Node 0x3220: spi@7e2150c0
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 61 75 78 2d 73 70 69 
+        00 
+        'brcm,bcm2835-aux-spi'
+      reg:
+        7e 21 50 c0 00 00 00 40 
+      interrupts:
+        00 00 00 01 00 00 00 1d 
+      clocks:
+        00 00 00 11 00 00 00 02 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 74 
+    Node 0x32e0: pwm@7e20c000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 70 77 6d 00 
+        'brcm,bcm2835-pwm'
+      reg:
+        7e 20 c0 00 00 00 00 28 
+      clocks:
+        00 00 00 08 00 00 00 1e 
+      assigned-clocks:
+        00 00 00 08 00 00 00 1e 
+      assigned-clock-rates:
+        00 98 96 80 
+      #pwm-cells:
+        00 00 00 02 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 75 
+    Node 0x339c: mmc@7e300000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 6d 6d 63 00 62 72 63 
+        6d 2c 62 63 6d 32 38 33 35 2d 73 64 68 63 69 00 
+      reg:
+        7e 30 00 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 1e 
+      clocks:
+        00 00 00 08 00 00 00 1c 
+      status:
+        6f 6b 61 79 00 
+        'okay'
+      dmas:
+        00 00 00 0b 00 00 00 0b 
+      dma-names:
+        72 78 2d 74 78 00 
+        'rx-tx'
+      brcm,overclock-50:
+        00 00 00 00 
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 92 
+      bus-width:
+        00 00 00 04 
+      phandle:
+        00 00 00 2e 
+    Node 0x34b0: hvs@7e400000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 68 76 73 00 
+        'brcm,bcm2835-hvs'
+      reg:
+        7e 40 00 00 00 00 60 00 
+      interrupts:
+        00 00 00 02 00 00 00 01 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 76 
+    Node 0x3538: dsi@7e700000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 64 73 69 31 00 
+        'brcm,bcm2835-dsi1'
+      reg:
+        7e 70 00 00 00 00 00 8c 
+      interrupts:
+        00 00 00 02 00 00 00 0c 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      #clock-cells:
+        00 00 00 01 
+      clocks:
+        00 00 00 08 00 00 00 23 00 00 00 08 00 00 00 30 00 00 00 08 
+        00 00 00 32 
+      clock-names:
+        70 68 79 00 65 73 63 61 70 65 00 70 69 78 65 6c 00 
+      clock-output-names:
+        64 73 69 31 5f 62 79 74 65 00 64 73 69 31 5f 64 64 72 32 00 
+        64 73 69 31 5f 64 64 72 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      power-domains:
+        00 00 00 10 00 00 00 12 
+      phandle:
+        00 00 00 05 
+    Node 0x3674: i2c@7e804000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 69 32 63 00 
+        'brcm,bcm2835-i2c'
+      reg:
+        7e 80 40 00 00 00 10 00 
+      interrupts:
+        00 00 00 02 00 00 00 15 
+      clocks:
+        00 00 00 08 00 00 00 14 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      status:
+        6f 6b 61 79 00 
+        'okay'
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 14 
+      clock-frequency:
+        00 01 86 a0 
+      phandle:
+        00 00 00 2a 
+    Node 0x3760: usb@7e980000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 37 30 38 2d 75 73 62 00 
+        'brcm,bcm2708-usb'
+      reg:
+        7e 98 00 00 00 01 00 00 7e 00 60 00 00 00 10 00 
+      interrupts:
+        00 00 00 01 00 00 00 09 00 00 00 02 00 00 00 00 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      clocks:
+        00 00 00 15 
+      clock-names:
+        6f 74 67 00 
+        'otg'
+      phys:
+        00 00 00 16 
+      phy-names:
+        75 73 62 32 2d 70 68 79 00 
+        'usb2-phy'
+      interrupt-names:
+        75 73 62 00 73 6f 66 74 00 
+      power-domains:
+        00 00 00 10 00 00 00 06 
+      phandle:
+        00 00 00 77 
+    Node 0x3874: dma@7e007000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 64 6d 61 00 
+        'brcm,bcm2835-dma'
+      reg:
+        7e 00 70 00 00 00 0f 00 
+      interrupts:
+        00 00 00 01 00 00 00 10 00 00 00 01 00 00 00 11 00 00 00 01 
+        00 00 00 12 00 00 00 01 00 00 00 13 00 00 00 01 00 00 00 14 
+        00 00 00 01 00 00 00 15 00 00 00 01 00 00 00 16 00 00 00 01 
+        00 00 00 17 00 00 00 01 00 00 00 18 00 00 00 01 00 00 00 19 
+        00 00 00 01 00 00 00 1a 00 00 00 01 00 00 00 1b 00 00 00 01 
+        00 00 00 1b 00 00 00 01 00 00 00 1b 00 00 00 01 00 00 00 1b 
+        00 00 00 01 00 00 00 1c 
+      interrupt-names:
+        64 6d 61 30 00 64 6d 61 31 00 64 6d 61 32 00 64 6d 61 33 00 
+        64 6d 61 34 00 64 6d 61 35 00 64 6d 61 36 00 64 6d 61 37 00 
+        64 6d 61 38 00 64 6d 61 39 00 64 6d 61 31 30 00 64 6d 61 31 
+        31 00 64 6d 61 31 32 00 64 6d 61 31 33 00 64 6d 61 31 34 00 
+        64 6d 61 2d 73 68 61 72 65 64 2d 61 6c 6c 00 
+      #dma-cells:
+        00 00 00 01 
+      brcm,dma-channel-mask:
+        00 00 7f 35 
+      phandle:
+        00 00 00 0b 
+    Node 0x39e8: interrupt-controller@7e00b200
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 36 2d 61 72 6d 63 74 72 6c 
+        2d 69 63 00 
+        'brcm,bcm2836-armctrl-ic'
+      reg:
+        7e 00 b2 00 00 00 02 00 
+      interrupt-controller:
+      #interrupt-cells:
+        00 00 00 02 
+      interrupt-parent:
+        00 00 00 17 
+      interrupts:
+        00 00 00 08 00 00 00 04 
+      phandle:
+        00 00 00 01 
+    Node 0x3a98: watchdog@7e100000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 70 6d 00 62 72 63 6d 
+        2c 62 63 6d 32 38 33 35 2d 70 6d 2d 77 64 74 00 
+      #power-domain-cells:
+        00 00 00 01 
+      #reset-cells:
+        00 00 00 01 
+      reg:
+        7e 10 00 00 00 00 01 14 7e 00 a0 00 00 00 00 24 
+      reg-names:
+        70 6d 00 61 73 62 00 
+      clocks:
+        00 00 00 08 00 00 00 15 00 00 00 08 00 00 00 1d 00 00 00 08 
+        00 00 00 17 00 00 00 08 00 00 00 16 
+      clock-names:
+        76 33 64 00 70 65 72 69 5f 69 6d 61 67 65 00 68 32 36 34 00 
+        69 73 70 00 
+      system-power-controller:
+      phandle:
+        00 00 00 2b 
+    Node 0x3ba0: rng@7e104000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 72 6e 67 00 
+        'brcm,bcm2835-rng'
+      reg:
+        7e 10 40 00 00 00 00 10 
+      interrupts:
+        00 00 00 02 00 00 00 1d 
+      phandle:
+        00 00 00 2c 
+    Node 0x3c10: pixelvalve@7e206000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 70 69 78 65 6c 76 61 
+        6c 76 65 30 00 
+        'brcm,bcm2835-pixelvalve0'
+      reg:
+        7e 20 60 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 0d 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 78 
+    Node 0x3ca4: pixelvalve@7e207000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 70 69 78 65 6c 76 61 
+        6c 76 65 31 00 
+        'brcm,bcm2835-pixelvalve1'
+      reg:
+        7e 20 70 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 0e 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 79 
+    Node 0x3d38: thermal@7e212000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 37 2d 74 68 65 72 6d 61 6c 
+        00 
+        'brcm,bcm2837-thermal'
+      reg:
+        7e 21 20 00 00 00 00 08 
+      clocks:
+        00 00 00 08 00 00 00 1b 
+      #thermal-sensor-cells:
+        00 00 00 00 
+      status:
+        6f 6b 61 79 00 
+        'okay'
+      phandle:
+        00 00 00 02 
+    Node 0x3dd4: i2c@7e805000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 69 32 63 00 
+        'brcm,bcm2835-i2c'
+      reg:
+        7e 80 50 00 00 00 10 00 
+      interrupts:
+        00 00 00 02 00 00 00 15 
+      clocks:
+        00 00 00 08 00 00 00 14 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      clock-frequency:
+        00 01 86 a0 
+      phandle:
+        00 00 00 19 
+    Node 0x3ea0: vec@7e806000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 76 65 63 00 
+        'brcm,bcm2835-vec'
+      reg:
+        7e 80 60 00 00 00 10 00 
+      clocks:
+        00 00 00 18 00 00 00 0f 
+      interrupts:
+        00 00 00 02 00 00 00 1b 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      power-domains:
+        00 00 00 10 00 00 00 07 
+      phandle:
+        00 00 00 7a 
+    Node 0x3f50: pixelvalve@7e807000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 70 69 78 65 6c 76 61 
+        6c 76 65 32 00 
+        'brcm,bcm2835-pixelvalve2'
+      reg:
+        7e 80 70 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 0a 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 7b 
+    Node 0x3fe4: hdmi@7e902000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 68 64 6d 69 00 
+        'brcm,bcm2835-hdmi'
+      reg:
+        7e 90 20 00 00 00 06 00 7e 80 80 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 08 00 00 00 02 00 00 00 09 
+      ddc:
+        00 00 00 19 
+      clocks:
+        00 00 00 18 00 00 00 09 00 00 00 18 00 00 00 0d 
+      clock-names:
+        70 69 78 65 6c 00 68 64 6d 69 00 
+      dmas:
+        00 00 00 0b 09 00 00 11 
+      dma-names:
+        61 75 64 69 6f 2d 72 78 00 
+        'audio-rx'
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      reg-names:
+        68 64 6d 69 00 68 64 00 
+      power-domains:
+        00 00 00 10 00 00 00 05 
+      hpd-gpios:
+        00 00 00 07 00 00 00 1c 00 00 00 01 
+      phandle:
+        00 00 00 31 
+    Node 0x412c: v3d@7ec00000
+      compatible:
+        62 72 63 6d 2c 76 63 34 2d 76 33 64 00 
+        'brcm,vc4-v3d'
+      reg:
+        7e c0 00 00 00 00 10 00 
+      interrupts:
+        00 00 00 01 00 00 00 0a 
+      power-domains:
+        00 00 00 10 00 00 00 0a 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 7c 
+    Node 0x41c4: gpu
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 76 63 34 00 
+        'brcm,bcm2835-vc4'
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      raspberrypi,firmware:
+        00 00 00 06 
+      phandle:
+        00 00 00 7d 
+    Node 0x4228: local_intc@40000000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 36 2d 6c 31 2d 69 6e 74 63 
+        00 
+        'brcm,bcm2836-l1-intc'
+      reg:
+        40 00 00 00 00 00 01 00 
+      interrupt-controller:
+      #interrupt-cells:
+        00 00 00 02 
+      interrupt-parent:
+        00 00 00 17 
+      phandle:
+        00 00 00 17 
+    Node 0x42b8: mmcnr@7e300000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 6d 6d 63 00 62 72 63 
+        6d 2c 62 63 6d 32 38 33 35 2d 73 64 68 63 69 00 
+      reg:
+        7e 30 00 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 1e 
+      clocks:
+        00 00 00 08 00 00 00 1c 
+      dmas:
+        00 00 00 0b 00 00 00 0b 
+      dma-names:
+        72 78 2d 74 78 00 
+        'rx-tx'
+      brcm,overclock-50:
+        00 00 00 00 
+      non-removable:
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 1a 
+      bus-width:
+        00 00 00 04 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      phandle:
+        00 00 00 2f 
+      Node 0x43f8: wifi@1
+        reg:
+          00 00 00 01 
+        compatible:
+          62 72 63 6d 2c 62 63 6d 34 33 32 39 2d 66 6d 61 63 00 
+          'brcm,bcm4329-fmac'
+        phandle:
+          00 00 00 7e 
+        Node 0x4444: firmwares
+          Node 0x4454: fw_43436p
+            chipid:
+              00 00 a9 a6 
+            revmask:
+              00 00 00 04 
+            fw_base:
+              62 72 63 6d 2f 62 72 63 6d 66 6d 61 63 34 33 34 33 36 2d 73 
+              64 69 6f 00 
+              'brcm/brcmfmac43436-sdio'
+          Node 0x44ac: fw_43436s
+            chipid:
+              00 00 a9 a6 
+            revmask:
+              00 00 00 02 
+            fw_base:
+              62 72 63 6d 2f 62 72 63 6d 66 6d 61 63 34 33 34 33 36 73 2d 
+              73 64 69 6f 00 
+              'brcm/brcmfmac43436s-sdio'
+    Node 0x4514: firmwarekms@7e600000
+      compatible:
+        72 61 73 70 62 65 72 72 79 70 69 2c 72 70 69 2d 66 69 72 6d 
+        77 61 72 65 2d 6b 6d 73 00 
+        'raspberrypi,rpi-firmware-kms'
+      reg:
+        7e 60 00 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 10 
+      brcm,firmware:
+        00 00 00 06 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 7f 
+    Node 0x45c0: smi@7e600000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 73 6d 69 00 
+        'brcm,bcm2835-smi'
+      reg:
+        7e 60 00 00 00 00 01 00 
+      interrupts:
+        00 00 00 02 00 00 00 10 
+      clocks:
+        00 00 00 08 00 00 00 2a 
+      assigned-clocks:
+        00 00 00 08 00 00 00 2a 
+      assigned-clock-rates:
+        07 73 59 40 
+      dmas:
+        00 00 00 0b 00 00 00 04 
+      dma-names:
+        72 78 2d 74 78 00 
+        'rx-tx'
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 80 
+    Node 0x46a8: csi@7e800000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 75 6e 69 63 61 6d 00 
+        'brcm,bcm2835-unicam'
+      reg:
+        7e 80 00 00 00 00 08 00 7e 80 20 00 00 00 00 04 
+      interrupts:
+        00 00 00 02 00 00 00 06 
+      clocks:
+        00 00 00 08 00 00 00 2d 00 00 00 18 00 00 00 04 
+      clock-names:
+        6c 70 00 76 70 75 00 
+      power-domains:
+        00 00 00 10 00 00 00 0c 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      #clock-cells:
+        00 00 00 01 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 81 
+    Node 0x47ac: csi@7e801000
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 75 6e 69 63 61 6d 00 
+        'brcm,bcm2835-unicam'
+      reg:
+        7e 80 10 00 00 00 08 00 7e 80 20 04 00 00 00 04 
+      interrupts:
+        00 00 00 02 00 00 00 07 
+      clocks:
+        00 00 00 08 00 00 00 2e 00 00 00 18 00 00 00 04 
+      clock-names:
+        6c 70 00 76 70 75 00 
+      power-domains:
+        00 00 00 10 00 00 00 0d 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      #clock-cells:
+        00 00 00 01 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      brcm,num-data-lanes:
+        00 00 00 02 
+      phandle:
+        00 00 00 82 
+    Node 0x48c0: axiperf
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 61 78 69 70 65 72 66 
+        00 
+        'brcm,bcm2835-axiperf'
+      reg:
+        7e 00 98 00 00 00 01 00 7e e0 80 00 00 00 01 00 
+      firmware:
+        00 00 00 06 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 30 
+    Node 0x4948: i2c0mux
+      compatible:
+        69 32 63 2d 6d 75 78 2d 70 69 6e 63 74 72 6c 00 
+        'i2c-mux-pinctrl'
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 00 
+      i2c-parent:
+        00 00 00 1b 
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      pinctrl-names:
+        69 32 63 30 00 69 32 63 5f 63 73 69 5f 64 73 69 00 
+      pinctrl-0:
+        00 00 00 1c 
+      pinctrl-1:
+        00 00 00 1d 
+      phandle:
+        00 00 00 29 
+      Node 0x4a08: i2c@0
+        reg:
+          00 00 00 00 
+        #address-cells:
+          00 00 00 01 
+        #size-cells:
+          00 00 00 00 
+        phandle:
+          00 00 00 83 
+      Node 0x4a58: i2c@1
+        reg:
+          00 00 00 01 
+        #address-cells:
+          00 00 00 01 
+        #size-cells:
+          00 00 00 00 
+        phandle:
+          00 00 00 84 
+    Node 0x4aac: firmware
+      compatible:
+        72 61 73 70 62 65 72 72 79 70 69 2c 62 63 6d 32 38 33 35 2d 
+        66 69 72 6d 77 61 72 65 00 73 69 6d 70 6c 65 2d 6d 66 64 00 
+      #address-cells:
+        00 00 00 01 
+      #size-cells:
+        00 00 00 01 
+      mboxes:
+        00 00 00 1e 
+      dma-ranges:
+      phandle:
+        00 00 00 06 
+      Node 0x4b3c: clocks
+        compatible:
+          72 61 73 70 62 65 72 72 79 70 69 2c 66 69 72 6d 77 61 72 65 
+          2d 63 6c 6f 63 6b 73 00 
+          'raspberrypi,firmware-clocks'
+        #clock-cells:
+          00 00 00 01 
+        phandle:
+          00 00 00 18 
+      Node 0x4b94: vcio
+        compatible:
+          72 61 73 70 62 65 72 72 79 70 69 2c 76 63 69 6f 00 
+          'raspberrypi,vcio'
+        phandle:
+          00 00 00 85 
+    Node 0x4bd8: power
+      compatible:
+        72 61 73 70 62 65 72 72 79 70 69 2c 62 63 6d 32 38 33 35 2d 
+        70 6f 77 65 72 00 
+        'raspberrypi,bcm2835-power'
+      firmware:
+        00 00 00 06 
+      #power-domain-cells:
+        00 00 00 01 
+      phandle:
+        00 00 00 10 
+    Node 0x4c40: mailbox@7e00b840
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 36 2d 76 63 68 69 71 00 62 
+        72 63 6d 2c 62 63 6d 32 38 33 35 2d 76 63 68 69 71 00 
+      reg:
+        7e 00 b8 40 00 00 00 3c 
+      interrupts:
+        00 00 00 00 00 00 00 02 
+      pinctrl-names:
+        64 65 66 61 75 6c 74 00 
+        'default'
+      pinctrl-0:
+        00 00 00 1f 
+      phandle:
+        00 00 00 86 
+    Node 0x4cec: gpiomem
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 38 33 35 2d 67 70 69 6f 6d 65 6d 
+        00 
+        'brcm,bcm2835-gpiomem'
+      reg:
+        7e 20 00 00 00 00 10 00 
+    Node 0x4d34: fb
+      compatible:
+        62 72 63 6d 2c 62 63 6d 32 37 30 38 2d 66 62 00 
+        'brcm,bcm2708-fb'
+      firmware:
+        00 00 00 06 
+      status:
+        6f 6b 61 79 00 
+        'okay'
+      phandle:
+        00 00 00 87 
+    Node 0x4d90: sound
+      status:
+        64 69 73 61 62 6c 65 64 00 
+        'disabled'
+      phandle:
+        00 00 00 88 
+  Node 0x4dcc: clocks
+    Node 0x4dd8: clk-osc
+      compatible:
+        66 69 78 65 64 2d 63 6c 6f 63 6b 00 
+        'fixed-clock'
+      #clock-cells:
+        00 00 00 00 
+      clock-output-names:
+        6f 73 63 00 
+        'osc'
+      clock-frequency:
+        01 24 f8 00 
+        '\^A$\M-x'
+      phandle:
+        00 00 00 03 
+    Node 0x4e40: clk-usb
+      compatible:
+        66 69 78 65 64 2d 63 6c 6f 63 6b 00 
+        'fixed-clock'
+      #clock-cells:
+        00 00 00 00 
+      clock-output-names:
+        6f 74 67 00 
+        'otg'
+      clock-frequency:
+        1c 9c 38 00 
+        '\^\\M^\8'
+      phandle:
+        00 00 00 15 
+  Node 0x4eac: phy
+    compatible:
+      75 73 62 2d 6e 6f 70 2d 78 63 65 69 76 00 
+      'usb-nop-xceiv'
+    #phy-cells:
+      00 00 00 00 
+    phandle:
+      00 00 00 16 
+  Node 0x4ef4: arm-pmu
+    compatible:
+      61 72 6d 2c 63 6f 72 74 65 78 2d 61 35 33 2d 70 6d 75 00 61 
+      72 6d 2c 63 6f 72 74 65 78 2d 61 37 2d 70 6d 75 00 
+    interrupt-parent:
+      00 00 00 17 
+    interrupts:
+      00 00 00 09 00 00 00 04 
+  Node 0x4f5c: timer
+    compatible:
+      61 72 6d 2c 61 72 6d 76 37 2d 74 69 6d 65 72 00 
+      'arm,armv7-timer'
+    interrupt-parent:
+      00 00 00 17 
+    interrupts:
+      00 00 00 00 00 00 00 04 00 00 00 01 00 00 00 04 00 00 00 03 
+      00 00 00 04 00 00 00 02 00 00 00 04 
+    always-on:
+  Node 0x4fd0: cpus
+    #address-cells:
+      00 00 00 01 
+    #size-cells:
+      00 00 00 00 
+    enable-method:
+      62 72 63 6d 2c 62 63 6d 32 38 33 36 2d 73 6d 70 00 
+      'brcm,bcm2836-smp'
+    phandle:
+      00 00 00 89 
+    Node 0x502c: cpu@0
+      clock-frequency:
+        3b 9a ca 00 
+        ';\M^Z\M-J'
+      device_type:
+        63 70 75 00 
+        'cpu'
+      compatible:
+        61 72 6d 2c 63 6f 72 74 65 78 2d 61 35 33 00 
+        'arm,cortex-a53'
+      reg:
+        00 00 00 00 
+      enable-method:
+        73 70 69 6e 2d 74 61 62 6c 65 00 
+        'spin-table'
+      cpu-release-addr:
+        00 00 00 00 00 00 00 d8 
+      d-cache-size:
+        00 00 80 00 
+      d-cache-line-size:
+        00 00 00 40 
+      d-cache-sets:
+        00 00 00 80 
+      i-cache-size:
+        00 00 80 00 
+      i-cache-line-size:
+        00 00 00 40 
+      i-cache-sets:
+        00 00 01 00 
+      next-level-cache:
+        00 00 00 20 
+      phandle:
+        00 00 00 21 
+    Node 0x5134: cpu@1
+      clock-frequency:
+        3b 9a ca 00 
+        ';\M^Z\M-J'
+      device_type:
+        63 70 75 00 
+        'cpu'
+      compatible:
+        61 72 6d 2c 63 6f 72 74 65 78 2d 61 35 33 00 
+        'arm,cortex-a53'
+      reg:
+        00 00 00 01 
+      enable-method:
+        73 70 69 6e 2d 74 61 62 6c 65 00 
+        'spin-table'
+      cpu-release-addr:
+        00 00 00 00 00 00 00 e0 
+      d-cache-size:
+        00 00 80 00 
+      d-cache-line-size:
+        00 00 00 40 
+      d-cache-sets:
+        00 00 00 80 
+      i-cache-size:
+        00 00 80 00 
+      i-cache-line-size:
+        00 00 00 40 
+      i-cache-sets:
+        00 00 01 00 
+      next-level-cache:
+        00 00 00 20 
+      phandle:
+        00 00 00 22 
+    Node 0x523c: cpu@2
+      clock-frequency:
+        3b 9a ca 00 
+        ';\M^Z\M-J'
+      device_type:
+        63 70 75 00 
+        'cpu'
+      compatible:
+        61 72 6d 2c 63 6f 72 74 65 78 2d 61 35 33 00 
+        'arm,cortex-a53'
+      reg:
+        00 00 00 02 
+      enable-method:
+        73 70 69 6e 2d 74 61 62 6c 65 00 
+        'spin-table'
+      cpu-release-addr:
+        00 00 00 00 00 00 00 e8 
+      d-cache-size:
+        00 00 80 00 
+      d-cache-line-size:
+        00 00 00 40 
+      d-cache-sets:
+        00 00 00 80 
+      i-cache-size:
+        00 00 80 00 
+      i-cache-line-size:
+        00 00 00 40 
+      i-cache-sets:
+        00 00 01 00 
+      next-level-cache:
+        00 00 00 20 
+      phandle:
+        00 00 00 23 
+    Node 0x5344: cpu@3
+      clock-frequency:
+        3b 9a ca 00 
+        ';\M^Z\M-J'
+      device_type:
+        63 70 75 00 
+        'cpu'
+      compatible:
+        61 72 6d 2c 63 6f 72 74 65 78 2d 61 35 33 00 
+        'arm,cortex-a53'
+      reg:
+        00 00 00 03 
+      enable-method:
+        73 70 69 6e 2d 74 61 62 6c 65 00 
+        'spin-table'
+      cpu-release-addr:
+        00 00 00 00 00 00 00 f0 
+      d-cache-size:
+        00 00 80 00 
+      d-cache-line-size:
+        00 00 00 40 
+      d-cache-sets:
+        00 00 00 80 
+      i-cache-size:
+        00 00 80 00 
+      i-cache-line-size:
+        00 00 00 40 
+      i-cache-sets:
+        00 00 01 00 
+      next-level-cache:
+        00 00 00 20 
+      phandle:
+        00 00 00 24 
+    Node 0x544c: l2-cache0
+      compatible:
+        63 61 63 68 65 00 
+        'cache'
+      cache-size:
+        00 08 00 00 
+      cache-line-size:
+        00 00 00 40 
+      cache-sets:
+        00 00 02 00 
+      cache-level:
+        00 00 00 02 
+      phandle:
+        00 00 00 20 
+  Node 0x54c8: cam1_regulator
+    compatible:
+      72 65 67 75 6c 61 74 6f 72 2d 66 69 78 65 64 00 
+      'regulator-fixed'
+    regulator-name:
+      63 61 6d 31 2d 72 65 67 00 
+      'cam1-reg'
+    enable-active-high:
+    status:
+      6f 6b 61 79 00 
+      'okay'
+    gpio:
+      00 00 00 07 00 00 00 28 00 00 00 00 
+    phandle:
+      00 00 00 8a 
+  Node 0x555c: cam1_clk
+    compatible:
+      66 69 78 65 64 2d 63 6c 6f 63 6b 00 
+      'fixed-clock'
+    #clock-cells:
+      00 00 00 00 
+    status:
+      64 69 73 61 62 6c 65 64 00 
+      'disabled'
+    phandle:
+      00 00 00 8b 
+  Node 0x55c0: cam0_regulator
+    compatible:
+      72 65 67 75 6c 61 74 6f 72 2d 66 69 78 65 64 00 
+      'regulator-fixed'
+    regulator-name:
+      63 61 6d 30 2d 72 65 67 00 
+      'cam0-reg'
+    enable-active-high:
+    status:
+      64 69 73 61 62 6c 65 64 00 
+      'disabled'
+    phandle:
+      00 00 00 8c 
+  Node 0x5640: cam0_clk
+    compatible:
+      66 69 78 65 64 2d 63 6c 6f 63 6b 00 
+      'fixed-clock'
+    #clock-cells:
+      00 00 00 00 
+    status:
+      64 69 73 61 62 6c 65 64 00 
+      'disabled'
+    phandle:
+      00 00 00 8d 
+  Node 0x56a4: cam_dummy_reg
+    compatible:
+      72 65 67 75 6c 61 74 6f 72 2d 66 69 78 65 64 00 
+      'regulator-fixed'
+    regulator-name:
+      63 61 6d 2d 64 75 6d 6d 79 2d 72 65 67 00 
+      'cam-dummy-reg'
+    status:
+      6f 6b 61 79 00 
+      'okay'
+    phandle:
+      00 00 00 8e 
+  Node 0x5718: __overrides__
+    i2c_arm_baudrate:
+      00 00 00 2a 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 79 3a 
+      30 00 
+    i2c_baudrate:
+      00 00 00 2a 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 79 3a 
+      30 00 
+    i2c_arm:
+      00 00 00 2a 73 74 61 74 75 73 00 
+    i2c:
+      00 00 00 2a 73 74 61 74 75 73 00 
+    i2c_vc_baudrate:
+      00 00 00 1b 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 79 3a 
+      30 00 
+    i2c_vc:
+      00 00 00 1b 73 74 61 74 75 73 00 00 00 00 29 73 74 61 74 75 
+      73 00 
+    cam0-pwdn-ctrl:
+    cam0-pwdn:
+    cam0-led-ctrl:
+    cam0-led:
+    arm_freq:
+      00 00 00 21 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 79 3a 
+      30 00 00 00 00 22 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 
+      79 3a 30 00 00 00 00 23 63 6c 6f 63 6b 2d 66 72 65 71 75 65 
+      6e 63 79 3a 30 00 00 00 00 24 63 6c 6f 63 6b 2d 66 72 65 71 
+      75 65 6e 63 79 3a 30 00 
+    cache_line_size:
+    uart0:
+      00 00 00 25 73 74 61 74 75 73 00 
+    uart1:
+      00 00 00 26 73 74 61 74 75 73 00 
+    i2s:
+      00 00 00 27 73 74 61 74 75 73 00 
+    spi:
+      00 00 00 28 73 74 61 74 75 73 00 
+    i2c0:
+      00 00 00 1b 73 74 61 74 75 73 00 00 00 00 29 73 74 61 74 75 
+      73 00 
+    i2c1:
+      00 00 00 2a 73 74 61 74 75 73 00 
+    i2c0_baudrate:
+      00 00 00 1b 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 79 3a 
+      30 00 
+    i2c1_baudrate:
+      00 00 00 2a 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 79 3a 
+      30 00 
+    watchdog:
+      00 00 00 2b 73 74 61 74 75 73 00 
+    random:
+      00 00 00 2c 73 74 61 74 75 73 00 
+    sd_overclock:
+      00 00 00 2d 62 72 63 6d 2c 6f 76 65 72 63 6c 6f 63 6b 2d 35 
+      30 3a 30 00 
+    sd_force_pio:
+      00 00 00 2d 62 72 63 6d 2c 66 6f 72 63 65 2d 70 69 6f 3f 00 
+    sd_pio_limit:
+      00 00 00 2d 62 72 63 6d 2c 70 69 6f 2d 6c 69 6d 69 74 3a 30 
+      00 
+    sd_debug:
+      00 00 00 2d 62 72 63 6d 2c 64 65 62 75 67 00 
+    sdio_overclock:
+      00 00 00 2e 62 72 63 6d 2c 6f 76 65 72 63 6c 6f 63 6b 2d 35 
+      30 3a 30 00 00 00 00 2f 62 72 63 6d 2c 6f 76 65 72 63 6c 6f 
+      63 6b 2d 35 30 3a 30 00 
+    axiperf:
+      00 00 00 30 73 74 61 74 75 73 00 
+    hdmi:
+      00 00 00 31 73 74 61 74 75 73 00 
+    i2c2_iknowwhatimdoing:
+      00 00 00 19 73 74 61 74 75 73 00 
+    i2c2_baudrate:
+      00 00 00 19 63 6c 6f 63 6b 2d 66 72 65 71 75 65 6e 63 79 3a 
+      30 00 
+    sd:
+      00 00 00 2d 73 74 61 74 75 73 00 
+    sd_poll_once:
+      00 00 00 2d 6e 6f 6e 2d 72 65 6d 6f 76 61 62 6c 65 3f 00 
+    krnbt:
+      00 00 00 32 73 74 61 74 75 73 00 
+    krnbt_baudrate:
+      00 00 00 32 6d 61 78 2d 73 70 65 65 64 3a 30 00 
+    audio:
+      00 00 00 33 62 6f 6f 74 61 72 67 73 7b 6f 6e 3d 27 73 6e 64 
+      5f 62 63 6d 32 38 33 35 2e 65 6e 61 62 6c 65 5f 68 64 6d 69 
+      3d 31 27 2c 6f 66 66 3d 27 73 6e 64 5f 62 63 6d 32 38 33 35 
+      2e 65 6e 61 62 6c 65 5f 68 64 6d 69 3d 30 27 7d 00 
+    act_led_gpio:
+      00 00 00 34 67 70 69 6f 73 3a 34 00 
+    act_led_activelow:
+      00 00 00 34 67 70 69 6f 73 3a 38 00 
+    act_led_trigger:
+      00 00 00 34 6c 69 6e 75 78 2c 64 65 66 61 75 6c 74 2d 74 72 
+      69 67 67 65 72 00 
+  Node 0x5bf0: leds
+    compatible:
+      67 70 69 6f 2d 6c 65 64 73 00 
+      'gpio-leds'
+    phandle:
+      00 00 00 8f 
+    Node 0x5c24: led-act
+      label:
+        41 43 54 00 
+        'ACT'
+      default-state:
+        6f 66 66 00 
+        'off'
+      linux,default-trigger:
+        61 63 74 70 77 72 00 
+        'actpwr'
+      gpios:
+        00 00 00 07 00 00 00 1d 00 00 00 01 
+      phandle:
+        00 00 00 34 
+  Node 0x5c94: fixedregulator_3v3
+    compatible:
+      72 65 67 75 6c 61 74 6f 72 2d 66 69 78 65 64 00 
+      'regulator-fixed'
+    regulator-always-on:
+    regulator-max-microvolt:
+      00 32 5a a0 
+    regulator-min-microvolt:
+      00 32 5a a0 
+    regulator-name:
+      33 76 33 00 
+      '3v3'
+    phandle:
+      00 00 00 90 
+  Node 0x5d18: fixedregulator_5v0
+    compatible:
+      72 65 67 75 6c 61 74 6f 72 2d 66 69 78 65 64 00 
+      'regulator-fixed'
+    regulator-always-on:
+    regulator-max-microvolt:
+      00 4c 4b 40 
+    regulator-min-microvolt:
+      00 4c 4b 40 
+    regulator-name:
+      35 76 30 00 
+      '5v0'
+    phandle:
+      00 00 00 91 
+  Node 0x5d9c: memory@0
+    device_type:
+      6d 65 6d 6f 72 79 00 
+      'memory'
+    reg:
+      00 00 00 00 1c 00 00 00 
+  Node 0x5dd8: __symbols__
+    i2c_arm:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 34 30 30 30 00 
+      '/soc/i2c@7e804000'
+    i2c:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 34 30 30 30 00 
+      '/soc/i2c@7e804000'
+    i2c_vc:
+      2f 73 6f 63 2f 69 32 63 30 6d 75 78 2f 69 32 63 40 30 00 
+      '/soc/i2c0mux/i2c@0'
+    chosen:
+      2f 63 68 6f 73 65 6e 00 
+      '/chosen'
+    rmem:
+      2f 72 65 73 65 72 76 65 64 2d 6d 65 6d 6f 72 79 00 
+      '/reserved-memory'
+    cma:
+      2f 72 65 73 65 72 76 65 64 2d 6d 65 6d 6f 72 79 2f 6c 69 6e 
+      75 78 2c 63 6d 61 00 
+      '/reserved-memory/linux,cma'
+    cpu_thermal:
+      2f 74 68 65 72 6d 61 6c 2d 7a 6f 6e 65 73 2f 63 70 75 2d 74 
+      68 65 72 6d 61 6c 00 
+      '/thermal-zones/cpu-thermal'
+    thermal_trips:
+      2f 74 68 65 72 6d 61 6c 2d 7a 6f 6e 65 73 2f 63 70 75 2d 74 
+      68 65 72 6d 61 6c 2f 74 72 69 70 73 00 
+      '/thermal-zones/cpu-thermal/trips'
+    cooling_maps:
+      2f 74 68 65 72 6d 61 6c 2d 7a 6f 6e 65 73 2f 63 70 75 2d 74 
+      68 65 72 6d 61 6c 2f 63 6f 6f 6c 69 6e 67 2d 6d 61 70 73 00 
+      '/thermal-zones/cpu-thermal/cooling-maps'
+    soc:
+      2f 73 6f 63 00 
+      '/soc'
+    txp:
+      2f 73 6f 63 2f 74 78 70 40 37 65 30 30 34 30 30 30 00 
+      '/soc/txp@7e004000'
+    clocks:
+      2f 73 6f 63 2f 63 70 72 6d 61 6e 40 37 65 31 30 31 30 30 30 
+      00 
+      '/soc/cprman@7e101000'
+    mailbox:
+      2f 73 6f 63 2f 6d 61 69 6c 62 6f 78 40 37 65 30 30 62 38 38 
+      30 00 
+      '/soc/mailbox@7e00b880'
+    gpio:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 00 
+      '/soc/gpio@7e200000'
+    dpi_gpio0:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 67 70 69 6f 30 00 
+      '/soc/gpio@7e200000/dpi_gpio0'
+    emmc_gpio22:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 65 
+      6d 6d 63 5f 67 70 69 6f 32 32 00 
+      '/soc/gpio@7e200000/emmc_gpio22'
+    emmc_gpio34:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 65 
+      6d 6d 63 5f 67 70 69 6f 33 34 00 
+      '/soc/gpio@7e200000/emmc_gpio34'
+    emmc_gpio48:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 65 
+      6d 6d 63 5f 67 70 69 6f 34 38 00 
+      '/soc/gpio@7e200000/emmc_gpio48'
+    gpclk0_gpio4:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 67 
+      70 63 6c 6b 30 5f 67 70 69 6f 34 00 
+      '/soc/gpio@7e200000/gpclk0_gpio4'
+    gpclk1_gpio5:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 67 
+      70 63 6c 6b 31 5f 67 70 69 6f 35 00 
+      '/soc/gpio@7e200000/gpclk1_gpio5'
+    gpclk1_gpio42:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 67 
+      70 63 6c 6b 31 5f 67 70 69 6f 34 32 00 
+      '/soc/gpio@7e200000/gpclk1_gpio42'
+    gpclk1_gpio44:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 67 
+      70 63 6c 6b 31 5f 67 70 69 6f 34 34 00 
+      '/soc/gpio@7e200000/gpclk1_gpio44'
+    gpclk2_gpio6:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 67 
+      70 63 6c 6b 32 5f 67 70 69 6f 36 00 
+      '/soc/gpio@7e200000/gpclk2_gpio6'
+    gpclk2_gpio43:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 67 
+      70 63 6c 6b 32 5f 67 70 69 6f 34 33 00 
+      '/soc/gpio@7e200000/gpclk2_gpio43'
+    i2c0_gpio0:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 30 5f 67 70 69 6f 30 00 
+      '/soc/gpio@7e200000/i2c0_gpio0'
+    i2c0_gpio28:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 30 5f 67 70 69 6f 32 38 00 
+      '/soc/gpio@7e200000/i2c0_gpio28'
+    i2c0_gpio44:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 30 5f 67 70 69 6f 34 34 00 
+      '/soc/gpio@7e200000/i2c0_gpio44'
+    i2c1_gpio2:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 31 5f 67 70 69 6f 32 00 
+      '/soc/gpio@7e200000/i2c1_gpio2'
+    i2c1_gpio44:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 31 5f 67 70 69 6f 34 34 00 
+      '/soc/gpio@7e200000/i2c1_gpio44'
+    jtag_gpio22:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 6a 
+      74 61 67 5f 67 70 69 6f 32 32 00 
+      '/soc/gpio@7e200000/jtag_gpio22'
+    pcm_gpio18:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      63 6d 5f 67 70 69 6f 31 38 00 
+      '/soc/gpio@7e200000/pcm_gpio18'
+    pcm_gpio28:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      63 6d 5f 67 70 69 6f 32 38 00 
+      '/soc/gpio@7e200000/pcm_gpio28'
+    sdhost_gpio48:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      64 68 6f 73 74 5f 67 70 69 6f 34 38 00 
+      '/soc/gpio@7e200000/sdhost_gpio48'
+    spi0_gpio7:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      70 69 30 5f 67 70 69 6f 37 00 
+      '/soc/gpio@7e200000/spi0_gpio7'
+    spi0_gpio35:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      70 69 30 5f 67 70 69 6f 33 35 00 
+      '/soc/gpio@7e200000/spi0_gpio35'
+    spi1_gpio16:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      70 69 31 5f 67 70 69 6f 31 36 00 
+      '/soc/gpio@7e200000/spi1_gpio16'
+    spi2_gpio40:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      70 69 32 5f 67 70 69 6f 34 30 00 
+      '/soc/gpio@7e200000/spi2_gpio40'
+    uart0_gpio14:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 30 5f 67 70 69 6f 31 34 00 
+      '/soc/gpio@7e200000/uart0_gpio14'
+    uart0_ctsrts_gpio16:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 30 5f 63 74 73 72 74 73 5f 67 70 69 6f 31 36 00 
+      '/soc/gpio@7e200000/uart0_ctsrts_gpio16'
+    uart0_ctsrts_gpio30:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 30 5f 63 74 73 72 74 73 5f 67 70 69 6f 33 30 00 
+      '/soc/gpio@7e200000/uart0_ctsrts_gpio30'
+    uart0_gpio32:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 30 5f 67 70 69 6f 33 32 00 
+      '/soc/gpio@7e200000/uart0_gpio32'
+    uart0_gpio36:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 30 5f 67 70 69 6f 33 36 00 
+      '/soc/gpio@7e200000/uart0_gpio36'
+    uart0_ctsrts_gpio38:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 30 5f 63 74 73 72 74 73 5f 67 70 69 6f 33 38 00 
+      '/soc/gpio@7e200000/uart0_ctsrts_gpio38'
+    uart1_gpio14:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 31 5f 67 70 69 6f 31 34 00 
+      '/soc/gpio@7e200000/uart1_gpio14'
+    uart1_ctsrts_gpio16:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 31 5f 63 74 73 72 74 73 5f 67 70 69 6f 31 36 00 
+      '/soc/gpio@7e200000/uart1_ctsrts_gpio16'
+    uart1_gpio32:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 31 5f 67 70 69 6f 33 32 00 
+      '/soc/gpio@7e200000/uart1_gpio32'
+    uart1_ctsrts_gpio30:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 31 5f 63 74 73 72 74 73 5f 67 70 69 6f 33 30 00 
+      '/soc/gpio@7e200000/uart1_ctsrts_gpio30'
+    uart1_gpio40:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 31 5f 67 70 69 6f 34 30 00 
+      '/soc/gpio@7e200000/uart1_gpio40'
+    uart1_ctsrts_gpio42:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 31 5f 63 74 73 72 74 73 5f 67 70 69 6f 34 32 00 
+      '/soc/gpio@7e200000/uart1_ctsrts_gpio42'
+    i2c_slave_gpio18:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 5f 73 6c 61 76 65 5f 67 70 69 6f 31 38 00 
+      '/soc/gpio@7e200000/i2c_slave_gpio18'
+    jtag_gpio4:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 6a 
+      74 61 67 5f 67 70 69 6f 34 00 
+      '/soc/gpio@7e200000/jtag_gpio4'
+    pwm0_gpio12:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      77 6d 30 5f 67 70 69 6f 31 32 00 
+      '/soc/gpio@7e200000/pwm0_gpio12'
+    pwm0_gpio18:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      77 6d 30 5f 67 70 69 6f 31 38 00 
+      '/soc/gpio@7e200000/pwm0_gpio18'
+    pwm0_gpio40:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      77 6d 30 5f 67 70 69 6f 34 30 00 
+      '/soc/gpio@7e200000/pwm0_gpio40'
+    pwm1_gpio13:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      77 6d 31 5f 67 70 69 6f 31 33 00 
+      '/soc/gpio@7e200000/pwm1_gpio13'
+    pwm1_gpio19:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      77 6d 31 5f 67 70 69 6f 31 39 00 
+      '/soc/gpio@7e200000/pwm1_gpio19'
+    pwm1_gpio41:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      77 6d 31 5f 67 70 69 6f 34 31 00 
+      '/soc/gpio@7e200000/pwm1_gpio41'
+    pwm1_gpio45:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 70 
+      77 6d 31 5f 67 70 69 6f 34 35 00 
+      '/soc/gpio@7e200000/pwm1_gpio45'
+    dpi_18bit_cpadhi_gpio0:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 38 62 69 74 5f 63 70 61 64 68 69 5f 67 70 69 6f 
+      30 00 
+      '/soc/gpio@7e200000/dpi_18bit_cpadhi_gpio0'
+    dpi_18bit_cpadhi_gpio2:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 38 62 69 74 5f 63 70 61 64 68 69 5f 67 70 69 6f 
+      32 00 
+      '/soc/gpio@7e200000/dpi_18bit_cpadhi_gpio2'
+    dpi_18bit_gpio0:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 38 62 69 74 5f 67 70 69 6f 30 00 
+      '/soc/gpio@7e200000/dpi_18bit_gpio0'
+    dpi_18bit_gpio2:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 38 62 69 74 5f 67 70 69 6f 32 00 
+      '/soc/gpio@7e200000/dpi_18bit_gpio2'
+    dpi_16bit_gpio0:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 36 62 69 74 5f 67 70 69 6f 30 00 
+      '/soc/gpio@7e200000/dpi_16bit_gpio0'
+    dpi_16bit_gpio2:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 36 62 69 74 5f 67 70 69 6f 32 00 
+      '/soc/gpio@7e200000/dpi_16bit_gpio2'
+    dpi_16bit_cpadhi_gpio0:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 36 62 69 74 5f 63 70 61 64 68 69 5f 67 70 69 6f 
+      30 00 
+      '/soc/gpio@7e200000/dpi_16bit_cpadhi_gpio0'
+    dpi_16bit_cpadhi_gpio2:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 64 
+      70 69 5f 31 36 62 69 74 5f 63 70 61 64 68 69 5f 67 70 69 6f 
+      32 00 
+      '/soc/gpio@7e200000/dpi_16bit_cpadhi_gpio2'
+    gpioout:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 67 
+      70 69 6f 6f 75 74 00 
+      '/soc/gpio@7e200000/gpioout'
+    alt0:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 61 
+      6c 74 30 00 
+      '/soc/gpio@7e200000/alt0'
+    spi0_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      70 69 30 5f 70 69 6e 73 00 
+      '/soc/gpio@7e200000/spi0_pins'
+    spi0_cs_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      70 69 30 5f 63 73 5f 70 69 6e 73 00 
+      '/soc/gpio@7e200000/spi0_cs_pins'
+    i2c0_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 30 00 
+      '/soc/gpio@7e200000/i2c0'
+    i2c1_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 63 31 00 
+      '/soc/gpio@7e200000/i2c1'
+    i2s_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 69 
+      32 73 00 
+      '/soc/gpio@7e200000/i2s'
+    sdio_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 73 
+      64 69 6f 5f 70 69 6e 73 00 
+      '/soc/gpio@7e200000/sdio_pins'
+    bt_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 62 
+      74 5f 70 69 6e 73 00 
+      '/soc/gpio@7e200000/bt_pins'
+    uart0_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 30 5f 70 69 6e 73 00 
+      '/soc/gpio@7e200000/uart0_pins'
+    uart1_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 75 
+      61 72 74 31 5f 70 69 6e 73 00 
+      '/soc/gpio@7e200000/uart1_pins'
+    audio_pins:
+      2f 73 6f 63 2f 67 70 69 6f 40 37 65 32 30 30 30 30 30 2f 61 
+      75 64 69 6f 5f 70 69 6e 73 00 
+      '/soc/gpio@7e200000/audio_pins'
+    uart0:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 30 31 30 30 30 
+      00 
+      '/soc/serial@7e201000'
+    bt:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 30 31 30 30 30 
+      2f 62 6c 75 65 74 6f 6f 74 68 00 
+      '/soc/serial@7e201000/bluetooth'
+    sdhost:
+      2f 73 6f 63 2f 6d 6d 63 40 37 65 32 30 32 30 30 30 00 
+      '/soc/mmc@7e202000'
+    i2s:
+      2f 73 6f 63 2f 69 32 73 40 37 65 32 30 33 30 30 30 00 
+      '/soc/i2s@7e203000'
+    spi0:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 30 34 30 30 30 00 
+      '/soc/spi@7e204000'
+    spi:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 30 34 30 30 30 00 
+      '/soc/spi@7e204000'
+    spidev0:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 30 34 30 30 30 2f 73 70 
+      69 64 65 76 40 30 00 
+      '/soc/spi@7e204000/spidev@0'
+    spidev1:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 30 34 30 30 30 2f 73 70 
+      69 64 65 76 40 31 00 
+      '/soc/spi@7e204000/spidev@1'
+    i2c0if:
+      2f 73 6f 63 2f 69 32 63 40 37 65 32 30 35 30 30 30 00 
+      '/soc/i2c@7e205000'
+    dpi:
+      2f 73 6f 63 2f 64 70 69 40 37 65 32 30 38 30 30 30 00 
+      '/soc/dpi@7e208000'
+    dsi0:
+      2f 73 6f 63 2f 64 73 69 40 37 65 32 30 39 30 30 30 00 
+      '/soc/dsi@7e209000'
+    aux:
+      2f 73 6f 63 2f 61 75 78 40 37 65 32 31 35 30 30 30 00 
+      '/soc/aux@7e215000'
+    uart1:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 31 35 30 34 30 
+      00 
+      '/soc/serial@7e215040'
+    minibt:
+      2f 73 6f 63 2f 73 65 72 69 61 6c 40 37 65 32 31 35 30 34 30 
+      2f 62 6c 75 65 74 6f 6f 74 68 00 
+      '/soc/serial@7e215040/bluetooth'
+    spi1:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 31 35 30 38 30 00 
+      '/soc/spi@7e215080'
+    spi2:
+      2f 73 6f 63 2f 73 70 69 40 37 65 32 31 35 30 63 30 00 
+      '/soc/spi@7e2150c0'
+    pwm:
+      2f 73 6f 63 2f 70 77 6d 40 37 65 32 30 63 30 30 30 00 
+      '/soc/pwm@7e20c000'
+    mmc:
+      2f 73 6f 63 2f 6d 6d 63 40 37 65 33 30 30 30 30 30 00 
+      '/soc/mmc@7e300000'
+    sdhci:
+      2f 73 6f 63 2f 6d 6d 63 40 37 65 33 30 30 30 30 30 00 
+      '/soc/mmc@7e300000'
+    hvs:
+      2f 73 6f 63 2f 68 76 73 40 37 65 34 30 30 30 30 30 00 
+      '/soc/hvs@7e400000'
+    dsi1:
+      2f 73 6f 63 2f 64 73 69 40 37 65 37 30 30 30 30 30 00 
+      '/soc/dsi@7e700000'
+    i2c1:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 34 30 30 30 00 
+      '/soc/i2c@7e804000'
+    usb:
+      2f 73 6f 63 2f 75 73 62 40 37 65 39 38 30 30 30 30 00 
+      '/soc/usb@7e980000'
+    dma:
+      2f 73 6f 63 2f 64 6d 61 40 37 65 30 30 37 30 30 30 00 
+      '/soc/dma@7e007000'
+    intc:
+      2f 73 6f 63 2f 69 6e 74 65 72 72 75 70 74 2d 63 6f 6e 74 72 
+      6f 6c 6c 65 72 40 37 65 30 30 62 32 30 30 00 
+      '/soc/interrupt-controller@7e00b200'
+    watchdog:
+      2f 73 6f 63 2f 77 61 74 63 68 64 6f 67 40 37 65 31 30 30 30 
+      30 30 00 
+      '/soc/watchdog@7e100000'
+    pm:
+      2f 73 6f 63 2f 77 61 74 63 68 64 6f 67 40 37 65 31 30 30 30 
+      30 30 00 
+      '/soc/watchdog@7e100000'
+    random:
+      2f 73 6f 63 2f 72 6e 67 40 37 65 31 30 34 30 30 30 00 
+      '/soc/rng@7e104000'
+    pixelvalve0:
+      2f 73 6f 63 2f 70 69 78 65 6c 76 61 6c 76 65 40 37 65 32 30 
+      36 30 30 30 00 
+      '/soc/pixelvalve@7e206000'
+    pixelvalve1:
+      2f 73 6f 63 2f 70 69 78 65 6c 76 61 6c 76 65 40 37 65 32 30 
+      37 30 30 30 00 
+      '/soc/pixelvalve@7e207000'
+    thermal:
+      2f 73 6f 63 2f 74 68 65 72 6d 61 6c 40 37 65 32 31 32 30 30 
+      30 00 
+      '/soc/thermal@7e212000'
+    i2c2:
+      2f 73 6f 63 2f 69 32 63 40 37 65 38 30 35 30 30 30 00 
+      '/soc/i2c@7e805000'
+    vec:
+      2f 73 6f 63 2f 76 65 63 40 37 65 38 30 36 30 30 30 00 
+      '/soc/vec@7e806000'
+    pixelvalve2:
+      2f 73 6f 63 2f 70 69 78 65 6c 76 61 6c 76 65 40 37 65 38 30 
+      37 30 30 30 00 
+      '/soc/pixelvalve@7e807000'
+    hdmi:
+      2f 73 6f 63 2f 68 64 6d 69 40 37 65 39 30 32 30 30 30 00 
+      '/soc/hdmi@7e902000'
+    v3d:
+      2f 73 6f 63 2f 76 33 64 40 37 65 63 30 30 30 30 30 00 
+      '/soc/v3d@7ec00000'
+    vc4:
+      2f 73 6f 63 2f 67 70 75 00 
+      '/soc/gpu'
+    local_intc:
+      2f 73 6f 63 2f 6c 6f 63 61 6c 5f 69 6e 74 63 40 34 30 30 30 
+      30 30 30 30 00 
+      '/soc/local_intc@40000000'
+    mmcnr:
+      2f 73 6f 63 2f 6d 6d 63 6e 72 40 37 65 33 30 30 30 30 30 00 
+      '/soc/mmcnr@7e300000'
+    brcmf:
+      2f 73 6f 63 2f 6d 6d 63 6e 72 40 37 65 33 30 30 30 30 30 2f 
+      77 69 66 69 40 31 00 
+      '/soc/mmcnr@7e300000/wifi@1'
+    firmwarekms:
+      2f 73 6f 63 2f 66 69 72 6d 77 61 72 65 6b 6d 73 40 37 65 36 
+      30 30 30 30 30 00 
+      '/soc/firmwarekms@7e600000'
+    smi:
+      2f 73 6f 63 2f 73 6d 69 40 37 65 36 30 30 30 30 30 00 
+      '/soc/smi@7e600000'
+    csi0:
+      2f 73 6f 63 2f 63 73 69 40 37 65 38 30 30 30 30 30 00 
+      '/soc/csi@7e800000'
+    csi1:
+      2f 73 6f 63 2f 63 73 69 40 37 65 38 30 31 30 30 30 00 
+      '/soc/csi@7e801000'
+    axiperf:
+      2f 73 6f 63 2f 61 78 69 70 65 72 66 00 
+      '/soc/axiperf'
+    i2c0mux:
+      2f 73 6f 63 2f 69 32 63 30 6d 75 78 00 
+      '/soc/i2c0mux'
+    i2c0:
+      2f 73 6f 63 2f 69 32 63 30 6d 75 78 2f 69 32 63 40 30 00 
+      '/soc/i2c0mux/i2c@0'
+    i2c_csi_dsi:
+      2f 73 6f 63 2f 69 32 63 30 6d 75 78 2f 69 32 63 40 31 00 
+      '/soc/i2c0mux/i2c@1'
+    firmware:
+      2f 73 6f 63 2f 66 69 72 6d 77 61 72 65 00 
+      '/soc/firmware'
+    firmware_clocks:
+      2f 73 6f 63 2f 66 69 72 6d 77 61 72 65 2f 63 6c 6f 63 6b 73 
+      00 
+      '/soc/firmware/clocks'
+    vcio:
+      2f 73 6f 63 2f 66 69 72 6d 77 61 72 65 2f 76 63 69 6f 00 
+      '/soc/firmware/vcio'
+    power:
+      2f 73 6f 63 2f 70 6f 77 65 72 00 
+      '/soc/power'
+    vchiq:
+      2f 73 6f 63 2f 6d 61 69 6c 62 6f 78 40 37 65 30 30 62 38 34 
+      30 00 
+      '/soc/mailbox@7e00b840'
+    fb:
+      2f 73 6f 63 2f 66 62 00 
+      '/soc/fb'
+    sound:
+      2f 73 6f 63 2f 73 6f 75 6e 64 00 
+      '/soc/sound'
+    clk_osc:
+      2f 63 6c 6f 63 6b 73 2f 63 6c 6b 2d 6f 73 63 00 
+      '/clocks/clk-osc'
+    clk_usb:
+      2f 63 6c 6f 63 6b 73 2f 63 6c 6b 2d 75 73 62 00 
+      '/clocks/clk-usb'
+    usbphy:
+      2f 70 68 79 00 
+      '/phy'
+    cpus:
+      2f 63 70 75 73 00 
+      '/cpus'
+    cpu0:
+      2f 63 70 75 73 2f 63 70 75 40 30 00 
+      '/cpus/cpu@0'
+    cpu1:
+      2f 63 70 75 73 2f 63 70 75 40 31 00 
+      '/cpus/cpu@1'
+    cpu2:
+      2f 63 70 75 73 2f 63 70 75 40 32 00 
+      '/cpus/cpu@2'
+    cpu3:
+      2f 63 70 75 73 2f 63 70 75 40 33 00 
+      '/cpus/cpu@3'
+    l2:
+      2f 63 70 75 73 2f 6c 32 2d 63 61 63 68 65 30 00 
+      '/cpus/l2-cache0'
+    cam1_reg:
+      2f 63 61 6d 31 5f 72 65 67 75 6c 61 74 6f 72 00 
+      '/cam1_regulator'
+    cam1_clk:
+      2f 63 61 6d 31 5f 63 6c 6b 00 
+      '/cam1_clk'
+    cam0_regulator:
+      2f 63 61 6d 30 5f 72 65 67 75 6c 61 74 6f 72 00 
+      '/cam0_regulator'
+    cam0_clk:
+      2f 63 61 6d 30 5f 63 6c 6b 00 
+      '/cam0_clk'
+    cam0_reg:
+      2f 63 61 6d 5f 64 75 6d 6d 79 5f 72 65 67 00 
+      '/cam_dummy_reg'
+    cam_dummy_reg:
+      2f 63 61 6d 5f 64 75 6d 6d 79 5f 72 65 67 00 
+      '/cam_dummy_reg'
+    leds:
+      2f 6c 65 64 73 00 
+      '/leds'
+    act_led:
+      2f 6c 65 64 73 2f 6c 65 64 2d 61 63 74 00 
+      '/leds/led-act'
+    vdd_3v3_reg:
+      2f 66 69 78 65 64 72 65 67 75 6c 61 74 6f 72 5f 33 76 33 00 
+      '/fixedregulator_3v3'
+    vdd_5v0_reg:
+      2f 66 69 78 65 64 72 65 67 75 6c 61 74 6f 72 5f 35 76 30 00 
+      '/fixedregulator_5v0'

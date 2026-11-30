@@ -1,0 +1,90 @@
+# Build output
+*.o
+*.ko
+*.kld
+*.debug
+*.full
+export_syms
+machine
+opt_*.h
+*_if.h
+*_if.c
+.depend*
+
+# The released module is kept (release/README.md)
+!release/**/cywfm.ko
+
+# The release archive made by tools/package.sh
+release/*.tar.gz
+
+# Host test output
+tests/test_wlaplive
+tests/test_monframe
+tests/test_sdio
+tests/test_chip
+tests/test_irq
+tests/test_intr
+tests/test_board
+tests/test_erom
+tests/test_fw
+tests/test_sdpcm
+tests/test_sdpcmseq
+tests/test_glom
+tests/test_bcdc
+tests/test_event
+tests/test_data
+tests/test_wlscan
+tests/test_wlkey
+tests/test_wlreqie
+tests/test_wllink
+tests/test_wlcc
+tests/test_wlchan
+tests/test_wldfs
+tests/test_fwprobe
+tests/test_wlif
+tests/test_wlmvap
+tests/test_hs
+tests/test_sleep
+tests/test_wlofl
+tests/wlapcfg_golden
+*.gcda
+*.gcno
+*.gcov
+
+# firmware/ keeps the files under their upstream names (firmware/README.md);
+# the board-named copies tools/fetch-firmware.sh makes there are not kept.
+firmware/brcmfmac*-sdio.*
+firmware/.*.part
+
+# Editor and OS files
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Secrets
+.env
+*.secret
+tests/test_wlap
+tests/test_wlapcfg
+tests/test_monprobe
+tests/test_start
+tests/test_wlonrule
+tests/test_fcstall
+
+# Claude Code agent worktrees
+.claude/
+
+# Work planning, kept outside the repository
+BACKLOG.md
+tasks/
+
+# Diagnostic captures from the boards, kept outside the repository
+data/
+BACKLOG_TESTING.md
+
+# Draft reports for the FreeBSD and wpa_supplicant projects, kept outside the repository
+freebsd-reports/
+wpa-reports/
+
+# Local notes on the test boards and their consoles, kept outside the repository

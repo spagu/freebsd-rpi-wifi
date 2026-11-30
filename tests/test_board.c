@@ -1,0 +1,138 @@
+/*-
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * Copyright (c) 2026 spagu
+ */
+
+/* Host-side tests for driver/cywfm_board.c. */
+
+#include <stdio.h>
+#include <string.h>
+
+#include "cywfm_board.h"
+
+static int failures;
+
+#define	CHECK(cond) do {						\
+	if (!(cond)) {							\
+		printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);	\
+		failures++;						\
+	}								\
+} while (0)
+
+static void
+testFind(void)
+{
+	static const char *const pi5Names[] = { "raspberrypi,5-model-b",
+	    "raspberrypi,5-compute-module", "raspberrypi,500" };
+	const struct cywfmBoard *zero, *pi4, *pi5;
+	size_t i;
+
+	zero = cywfmBoardFind("raspberrypi,model-zero-2-w");
+	CHECK(strcmp(zero->name, "Raspberry Pi Zero 2 W") == 0);
+	/* The SD card's pins stay alone; WL_ON is SoC GPIO 41. */
+	CHECK(!zero->freeCardPins && zero->pullUpStart &&
+	    zero->wlOnSocPin == 41);
+	/* Its SD card has its own controller type and interrupt line. */
+	CHECK(!zero->sharedIrq);
+
+	pi4 = cywfmBoardFind("raspberrypi,4-model-b");
+	CHECK(strcmp(pi4->name, "Raspberry Pi 4 Model B") == 0);
+	CHECK(pi4->freeCardPins && !pi4->pullUpStart && pi4->wlOnSocPin < 0);
+	CHECK(pi4->numFw == 0);
+	/* BCM2711: one line for both controllers, the filter is needed. */
+	CHECK(pi4->sharedIrq);
+
+	CHECK(!pi4->sdiobOnly && !zero->sdiobOnly);
+
+	/* Boards with a device tree: the Arasan controller at its node. */
+	CHECK(pi4->hostDriver == NULL && zero->hostDriver == NULL);
+	CHECK(!pi4->fwPins && !zero->fwPins && pi4->product == NULL);
+
+	/*
+	 * The Pi 5 family: no pin of the BCM2711 kind to take and no
+	 * shared interrupt.
+	 */
+	for (i = 0; i < sizeof(pi5Names) / sizeof(pi5Names[0]); i++) {
+		pi5 = cywfmBoardFind(pi5Names[i]);
+		CHECK(pi5 != pi4 && pi5 != zero);
+		CHECK(!pi5->freeCardPins && !pi5->pullUpStart &&
+		    !pi5->sharedIrq);
+		CHECK(pi5->wlOnSocPin < 0 && pi5->numFw == 0);
+	}
+	/*
+	 * The Pi 5 Model B as read from the board: a generic controller
+	 * driver at the slot's address, pins left to the firmware, and a
+	 * route on the classic stack.  The other two were never read.
+	 */
+	pi5 = cywfmBoardFind("raspberrypi,5-model-b");
+	CHECK(strcmp(pi5->name, "Raspberry Pi 5 Model B") == 0);
+	CHECK(!pi5->sdiobOnly && pi5->fwPins);
+	CHECK(strcmp(pi5->hostDriver, "sdhci_acpi") == 0 &&
+	    pi5->hostMemStart == 0x1001100000ull);
+	CHECK(cywfmBoardFind("raspberrypi,5-compute-module")->sdiobOnly);
+	CHECK(cywfmBoardFind("raspberrypi,500")->sdiobOnly);
+	/* WL_ON on GIO bank 0, pin 28 (T45g); only the Pi 5 Model B. */
+	CHECK(pi5->gioBase == 0x107d508500ull && pi5->gioWlOnPin == 28);
+	CHECK(cywfmBoardFind("raspberrypi,5-compute-module")->gioBase == 0);
+	CHECK(cywfmBoardFind("raspberrypi,500")->gioBase == 0);
+	CHECK(pi4->gioBase == 0 && zero->gioBase == 0);
+
+	/* Without a device tree the SMBIOS product name finds the board. */
+	CHECK(strcmp(cywfmBoardByProduct("Raspberry Pi 5 Model B"),
+	    "raspberrypi,5-model-b") == 0);
+	CHECK(cywfmBoardByProduct("Raspberry Pi 5 Model B Rev 1.0") == NULL);
+	CHECK(cywfmBoardByProduct("Raspberry Pi 4 Model B") == NULL);
+	CHECK(cywfmBoardByProduct("") == NULL);
+	CHECK(cywfmBoardByProduct(NULL) == NULL);
+
+	/* Any other board, no name at all: the Pi 4 profile. */
+	CHECK(cywfmBoardFind("raspberrypi,400") == pi4);
+	CHECK(cywfmBoardFind("") == pi4);
+	CHECK(cywfmBoardFind(NULL) == pi4);
+	/* Only the whole name counts. */
+	CHECK(cywfmBoardFind("raspberrypi,model-zero-2-w-x") == pi4);
+	CHECK(cywfmBoardFind("raspberrypi,model-zero-2") == pi4);
+}
+
+static void
+testFirmware(void)
+{
+	const struct cywfmBoard *zero, *pi4;
+	const struct cywfmBoardFw *fw;
+
+	zero = cywfmBoardFind("raspberrypi,model-zero-2-w");
+	pi4 = cywfmBoardFind("raspberrypi,4-model-b");
+
+	/* The table of the Zero 2 W's device tree: by chip revision. */
+	fw = cywfmBoardFwFind(zero, 0xa9a6, 1);
+	CHECK(fw != NULL && strcmp(fw->fwBase, "brcmfmac43436s-sdio") == 0 &&
+	    !fw->hasClm);
+	fw = cywfmBoardFwFind(zero, 0xa9a6, 2);
+	CHECK(fw != NULL && strcmp(fw->fwBase, "brcmfmac43436-sdio") == 0 &&
+	    fw->hasClm);
+	CHECK(cywfmBoardFwFind(zero, 0xa9a6, 0) == NULL);
+	CHECK(cywfmBoardFwFind(zero, 0xa9a6, 3) == NULL);
+	CHECK(cywfmBoardFwFind(zero, 0x4345, 1) == NULL);
+	/* A revision the mask cannot hold is no entry, not a shift fault. */
+	CHECK(cywfmBoardFwFind(zero, 0xa9a6, 32) == NULL);
+	CHECK(cywfmBoardFwFind(zero, 0xa9a6, 255) == NULL);
+
+	/* The Pi 4 leaves the choice to the chip table. */
+	CHECK(cywfmBoardFwFind(pi4, 0x4345, 6) == NULL);
+	CHECK(cywfmBoardFwFind(pi4, 0xa9a6, 1) == NULL);
+}
+
+int
+main(void)
+{
+
+	testFind();
+	testFirmware();
+	if (failures != 0) {
+		printf("%d check(s) failed\n", failures);
+		return (1);
+	}
+	printf("all checks passed\n");
+	return (0);
+}

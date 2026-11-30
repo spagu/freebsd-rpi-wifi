@@ -1,0 +1,102 @@
+Still present on 15.1-RELEASE-p7, and with the default
+net.add_addr_allfibs=0 it is wider than the loopback route shown in the
+original report.
+
+Environment:
+
+  FreeBSD 15.1-RELEASE-p7 releng/15.1-n283696-bb03631fe3b7 GENERIC arm64
+  binary install, stock kernel
+  net.fibs=2 (set at run time), net.add_addr_allfibs=0 (default)
+
+Steps (scratch interface, documentation address):
+
+  sysctl net.fibs=2
+  ifconfig lo9 create
+  ifconfig lo9 inet 198.51.100.9/24
+  ifconfig lo9 fib 1
+  ifconfig lo9 inet 198.51.100.9 -alias
+  ifconfig lo9 destroy
+  netstat -rn -f inet -F 0
+  ifconfig lo9 create
+  ifconfig lo9 inet 198.51.100.9/24
+
+Expected: removing the address removes the routes it installed, in
+whatever FIB the interface is at that moment, and the address can be
+added again.
+
+Actual:
+
+  after "ifconfig lo9 inet 198.51.100.9 -alias", in FIB 0:
+    198.51.100.9       link#3             UH              lo9
+  after "ifconfig lo9 destroy", in FIB 0:
+    198.51.100.9       link#3             UH              ---
+  second "ifconfig lo9 inet 198.51.100.9/24":
+    ifconfig: ioctl (SIOCAIFADDR): File exists
+  route -n get 198.51.100.9:
+    flags: <UP,HOST,DONE,PINNED>
+  kernel log:
+    in_scrubprefix: err=65, prefix delete failed
+
+With epair or tap in place of lo, two routes stay in FIB 0 after the
+destroy, and the kernel logs err=51:
+
+    198.51.100.0/24    link#3             U               ---
+    198.51.100.9       link#1             UHS             lo0
+
+A ping to the stale address fails with "sendto: Device not configured".
+
+What I ran (18 cases, all on the machine above):
+
+  - lo, epair, tap with IPv4, FIB 0 to 1: routes stay, re-add fails
+    with "File exists".
+  - lo, epair with IPv6 (2001:db8:9::9/64), FIB 0 to 1: the /64 prefix
+    route and the loopback route stay, re-add fails the same way.
+  - lo, epair with IPv4, FIB 1 to 0: the same, the routes stay in FIB 1.
+  - The same steps without "ifconfig IF fib N" (lo, epair, tap, IPv4;
+    lo, epair, IPv6): nothing stays, re-add works.
+  - "-alias" alone, without the destroy: the routes are already stale;
+    the destroy does not remove them later.
+  - net.add_addr_allfibs=1: lo is clean; on epair only the loopback
+    route via lo0 stays and the re-add still fails. This looks like the
+    case of the original report, but the report does not say which
+    value was set there, so I cannot confirm that.
+  - "route -n delete -fib 0" of the stale routes, then the re-add:
+    works. That is the workaround.
+
+Where it seems to come from, from reading the 15.1-RELEASE sources (read
+only, nothing was built or patched):
+
+  - SIOCSIFFIB in ifhwioctl(), sys/net/if.c, only sets ifp->if_fib.
+    Routes of addresses already on the interface stay where they are.
+  - The later deletes take the FIB from the current if_fib and so look
+    in the new FIB: in_handle_ifaddr_route() called from
+    in_scrubprefix(), sys/netinet/in.c, for the prefix route (the error
+    is only logged); ifa_maintain_loopback_route(),
+    sys/net/route/route_ifaddrs.c, for the loopback route;
+    nd6_prefix_offlink() and in6_purgeaddr() for IPv6.
+  - The destroy does not clean up: rt_flushifroutes() ends in
+    rib_walk_del(), sys/net/route/route_ctl.c, which deletes with
+    NH_PRIORITY_NORMAL, and rt_delete_conditional() skips routes of
+    higher priority. Interface routes are RTF_PINNED.
+  - EEXIST on the re-add: in_aifaddr_ioctl() -> in_addprefix() ->
+    rib_add_route(); add_route_flags() finds the old pinned route and
+    returns EEXIST.
+
+Not traced: which step returns EEXIST for IPv6, and why "route delete"
+from userland may remove a pinned route that rib_walk_del() skips.
+
+Not tested: main/CURRENT, 14.x, other architectures, vlan, bridge, gif.
+The draft patch attached here (219032) repeats the loopback route delete
+in the other FIBs; it would not cover the prefix route or the IPv6 case
+above. I have no patch.
+
+Attached: fib-route-repro.sh (runs the steps on lo9, epair9 or tap9,
+IPv4 or IPv6, either direction, with a control mode without the FIB
+move) and its output for lo and epair, with and without the move.
+
+Should the summary be widened, or would you prefer a separate PR for
+the prefix route and the failing re-add? I can run further tests on
+this machine.
+
+This text was drafted with an AI assistant; the runs are from my
+machine and I have checked the claims above.

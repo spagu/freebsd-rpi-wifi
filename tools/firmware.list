@@ -1,0 +1,25 @@
+# Firmware files of the chips, read by tools/fetch-firmware.sh and
+# tools/prepare-card.ps1.  The files come from RPi-Distro/firmware-nonfree
+# at the commit below (2026-11-23, branch trixie).  Copies are kept in
+# firmware/ under these paths; their licences are in firmware/README.md.
+#
+# One line per file: chip, default board name, path below
+# debian/added-firmware, suffix of the installed name, SHA-256.
+
+commit b1833f18a816cf8fd73ca86e27f9eecea11bf991
+
+# CYW43455, Raspberry Pi 4.  Firmware 7.45.286.
+43455 raspberrypi,4-model-b cypress/cyfmac43455-sdio-standard.bin bin eaff8d2b6d2501bb5c477ba343900c7487af915898eac13bc91b33b1285dadce
+43455 raspberrypi,4-model-b cypress/cyfmac43455-sdio.clm_blob clm_blob 9823842cae9fb9a5dd1e5fb31f595516ec7deee341354bef30bb3026eee29cc1
+43455 raspberrypi,4-model-b brcm/brcmfmac43455-sdio.txt txt ca709be81a78bdb6932936374f39943acbd7af07fae6151011127599a3ce9e3d
+
+# CYW43456 (chip 0x4345 at revision 9, hw.cywfm.chip_rev).  Firmware
+# 7.45.96.252.  Fetched and summed on 2026-11-27, never loaded.
+43456 raspberrypi,400 brcm/brcmfmac43456-sdio.bin bin dc4429f13b59f8c271e940c28b2a197455a8e02270fcc7a2f9036aa1e4c739fb
+43456 raspberrypi,400 brcm/brcmfmac43456-sdio.clm_blob clm_blob 2dbd7d22fc9af0eb560ceab45b19646d211bc7b34a1dd00c6bfac5dd6ba25e8a
+43456 raspberrypi,400 brcm/brcmfmac43456-sdio.txt txt 44e0bb322dc1f39a4b0a89f30ffdd28bc93f7d7aaf534d06d229fe56f6198194
+
+# Raspberry Pi Zero 2 W, chip 0xa9a6 at revision 1.  Firmware 7.45.96.s1,
+# no regulatory file.  Fetched and summed on 2026-11-27.
+43436s raspberrypi,model-zero-2-w brcm/brcmfmac43436s-sdio.bin bin 68b9bcc9855d91733cd44c21de4cb507c91b0d32d838c0696def5eb96c99e2de
+43436s raspberrypi,model-zero-2-w brcm/brcmfmac43436s-sdio.txt txt 37a8b85a5a9742761101b764a07bc4d0c8b09f2e180eaea3b503a834277ad595

@@ -1,0 +1,1139 @@
+.\"-
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2026 spagu
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.Dd November 30, 2026
+.Dt CYWFM 4
+.Os
+.Sh NAME
+.Nm cywfm
+.Nd Broadcom and Cypress FullMAC SDIO Wi-Fi driver for Raspberry Pi boards
+.Sh SYNOPSIS
+To load the driver as a module at boot time, place the following line in
+.Xr rc.conf 5 :
+.Bd -literal -offset indent
+kld_list="cywfm"
+.Ed
+.Pp
+To create the network interface at boot time and join a network, add:
+.Bd -literal -offset indent
+wlans_cywfm0="wlan0"
+create_args_wlan0="country XX"
+ifconfig_wlan0="WPA DHCP"
+.Ed
+.Pp
+Tunables are set in
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+hw.cywfm.debug="1"
+.Ed
+.Pp
+The module is built outside the kernel tree and is not part of the
+.Fx
+base system.
+.Sh DESCRIPTION
+The
+.Nm
+driver supports the Wi-Fi chip on Raspberry Pi boards: a Broadcom or
+Cypress FullMAC chip on an SDIO bus.
+The chip runs its own firmware, which the driver loads at start.
+The driver talks to the chip over SDIO, passes frames to and from it, and
+registers a
+.Xr net80211 4
+device named
+.Li cywfm0 .
+A
+.Xr wlan 4
+interface is created on that device in the usual way, and
+.Xr ifconfig 8 ,
+.Xr wpa_supplicant 8 ,
+.Xr dhclient 8
+and
+.Xr rc.conf 5
+work with it as with any other
+.Xr wlan 4
+driver.
+.Pp
+The driver is a loadable module for the
+.Sy GENERIC
+kernel.
+No kernel rebuild and no kernel patch is needed.
+It depends on
+.Li wlan
+and the modules for CCMP, TKIP and WEP.
+The module is built on the board against
+.Pa /usr/src/sys .
+.Pp
+Load the module with
+.Xr kldload 8
+or from
+.Va kld_list
+in
+.Xr rc.conf 5 ,
+after the system has booted.
+A module loaded earlier by
+.Xr loader 8
+logs
+.Dq loaded at boot, bring-up skipped
+and does nothing more.
+.Pp
+Bring-up runs in steps, and
+.Va hw.cywfm.stage
+names the last one that completed.
+A step that fails leaves the module loaded at the stage before it, and
+unloading undoes the steps in reverse order.
+The stages, in order, are
+.Li loaded , host , pins , powered , cmd5 , selected , identified , bus ,
+.Li func1 , alp , chipid , cores , halted , ram , firmware , download ,
+.Li started , ht , func2 , poll , settings , version , clm , events
+and
+.Li net80211 .
+The last one means the net80211 device exists.
+.Pp
+Supported on the tested boards:
+.Bl -bullet -compact
+.It
+station mode: scan, association, DHCP and traffic;
+.It
+2.4 GHz, and 5 GHz where the chip has the radio;
+.It
+open networks and WPA2-PSK through
+.Xr wpa_supplicant 8 ;
+.It
+access point mode, open and WPA2-PSK through
+.Xr hostapd 8 ,
+at 2.4 GHz on the Zero 2 W (one session; see
+.Sx CAVEATS
+and
+.Sx BUGS ) ;
+.It
+reassociation after an access point restart;
+.It
+a regulatory country, set when the interface is created
+.Pq Dq country XX ;
+.It
+unload and load again on a running board.
+.El
+.Pp
+Further features are compiled into the module; each has either never run
+on a board or run only in part.
+They are named in
+.Sx SYSCTL VARIABLES
+and
+.Sx CAVEATS .
+.Sh HARDWARE
+The driver handles the Wi-Fi chips of these boards.
+Only the boards marked as tested have been run.
+The chips and bands of the others come from public descriptions.
+.Pp
+Tested:
+.Bl -tag -width "Raspberry Pi Zero 2 W" -compact
+.It Raspberry Pi 4 Model B
+Revision 1.4, CYW43455, 2.4 and 5 GHz.
+.Fx 15.0
+and 15.1, arm64,
+.Sy GENERIC .
+.It Raspberry Pi Zero 2 W
+Revision 1.0, chip number 0xa9a6 at revision 1, the 43436s files,
+2.4 GHz only.
+.Fx 15.0
+and 15.1, arm64,
+.Sy GENERIC .
+.It Raspberry Pi 5 Model B
+CYW43455, 2.4 and 5 GHz.
+.Fx 15.0 ,
+.Sy GENERIC ,
+started through UEFI firmware, so the kernel has no device tree and the
+board is found by its SMBIOS product name.
+Boot from
+.Xr rc.conf 5 ,
+WPA2-PSK on both bands, DHCP and reloads without a restart have run.
+.Fx 15.1
+has not been tried on it.
+.El
+.Pp
+Not tested:
+.Bl -bullet -compact
+.It
+Raspberry Pi 4 Model B of other revisions;
+.It
+Compute Module 4 with wireless (CYW43455 or CYW43456);
+.It
+Pi 400 (CYW43456);
+.It
+Pi 3 Model B+ and Model A+ (CYW43455);
+.It
+Pi Zero 2 W of other revisions (the chip is 43436 or 43436s);
+.It
+Pi 3 Model B, which needs a board profile;
+.It
+Compute Module 5 and Pi 500, which need a kernel with
+.Li options MMCCAM ;
+.It
+any other board with these chips.
+.El
+.Pp
+The release of
+.Fx
+matters as well: 15.0-RELEASE has run on all three tested boards, 15.1-RELEASE
+on the Pi 4 and the Zero 2 W only, and 15.2 and 16-CURRENT on none.
+A kernel with
+.Li options MMCCAM
+needs a module built with
+.Li CYWFM_BUS=sdiob .
+That build compiles, attaches and reads the chip ID on the Pi 5, and does not
+start the firmware yet.
+.Pp
+The 5 GHz band is not available on the Zero 2 W: its chip has no 5 GHz radio.
+.Sh LOADER TUNABLES
+Tunables are set with
+.Xr kenv 1
+before
+.Xr kldload 8 ,
+or in
+.Xr loader.conf 5 .
+All names below have the prefix
+.Li hw.cywfm
+and a dot.
+Those marked live can also be changed with
+.Xr sysctl 8
+while the module is loaded.
+Tunables not listed here are described in
+.Pa docs/sysctl.md
+of the source repository.
+.Bl -tag -width indent
+.It Va country
+Two-letter country code, sent to the chip at load, before the channel list
+is read.
+It wins over the firmware's own country in the regdomain of
+.Xr wlan 4 .
+Default empty: the driver then claims the country the firmware reports
+(see
+.Va hw.cywfm.country_claim ) ,
+so
+.Dq ifconfig wlan0 create
+without
+.Dq country
+applies no FCC default, and
+.Xr ifconfig 8
+shows the firmware's country and no FCC transmit power.
+Read-only after load; afterwards use
+.Dq ifconfig wlan0 country XX
+with the interface down.
+.It Va board
+Board name in the spelling of the device tree
+.Pq Dq raspberrypi,5-model-b
+for a machine started without a device tree.
+Ignored when the tree has a name.
+Default empty; the machine is then looked up by its SMBIOS product name.
+.It Va debug
+Log every command and frame, and the SSID and BSSID in join lines.
+It also logs the name of each EAPOL-Key message received or sent until the
+pairwise key is installed, with the flow control mask, and one line of
+interface state when the station leaves or enters RUN, when a join is sent
+and when the stall guard fires (compiled, not run).
+Default 0.
+.It Va bus_width
+Width of the data bus after identification, 1 or 4.
+Default 4.
+.It Va bus_clock
+Default-speed bus clock in Hz, capped at 25 MHz and at the maximum of the
+host.
+Default 25000000.
+.It Va irq_fix
+Filter the interrupt status that the stock
+.Li sdhci_bcm
+driver passes to the generic handler, so that an interrupt of one controller
+cannot take a DMA event of the other.
+Default 1.
+It is removed at unload.
+On a board whose Wi-Fi and SD card controllers share an interrupt line
+(the Pi 4, and every board without a profile of its own) the poll thread
+starts only with the filter installed.
+.It Va manage_pins
+The module switches the controller pins and cycles
+.Li WL_ON
+itself and restores them on unload.
+Default 1.
+.It Va mmc_unit
+MMC bus on the Wi-Fi controller.
+Default \-1: found by the device tree node of the controller.
+A number forces that unit.
+.It Va poll_ms
+Poll thread interval, 1 to 1000 ms.
+Default 10.
+Live.
+.It Va poll_tx_ms
+Interval while packets wait in the send queue for a transmit credit,
+0 to 1000 ms.
+Packets held by the firmware's flow control wait
+.Va poll_ms
+instead.
+Default 1.
+Live.
+.It Va fc_stall_ms
+When the firmware's flow control has held the queued packets of a
+station in state
+.Li RUN
+this long, in ms, the station leaves the network and
+.Xr wpa_supplicant 8
+joins again.
+0 switches it off.
+Default 10000.
+Live.
+Run on the Pi 4 only: the one real stall in four default loads ended by
+itself 36 seconds after it began.
+The value 5 is for tests; it also fires on the stops of a few milliseconds that
+a TCP transfer has.
+Not run on the Zero 2 W or the Pi 5.
+.It Va ctl_timeout_ms
+Wait for the answer to a firmware command, 1 to 10000 ms.
+Default 1000.
+Live.
+.It Va fw_verify
+Read the firmware and the NVRAM back after the download and compare.
+Default 1.
+Off saves about 0.3 s per load.
+.It Va pm
+Power save mode sent with each join: 0 off, 1 max, 2 fast.
+Default 0.
+The power drawn was not measured.
+.It Va roam_off
+Sent with each join: keeps the firmware from roaming by itself.
+Default 1.
+.It Va link_ms
+Interval of the link statistics read in state
+.Li RUN ,
+0 off, at most 60000 ms.
+Default 1000.
+Live.
+.El
+.Pp
+Diagnostic tunables, not needed in normal use:
+.Bl -tag -width indent
+.It Va stop_after
+End the bring-up after this stage, for example
+.Li identified
+or
+.Li chipid .
+Default empty.
+.It Va keep_power
+Leave the slot powered at unload.
+Default 0.
+.It Va card_guard
+Hold the SD card controller during load and unload.
+Default 0.
+It still runs whenever the interrupt filter is not installed.
+.It Va unload_reset
+What follows the CPU halt at unload on a chip that keeps its power:
+0 nothing, 1 a reset of the SDIO device core, 2 the chip watchdog.
+Default 0.
+On the Pi 5 the next load after 1 or 2 gets no answer to CMD5 and the board
+has to be restarted.
+On the Zero 2 W with
+.Va keep_power
+at 1 the next load answered 2 of 2 after each value and no restart was needed
+(measured).
+Live.
+.It Va pi5_wl_on
+Raspberry Pi 5 Model B, bus mmcbr only: the module drives the chip's power
+line
+.Li WL_ON ,
+GIO pin 28 of the SoC, itself.
+0 nothing is mapped, read or logged; 1 check only: the guards and one read
+of the data and direction words of GIO bank 0, logged, nothing written;
+2 as 1, then the line low for 100 ms and high, 250 ms to settle, each
+write checked by a read-back, and the chip is then handled as a cold one.
+Default 0.
+The guards: the board found by SMBIOS and not by
+.Va board ,
+boot firmware worproject v0.3, a Pi 5 Model B revision code, no GPIO driver
+attached, the register range free to reserve, the line an output driven
+high, and
+.Va manage_pins
+not 0.
+A failing guard is logged once and the load goes on as with 0.
+The line is left high at unload.
+Compiled,
+.Sy never run .
+.It Va ev_dump
+Dump the next N event frames in hex.
+Default 0.
+Live.
+.It Va assoc_info
+Read the association information after an association.
+Default 1.
+With it off, firmware 7.45.286 stopped the data path 2.5 s after the key in
+4 of 5 cycles.
+.It Va join_down , leave_disassoc , leave_wait_ms , join_wait_ms , join_counters , init_set
+Settings of the join sequence that were varied to look for the cause of
+failed first joins on the Pi 4.
+None of them changed the rate of failures.
+Defaults 1, 1, 0, 0, 0, 0.
+.It Va sdiob_bus , sdiob_block
+Kernels with
+.Li options MMCCAM
+only.
+Defaults 0 and 1.
+.El
+.Pp
+Features that are compiled into the module and have
+.Sy not been run
+in full on a board unless a line says so.
+Each is off by default, and with it off the module behaves as without the
+code.
+.Bl -tag -width indent
+.It Va mfp
+802.11w, management frame protection.
+Default 0.
+Value 0 passed a WPA2 regression on the Zero 2 W.
+Value 1 ran in part on the Pi 4, the Zero 2 W and the Pi 5, against an access
+point that does not offer 802.11w; on the Pi 4 also against a 5 GHz network
+that offers it, with the group key in slot 4 or 5, also over a rekey.
+A network that requires protected management frames was not tried.
+.It Va bus_hs
+High-speed bus, 50 MHz on the Zero 2 W and at most 41.67 MHz on the Pi 4.
+Default 0.
+Run on the Zero 2 W (14 loads and TCP in both directions at 50 MHz without a
+bus error), on the Pi 4 (41.67 MHz, 34 loads, TCP on both bands) and, in part,
+on the Pi 5 (50 MHz, 12 loads and 10 reload cycles without a bus error; the
+TCP runs do not separate the settings).
+.It Va glom_rx
+Aggregated receive frames.
+Default 0.
+Run on the Pi 4, the Zero 2 W and the Pi 5; two loads on the Pi 4 with the
+current frame order tracker counted no lost or repeated number.
+.It Va f2_block
+Block-mode CMD53 for function 2, on the classic MMC stack only.
+Default 0.
+.It Va card_intr
+Wake the poll thread by the chip's interrupt.
+Default 0.
+Classic MMC stack with
+.Va irq_fix
+active only.
+Run on the Pi 4 and the Zero 2 W.
+.It Va bus_sleep , bus_sleep_idle_ms , bus_sleep_check_ms
+Let the chip sleep when the bus is idle.
+Defaults 0, 50 and 100.
+Run on the Pi 4 and the Pi 5; the chip of the Zero 2 W has no save/restore
+engine and stays awake.
+With the check interval at 10000 and
+.Va card_intr
+at 0 the Pi 4 answered 87 and 100 of 100 pings in two loads, at an average of
+240 to 260 ms.
+.It Va arp_offload , nd_offload , pkt_filter , keepalive_ms
+Firmware offloads, station mode only.
+All default 0.
+Run on the Pi 4, the Pi 5 and the Zero 2 W.
+The firmware of the CYW43455 has no ND offload: it answers
+.Dq unsupported ,
+the module says so once and sends no more.
+.It Va ap_wide
+Access point on 40 and 80 MHz channels at 5 GHz.
+A monitor interface uses the same channels:
+.Ql ifconfig wlan0 channel 36:ht/40+
+or
+.Ql 36:vht/80
+sets that width; with 0 it stays at 20 MHz.
+Default 0.
+Read at load only.
+.It Va ap_hide_live
+Access point (run once on the Zero 2 W).
+With 1,
+.Li ifconfig wlan0 hidessid
+and
+.Li -hidessid
+on a running BSS send the firmware's
+.Li closednet
+at once and the BSS does not restart.
+With 0 net80211 restarts the BSS and the stations are gone for about
+10 seconds.
+The firmware applied
+.Li closednet
+to the running BSS: the client stayed joined, and a scan on another board
+showed the name, then an SSID of NUL bytes of its length, then the name again,
+3 of 3 each.
+Beacon and probe response were not told apart.
+Default 0.
+Live.
+.It Va ap_up_retry
+Access point.
+With 1, an interface-up that
+.Xr wlan 4
+dropped because the vap was not yet back in state INIT is started again by
+the driver.
+The start happens only if a second check 100 ms after the first still sees
+the up lost.
+Default 0: nothing is queued.
+Read at load.
+See
+.Va hw.cywfm.ap_up_retries .
+.It Va mon_probe
+Allows
+.Va hw.cywfm.mon_set
+to send the firmware command that switches monitor on.
+Default 0.
+Read at load.
+.It Va monitor
+Monitor interface.
+0 leaves the driver as without the variable: no monitor capability,
+no radiotap, and
+.Cm wlanmode monitor
+refused.
+1 or 3 lets
+.Ql ifconfig wlan0 create wlandev cywfm0 wlanmode monitor
+make one monitor interface, the only interface of the device; the
+value is the word the driver sends with the firmware command that
+switches monitor on.
+Frames come with a radiotap header of flags, channel and signal in dBm.
+On the BCM43430 family the firmware writes the signal, or 0, over bytes 2
+and 3 of each frame, where the duration belongs, so the FCS no longer fits
+the frame.
+The driver writes 0 there and passes the frame on without its FCS; the
+radiotap flags do not announce one.
+.Cm wlanmode monitor
+must come before the other arguments of
+.Cm create .
+Other values count as 0, and net80211 then refuses the mode with
+.Dq MONITOR mode not supported .
+Run on the Zero 2 W, the Pi 4 and the Pi 5.
+Default 0.
+Read at load.
+.It Va ap_* , ap2_* , iface_create_ver
+Access point and second interface settings, listed in
+.Pa docs/sysctl.md .
+All off or unset by default.
+.El
+.Sh SYSCTL VARIABLES
+.Dq sysctl hw.cywfm
+prints all variables.
+Those a user meets:
+.Bl -tag -width indent
+.It Va hw.cywfm.version
+Module version.
+.It Va hw.cywfm.stage
+Last bring-up stage that completed.
+.Li net80211
+means the module is up.
+.It Va hw.cywfm.bus
+Bus layer of the build: mmcbr, the classic MMC stack, or sdiob, kernels with
+.Li options MMCCAM .
+.It Va hw.cywfm.start
+sdiob only: state of the thread that runs the bring-up after the attach
+returned:
+.Li waiting for root ,
+.Li running ,
+.Li done ,
+or
+.Li stopped ,
+.Li failed ,
+.Li cancelled
+with the last stage that completed.
+Compiled,
+.Sy never run .
+.It Va hw.cywfm.board
+First
+.Li compatible
+string of the device tree root, or the board name in use.
+.It Va hw.cywfm.chip_name , hw.cywfm.chip_id , hw.cywfm.chip_rev
+The chip as read from it.
+.It Va hw.cywfm.fw_version , hw.cywfm.clm_version , hw.cywfm.mac
+Firmware version, regulatory data version and MAC address.
+.It Va hw.cywfm.link_rssi , hw.cywfm.link_noise , hw.cywfm.link_rate , hw.cywfm.link_chan
+Link statistics in state
+.Li RUN :
+dBm, dBm, units of 500 kbit/s, and the primary channel.
+0 when not read.
+.It Va hw.cywfm.tx_packets , hw.cywfm.rx_packets , hw.cywfm.tx_bytes , hw.cywfm.rx_bytes
+Data path counters.
+.It Va hw.cywfm.tx_drop.* , hw.cywfm.rx_drop.*
+Why frames were dropped.
+.Va hw.cywfm.rx_drop.monitor
+counts 802.3 payloads that a monitor interface dropped instead of passing
+them on as Ethernet input.
+.It Va hw.cywfm.ctl_calls , hw.cywfm.ctl_timeouts , hw.cywfm.ctl_fw_errors
+Firmware commands, those without an answer and those the firmware refused.
+A read of
+.Va hw.cywfm.fw_get Ns = Ns Li counters
+starts with a buffer long enough and is not counted as refused
+(compiled, not run).
+.It Va hw.cywfm.scans , hw.cywfm.scan_results , hw.cywfm.scan_busy
+Scan requests sent to the firmware, the networks added by the last scan,
+and the scan requests the firmware refused as busy; the latter are not
+counted in
+.Va hw.cywfm.ctl_fw_errors .
+.Va hw.cywfm.scans
+counts scan requests sent to the firmware, not scans a user asked for:
+net80211 starts a station scan again while it finds no network to join, and
+one
+.Xr ifconfig 8
+.Cm up scan
+raised it by 4 or 5 on the Pi 5 (measured).
+The module logs
+.Dq scan N ended
+only on an error or with
+.Va debug .
+.El
+.Pp
+Diagnostic variables:
+.Bl -tag -width indent
+.It Va hw.cywfm.fw_get
+Write a firmware variable name to read it and log it; read the variable for
+the result.
+Writing
+.Va counters/x
+puts the firmware's frame counters in the log.
+A variable name followed by a colon and hex bytes writes up to 64 bytes to
+the firmware variable, and a write can halt the firmware.
+A number reads the firmware get command of that number, from a fixed list of
+read-only commands; any other number is refused with
+.Er EPERM .
+.It Va hw.cywfm.chip_state
+Log one line of chip registers.
+Read by name only.
+.It Va hw.cywfm.pi5_wl_on_state
+What
+.Va pi5_wl_on
+did at this load:
+.Li off ,
+.Li not used
+with the guard that failed,
+.Li checked ,
+.Li cycled ,
+or
+.Li failed
+with the data words before and after.
+Compiled,
+.Sy never run .
+.It Va hw.cywfm.reset_status , hw.cywfm.irq_fix_active , hw.cywfm.irq_hidden
+SoC reset status at load, whether the interrupt filter runs, and the status
+reads in which it hid bits.
+.It Va hw.cywfm.polls , hw.cywfm.rx_* , hw.cywfm.ev_*
+Poll thread, receive path and event counters.
+.It Va hw.cywfm.join_unsolicited
+Authentication or association events with status 6
+.Pq unsolicited
+that came during a join and were ignored instead of ending it.
+.It Va hw.cywfm.join_ie_differs
+Joins whose association request carried another RSN or WPA element than
+the one the join gave the firmware.
+.Xr wpa_supplicant 8
+sends its own element in message 2 of the 4-way handshake, and an access
+point that compares the two refuses the handshake.
+Each one is logged.
+Needs
+.Va hw.cywfm.assoc_info
+1.
+The check reads the elements of the request from byte 0.
+Host-tested and compiled on the Pi 4 for both bus layers,
+.Sy not run
+on a board.
+.It Va hw.cywfm.country_claim
+Where the regdomain of
+.Xr wlan 4
+came from at attach: 0 none (the firmware's country is not readable),
+1 from
+.Va hw.cywfm.country ,
+2 from the firmware's country,
+3 the firmware's country code has no number in
+.Xr wlan 4
+and nothing was claimed.
+With 0 and 3
+.Xr ifconfig 8
+applies its default at create.
+Measured on the Pi 4: 2 after a load without tunables.
+.It Va hw.cywfm.chan_table_writes , hw.cywfm.chan_table_moves
+How often the country task rewrote the channel table because the
+firmware's table for the new country differed, and how many of those
+rewrites moved channels (a channel added below the highest one moves
+those above it; marks such as DFS do not count).
+Only a reader running at the same time as such a rewrite can miss a
+channel: a
+.Dq country
+request, including the one inside
+.Dq create ,
+returns after the rewrite, so a later
+.Dq ifconfig wlan0 channel N
+reads the final table.
+Measured on the Pi 4:
+.Dq create
+without a country wrote 0 and moved 0;
+.Dq create ... country GB
+wrote 1, moved 1 and returned after 79 ms.
+.It Va hw.cywfm.fc_mask , hw.cywfm.flow_stops , hw.cywfm.flow_starts
+The firmware's flow control mask, and how often it stopped and started
+the data.
+.It Va hw.cywfm.fc_stalls
+Re-joins started because flow control held the data longer than
+.Va fc_stall_ms .
+.El
+.Pp
+Writing
+.Va hw.cywfm.fw_get
+or
+.Va hw.cywfm.mon_set ,
+and reading
+.Va hw.cywfm.chip_state ,
+fail with
+.Er ENXIO
+while no chip is attached and from the start of an unload or detach.
+.Pp
+Variables of features that are off by default or never ran on a board (second
+interface, access point on wide and DFS channels, hidden SSID without a
+restart) exist; their counters stay at zero.
+.Pp
+.Va hw.cywfm.ap_bss_failed
+counts BSS starts that failed or were refused before any command.
+It does not count a start that waits for
+the RSN or WPA element of
+.Xr hostapd 8 :
+that start is logged
+.Dq BSS start waits
+and
+.Xr hostapd 8
+repeats it (5 of 5 first starts measured).
+A start with an empty SSID, which
+.Xr hostapd 8
+sets after it brings the vap up, waits the same way (5 of 5 first starts
+measured with
+.Va debug
+at 1, 0 of 5 counted in
+.Va ap_bss_failed ) ;
+an SSID over 32 bytes is still counted.
+A BSS that ran with security is not restarted as an open network when its
+security is cleared, as
+.Xr hostapd 8
+does when it stops; the line
+.Dq BSS not restarted open
+is logged and the BSS stays stopped until
+.Li ifconfig wlan0 down
+and
+.Li up ,
+or until
+.Xr hostapd 8
+delivers a new element.
+No BSS starts while the interface is not up and running.
+Neither case counts in
+.Va hw.cywfm.ap_bss_failed .
+The start gate is host-tested; it ran on the Pi 4 as access point without a
+client (0.22.3-t79) and on the Zero 2 W: 10 of 10 stops of
+.Xr hostapd 8
+on each left no open BSS.
+Without the gate an open BSS with the network name started within a
+second of each
+.Xr hostapd 8
+stop, 5 of 5.
+.Pp
+.Va hw.cywfm.ap_up_retries
+(read-only) counts interface-ups that
+.Xr wlan 4
+dropped and the driver started again; it stays 0 with
+.Va hw.cywfm.ap_up_retry
+at 0.
+.Xr wlan 4
+starts a vap on
+.Dv IFF_UP
+only while the vap is in state INIT, so an up that arrives while an earlier
+down is still being processed is lost.
+With
+.Va hw.cywfm.ap_up_retry
+at 1, a check after each move of the access point vap into INIT looks for an
+interface that is up but not running; a second check 100 ms later starts it
+once and logs
+.Dq is up but net80211 dropped its start .
+This happened in 1 of 12 first starts of
+.Xr hostapd 8
+after a fresh load on the Zero 2 W (0.22.1-t77): no BSS, while
+.Xr hostapd 8
+reported the access point enabled.
+With 1 on three fresh loads of the Pi 4, 15 of 15 first starts worked and the
+driver started the vap again 3 times, each followed by one BSS start; the
+retry did not run on the Zero 2 W.
+Without it the workaround is
+.Li ifconfig wlan0 down
+and
+.Li up
+after
+.Xr hostapd 8
+has started, or a restart of
+.Xr hostapd 8 .
+.Va hw.cywfm.ap_kicks
+counts every station removal sent to the firmware (command 201): kicks, the
+removal
+.Xr hostapd 8
+asks for after a failed handshake, and the removal of a join that came before
+the BSS ran.
+It can read higher than the number of kicks: 11 after 10 kicks in one run.
+.Va hw.cywfm.ap_hide_live_sent
+and
+.Va hw.cywfm.ap_hide_live_failed
+count the
+.Li closednet
+commands the firmware took and refused with
+.Va ap_hide_live
+at 1 (measured once).
+.Va hw.cywfm.scan_refused
+counts scan result records the module refused, not scan requests.
+A record whose control channel byte is 0, as those of TKIP-only and WEP
+networks are, takes its channel from its chanspec (0.22.0-t76).
+Measured on a build of that change: 9 of 9 scans listed such networks, against
+0 of 29 before.
+.Va hw.cywfm.mon.*
+counts the frames a monitor interface received
+.Pf ( Va delivered ,
+by type
+.Va mgmt , ctrl , data , ext ,
+refused as
+.Va empty , too_long , bad_version , trunc ) ,
+facts about their layout
+.Pf ( Va ctl10 , ctl14 , beacon_bcast , beacon_odd , chan_same , chan_other , len_max ) ,
+the frames with and without a signal
+.Pf ( Va signal , no_signal )
+and the channel sets
+.Pf ( Va chan_sets , chan_errors , chan_errno ) .
+.Va hw.cywfm.mon.format
+names the frame format the chip table gives: a bare frame with the signal
+over its bytes 2-3 (BCM43430 family) or a 64-byte receive status header
+before the frame (CYW43455).
+With the header the frame keeps its FCS, the radiotap flags say so, and
+rate, channel and signal come from the header; frames whose header is
+too short or whose length does not fit are refused
+.Pf ( Va hdr_short , hdr_len ) ,
+and
+.Va hdr_err
+and
+.Va hdr_chan_other
+count delivered frames with a header error word or another channel;
+see
+.Pa docs/monitor-mode.md ,
+section 8.
+.Va hw.cywfm.mon_set
+sends firmware command 108 and only with the tunable
+.Va mon_probe
+at 1; otherwise it returns
+.Er EPERM .
+.Sh FILES
+The chip needs its code, its board settings (NVRAM) and, on most chips,
+regulatory data, as files in
+.Pa /boot/firmware .
+For each, the driver tries the name with the board name first, then the
+plain one:
+.Pp
+.Dl brcmfmac<chip>-sdio.<board>.<suffix>
+.Dl brcmfmac<chip>-sdio.<suffix>
+.Pp
+with the suffixes
+.Li bin ,
+.Li clm_blob
+and
+.Li txt .
+Files for the boards in the source repository:
+.Bl -tag -width indent
+.It Pa brcmfmac43455-sdio.raspberrypi,4-model-b.bin
+.It Pa brcmfmac43455-sdio.raspberrypi,4-model-b.clm_blob
+.It Pa brcmfmac43455-sdio.raspberrypi,4-model-b.txt
+Pi 4.
+The Pi 5 uses the same set under its own board name,
+.Li raspberrypi,5-model-b ,
+as installed by
+.Dq tools/fetch-firmware.sh -i -b raspberrypi,5-model-b .
+.It Pa brcmfmac43436s-sdio.raspberrypi,model-zero-2-w.bin
+.It Pa brcmfmac43436s-sdio.raspberrypi,model-zero-2-w.txt
+Pi Zero 2 W.
+This chip has no regulatory file.
+.It Pa brcmfmac43456-sdio.raspberrypi,400.bin
+.It Pa brcmfmac43456-sdio.raspberrypi,400.clm_blob
+.It Pa brcmfmac43456-sdio.raspberrypi,400.txt
+CYW43456, Pi 400.
+The module has not been run on this chip.
+.It Pa /boot/modules/cywfm.ko
+The module.
+.El
+.Pp
+The files are the vendors' binaries and are not under the licence of the
+driver.
+The source repository keeps them with their licence texts and checksums in
+.Pa firmware/ ,
+and
+.Pa tools/fetch-firmware.sh
+installs them under these names.
+.Sh EXAMPLES
+Load the module on a running board and join a network:
+.Bd -literal -offset indent
+kldload ./driver/cywfm.ko
+ifconfig wlan0 create wlandev cywfm0 country GB
+wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf
+dhclient wlan0
+.Ed
+.Pp
+Start Wi-Fi at boot, with the module in
+.Pa /boot/modules
+and
+.Xr kldxref 8
+run, and the network in
+.Pa /etc/wpa_supplicant.conf :
+.Bd -literal -offset indent
+kld_list="cywfm"
+wlans_cywfm0="wlan0"
+create_args_wlan0="country GB"
+ifconfig_wlan0="WPA DHCP"
+.Ed
+.Pp
+Check that the module is up:
+.Bd -literal -offset indent
+sysctl hw.cywfm.stage
+dmesg | grep cywfm:
+ifconfig wlan0
+.Ed
+.Pp
+Log every command and frame, then read the firmware's capability list into
+the log:
+.Bd -literal -offset indent
+sysctl hw.cywfm.debug=1
+sysctl hw.cywfm.fw_get=cap
+dmesg | grep cywfm:
+.Ed
+.Sh DIAGNOSTICS
+All messages begin with
+.Dq cywfm: .
+.Bl -diag
+.It "cywfm: loaded at boot, bring-up skipped; load with kldload"
+The module was loaded by
+.Xr loader 8 .
+Load it after boot.
+.It "cywfm: no answer to CMD5 (error N)"
+The card did not answer the first SDIO command.
+.It "cywfm: no mmc bus on the Wi-Fi controller (...)"
+The driver found no MMC bus on the Wi-Fi controller.
+.It "cywfm: mmcN has a card attached, refusing"
+The bus has an SD card on it.
+On a board whose Wi-Fi controller runs the SD card, a second message says:
+if
+.Pa config.txt
+has
+.Li dtoverlay=mmc ,
+remove it and reboot.
+.It "cywfm: ...: this build is for the classic MMC stack; ..."
+The board needs a kernel with
+.Li options MMCCAM
+and a module built with
+.Li CYWFM_BUS=sdiob .
+.It "cywfm: polling needs the interrupt status filter (hw.cywfm.irq_fix=1)"
+The poll thread does not start without the filter on a board whose
+controllers share an interrupt line.
+.It "cywfm: no firmware known for chip 0xN rev N"
+The chip is not in the driver's table.
+.It "cywfm: firmware file missing: /boot/firmware/...; tools/fetch-firmware.sh installs it"
+One of the three files is absent.
+The message names every path tried.
+The same message names
+.Dq regulatory data
+or
+.Dq NVRAM
+for those files.
+.It "cywfm: NVRAM ... not usable (parser error N)"
+The board settings file could not be parsed.
+.It "cywfm: ... differs at ..." , "cywfm: ... read-back failed at ..."
+The read-back after the download did not match the file.
+.It "cywfm: HT clock not up N ms after start ..." , "cywfm: function 2 not ready after N ms ..."
+The firmware did not start or did not answer on function 2.
+.It "cywfm: the firmware reports a halt (trap)"
+The firmware stopped.
+.It "cywfm: polling stopped after N failed polls"
+The poll thread gave up after repeated bus errors.
+.It "cywfm: flow control stall: mask 0xN for N ms with N packets queued, ...; re-joining (stall N)"
+The firmware held all data longer than
+.Va fc_stall_ms .
+The next line,
+.Dq cywfm: link lost: flow control stall ,
+says the station left the network;
+.Xr wpa_supplicant 8
+joins again.
+.It "cywfm: net80211 device cywfm0, address ..., N channels; create with: ifconfig wlan0 create wlandev cywfm0"
+The module is up.
+.It "cywfm: WL_ON on GIO: not used: ..."
+With
+.Va pi5_wl_on
+set, a guard failed; the message names it.
+The module touched nothing and loads as with 0.
+.It "cywfm: GIO bank 0 changed outside bit 28: before 0xN after 0xN"
+A read-back after a write of the power line showed another bit changed.
+The line is put back high if it reads low, and the load stops.
+.El
+.Pp
+A stage that fails is logged with its error number where the code has one.
+Join results and link changes are logged.
+The SSID only appears with
+.Va hw.cywfm.debug
+at 1, and keys are never logged.
+.Sh SEE ALSO
+.Xr kenv 1 ,
+.Xr net80211 4 ,
+.Xr sdhci 4 ,
+.Xr wlan 4 ,
+.Xr wlan_ccmp 4 ,
+.Xr wlan_tkip 4 ,
+.Xr wlan_wep 4 ,
+.Xr loader.conf 5 ,
+.Xr rc.conf 5 ,
+.Xr wpa_supplicant.conf 5 ,
+.Xr ifconfig 8 ,
+.Xr kldload 8 ,
+.Xr kldxref 8 ,
+.Xr sysctl 8 ,
+.Xr wpa_supplicant 8
+.Pp
+The source repository documents the board runs, the tunables and the
+firmware: its
+.Pa docs/
+directory.
+.Sh HISTORY
+The
+.Nm
+driver was written as a loadable module, without a kernel
+change, for the Wi-Fi chips of Raspberry Pi boards.
+It is a native
+.Fx
+driver on net80211; no Linux code and no LinuxKPI is used.
+.Sh AUTHORS
+The
+.Nm
+driver was written by
+.An spagu .
+.Sh CAVEATS
+Not shown working on a board, although the code is in the module:
+.Bl -bullet -compact
+.It
+access point mode with WPA-PSK (TKIP) and static WEP (one join each, 40-bit
+open key for WEP, no rekey, no TCP), WPA/WPA2 mixed with TKIP in both elements
+(listed by a scan 3 of 3, not joined), on 40 and 80 MHz and
+DFS channels (never run), and
+a second interface beside the station (never run);
+.It
+WEP and WPA-PSK with TKIP as a station: one join each on the Pi 5, none on the
+other boards;
+.It
+802.11w against a network that requires it;
+.It
+power saving: the mode ran on three boards and costs latency, and on the Pi 4
+also pings and TCP rate; the power drawn was not measured;
+.It
+the monitor probe on the Pi 4 and the Pi 5, and everything after its first
+step: it ran on the Zero 2 W only, where the firmware accepted
+.Li SET_MONITOR
+with 1 and 3 and the module counted frames of other stations;
+.It
+the monitor interface
+.Pf ( Cm wlanmode monitor
+behind
+.Va hw.cywfm.monitor ,
+default 0): run on the Zero 2 W, the Pi 4 and the Pi 5;
+.It
+the start gate for an open BSS after
+.Xr hostapd 8
+stops (measured on the Pi 4 without a client and on the Zero 2 W, 10 of 10
+stops each).
+.El
+.Pp
+Access point mode ran twice, on the Zero 2 W at 2.4 GHz with a Pi 5 as client
+and once with the Pi 5 as access point
+(open network).
+The Pi 4 ran as access point without any client
+(0.22.0-t76 and 0.22.3-t79): open,
+WPA2-PSK at 2.4 and 5 GHz, mixed WPA/WPA2 and a hidden SSID started; nothing
+joined.
+Open and WPA2-PSK joined and carried traffic with the Zero 2 W as access point.
+Removing a station worked in 10 of 10 cases.
+Setting
+.Li hidessid
+on a running BSS restarts it and drops the client for several seconds
+(about 10 in one run, 3.5 and 4 in two runs of 0.22.1-t77)
+(with
+.Va ap_hide_live
+at 1 it does not: measured once);
+.Va ignore_broadcast_ssid
+in
+.Xr hostapd.conf 5
+has no effect with
+.Li driver=bsd .
+A WPA/WPA2 mixed network needs the same single pairwise cipher in both
+elements, and that cipher must also be the group cipher
+.Po
+.Va wpa_pairwise
+and
+.Va rsn_pairwise
+in
+.Xr hostapd.conf 5
+.Pc ;
+other lists are refused at the start (measured 1 of 1).
+CCMP in both elements joined 1 of 1.
+With TKIP in both, the earlier scans never listed the network;
+after the scan change it was listed 3 of 3 and not joined.
+.Pp
+There is no code for WPA3-SAE, P2P, scheduled scans, wake on
+wireless, aggregated transmit frames, or a card interrupt on kernels with
+.Li options MMCCAM .
+.Pp
+On the Pi 4 the Wi-Fi and SD card controllers share an interrupt line, and
+the stock kernel mishandles it.
+The module works around that with
+.Va irq_fix .
+Load it only on a machine you can reach physically.
+The Zero 2 W is not affected.
+.Pp
+The module has run only on one revision of each tested board and with the
+firmware files named above.
+.Sh BUGS
+On the Pi 4 at 2.4 GHz the firmware sometimes stops all data soon after a join
+and does not release it: 4 of 4 joins on a module without the guard, 1 of 4
+default loads with it.
+The guard ends it by joining again after
+.Va fc_stall_ms ;
+the cause is not found.
+.Pp
+On the Pi 4 the first join after a load often fails: of 44 joins in 19
+cycles with one version, 21 ended in an authentication timeout and 3 in a
+failed association.
+The cause is not found.
+.Pp
+The Zero 2 W loses frames it transmits to the Pi 5: 18 to 20 percent of 300
+pings towards the client with the Zero as access point, and 6 to 9 percent
+with the Pi 5 as access point and the Zero as client (the lost frames were the
+Zero's in both directions); the cause is not found.
+.Pp
+On the Zero 2 W, the access point answers only 50 to 100 pings of 1000 bytes
+or more per second from the board; the same sizes and rates to another
+machine arrive in full.
+.Pp
+On the Pi 5, a silent firmware after a reload was seen in one run.
+It did not recur in 6 repeats of that case nor in 23 in-place reloads, and
+the cause is not found.
+.Pp
+Write a firmware variable to
+.Va hw.cywfm.fw_get
+only to diagnose: on the Pi 4 every
+.Li mgmt_frame
+write tried halted the firmware.

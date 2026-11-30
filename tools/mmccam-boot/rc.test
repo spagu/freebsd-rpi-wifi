@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# T29b test boot (sourced from /etc/rc.conf when the loader set
+# cywfm_t29b, i.e. only in a nextboot one-shot boot): no classic module,
+# no Wi-Fi from rc.conf, the test script from /root/t29b/rc.d.
+kld_list=""
+wlans_cywfm0=""
+ifconfig_wlan0=""
+create_args_wlan0=""
+local_startup="/root/t29b/rc.d"
+# A panic reboots at once instead of dumping to swap on sdda0.
+dumpdev="NO"
+# T29h: on a kernel with ucom and uchcom built in, booted with
+# hw.usb.ucom.cons_unit=0, put the USB adapter into the list of active
+# consoles.  The kernel reads that tunable only after its consoles are
+# chosen, so ucom never becomes one by itself (docs/pi5-hang-diagnostics.md).
+# This file is read at the start of rc, the earliest point userland
+# can do it; adding twice is harmless.  Written, not run.
+if [ -n "$(kenv -q hw.usb.ucom.cons_unit)" ]; then
+	conscontrol add ucom >/dev/null 2>&1
+fi

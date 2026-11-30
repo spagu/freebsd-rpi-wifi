@@ -1,0 +1,51 @@
+Test kernels only (T29b): a boot that cannot mount its root, or waits
+for ever on a root mount hold, panics instead of waiting at the
+mountroot> prompt, so that a board without a console comes back by
+itself (with kern.panic_reboot_wait_time and no debugger backend, as in
+GENERIC of 15.0-RELEASE).  Both are off unless the loader sets them:
+
+  vfs.mountroot.noask=1           no ".ask" after the last root candidate
+  vfs.mountroot.hold_timeout=N    panic after N seconds of root mount holds
+
+Not for FreeBSD's tree; it guards one-shot boots of a test kernel.
+Applies to sys/ of releng/15.0 (15.0-RELEASE): patch -p0 in sys/.
+
+--- kern/vfs_mountroot.c.orig
++++ kern/vfs_mountroot.c
+@@ -931,7 +931,8 @@
+ 	if (!(boothowto & RB_DFLTROOT))
+ 		sbuf_printf(sb, "%s\n", ROOTDEVNAME);
+ #endif
+-	if (!(boothowto & RB_ASKNAME))
++	if (!(boothowto & RB_ASKNAME) &&
++	    !getenv_is_true("vfs.mountroot.noask"))
+ 		sbuf_cat(sb, ".ask\n");
+ }
+
+@@ -978,12 +979,15 @@
+ 	struct thread *td;
+ 	struct timeval lastfail;
+-	int curfail;
++	int curfail, holdTimeout, start;
+
+ 	TSENTER();
+
+ 	curfail = 0;
+ 	lastfail.tv_sec = 0;
+ 	eventratecheck(&lastfail, &curfail, 1);
++	holdTimeout = 0;
++	TUNABLE_INT_FETCH("vfs.mountroot.hold_timeout", &holdTimeout);
++	start = ticks;
+ 	td = curthread;
+ 	while (1) {
+ 		g_waitidle(td);
+@@ -998,6 +1002,9 @@
+ 				printf(" %s", h->who);
+ 			printf("\n");
+ 		}
++		if (holdTimeout > 0 && ticks - start > holdTimeout * hz)
++			panic("root mount holds after %d s "
++			    "(vfs.mountroot.hold_timeout)", holdTimeout);
+ 		TSWAIT("root mount");
+ 		msleep(&root_holds, &root_holds_mtx, PZERO | PDROP, "roothold",
+ 		    hz);

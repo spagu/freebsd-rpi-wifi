@@ -1,0 +1,5 @@
+# Scripts that run on the board must keep Unix line ends on every host.
+*.sh text eol=lf
+tools/firmware.list text eol=lf
+*.ps1 text
+*.ko binary
