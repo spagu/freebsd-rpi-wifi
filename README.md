@@ -19,25 +19,25 @@ FreeBSD ships no driver for the Wi-Fi chip on Raspberry Pi boards. `cywfm` is on
 | --- | --- | --- | --- |
 | Pi 4 Model B Rev 1.4 | CYW43455 | 2.4 + 5 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
 | Pi Zero 2 W Rev 1.0 | 43430 family | 2.4 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
-| Pi 4 Model B, other revisions | CYW43455 | 2.4 + 5 GHz | · untested |
-| Compute Module 4 (wireless) | CYW43455 or CYW43456 | 2.4 + 5 GHz | · untested |
-| Pi 400 | CYW43456 | 2.4 + 5 GHz | · untested |
-| Pi 3 Model B+, 3 Model A+ | CYW43455 | 2.4 + 5 GHz | · untested |
-| Pi Zero 2 W, other revisions | 43436 or 43430 | 2.4 GHz | · untested |
+| Pi 4 Model B, other revisions | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
+| Compute Module 4 (wireless) | CYW43455 or CYW43456 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
+| Pi 400 | CYW43456 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
+| Pi 3 Model B+, 3 Model A+ | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
+| Pi Zero 2 W, other revisions | 43436 or 43430 | 2.4 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 | Pi 3 Model B | 43430 family | 2.4 GHz | · needs a board profile |
 | Pi 5 Model B | CYW43455 | 2.4 + 5 GHz | ✓ **works**: [Pi 5 notes](docs/pi5.md) |
-| Compute Module 5, Pi 500 | CYW43455 | 2.4 + 5 GHz | · untested |
+| Compute Module 5, Pi 500 | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 
-Every board runs the stock GENERIC kernel; the Pi 5 starts through UEFI firmware. ✓ is a result from a run, the other rows come from public descriptions. Per board: [docs/boards.md](docs/boards.md).
+Every board runs the stock GENERIC kernel; the Pi 5 starts through UEFI firmware. ✓ ran here. ◌ has the same chip as a tested board and nobody has reported a run yet. Per board: [docs/boards.md](docs/boards.md).
 
 ## FreeBSD versions
 
 | FreeBSD | Pi 4 Model B | Pi Zero 2 W | Pi 5 Model B |
 | --- | --- | --- | --- |
 | 15.0-RELEASE | ✓ tested | ✓ tested | ✓ tested |
-| 15.1-RELEASE | ✓ tested | ✓ tested | · untested |
-| 15.2 | · untested | · untested | · untested |
-| 16-CURRENT | · untested | · untested | · untested |
+| 15.1-RELEASE | ✓ tested | ✓ tested | not tried yet |
+| 15.2 | not tried yet | not tried yet | not tried yet |
+| 16-CURRENT | not tried yet | not tried yet | not tried yet |
 
 The module in [release/](release/README.md) was built on 15.0. On other versions build it on the board. Every feature against every board and version: [docs/test-matrix.md](docs/test-matrix.md).
 
@@ -104,7 +104,7 @@ Each item has run on a tested board.
 - **Firmware files** and their licences in the repository ([firmware/README.md](firmware/README.md)).
 - **Pi 4 SD card interrupt workaround,** on by default (`hw.cywfm.irq_fix`).
 - **Diagnostics:** counters, tunables and firmware probes under `sysctl hw.cywfm` ([docs/sysctl.md](docs/sysctl.md)).
-- **Scripts for untested boards:** a board report and a self-test ([Test your board](#test-your-board)).
+- **Scripts for a board not yet reported:** a board report and a self-test ([Test your board](#test-your-board)).
 - **Host tests** for the code that needs no kernel.
 
 ## Troubleshooting
