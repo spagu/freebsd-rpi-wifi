@@ -114,7 +114,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 
 ## Not implemented and known limits
 
-There is no code; the cell would be `—` in every column. The grouping is the one of the [README](../README.md#known-limits): a known limit has its cause outside the module, "not implemented" only lacks the code.
+There is no code; the cell would be `—` in every column. The grouping is the one of the [limits](limits.md#known-limits): a known limit has its cause outside the module, "not implemented" only lacks the code.
 
 | Feature | Group | Reason | Doc |
 | --- | --- | --- | --- |

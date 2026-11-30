@@ -1,0 +1,34 @@
+# Limits
+
+What the module cannot do, what is not written and what has not passed on a board. What ran on which board is in the [test matrix](test-matrix.md).
+
+## Known limits
+
+- **WPA3-SAE:** FreeBSD has no SAE for this kind of driver ([net80211-design.md](net80211-design.md), section 9).
+- **P2P (Wi-Fi Direct):** FreeBSD has no interface for it ([p2p.md](p2p.md)).
+- **Scheduled scans and wake on wireless:** not available on FreeBSD on these boards ([fw-offloads.md](fw-offloads.md)).
+- **Kernels with `options MMCCAM`:** the second bus layer does not start the firmware yet ([pi5.md](pi5.md)).
+- **5 GHz on the Zero 2 W:** the chip has no 5 GHz radio.
+- **Monitor interface:** 40 and 80 MHz need `hw.cywfm.ap_wide`, and on the Zero 2 W frames come without FCS and duration ([monitor-mode.md](monitor-mode.md)).
+- **Pi 4, data held by the firmware:** rare at 2.4 GHz; the module rejoins after `hw.cywfm.fc_stall_ms` ([net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard)).
+- **Zero 2 W next to a Pi 5:** 6 to 20% of frames it transmits are lost at very short range ([boards.md](boards.md)).
+- **Zero 2 W, large ping floods:** only part of pings of 1000 bytes or more are answered ([boards.md](boards.md)).
+- **Access point, mixed WPA/WPA2:** both elements must name the same single cipher ([test plan](hostap-test-plan.md)).
+- **Access point, hidden SSID:** `hidessid` on a running network restarts it unless `hw.cywfm.ap_hide_live` is 1 ([sysctl.md](sysctl.md)).
+- **Access point, switching security off:** needs `ifconfig wlan0 down up` ([hostap-net80211.md](hostap-net80211.md), section 1.5).
+- **Access point, first WPA2 join of a `cywfm` station:** refused once by `hostapd`, the retry joins; `wmm_enabled=1` avoids it ([net80211-design.md](net80211-design.md), section 8).
+- **Access point, first start after a load:** rarely the network does not come up; restart `hostapd` or set `hw.cywfm.ap_up_retry` ([hostap-net80211.md](hostap-net80211.md)).
+
+## Untested
+
+The code compiles; none of these has passed on a board. 
+
+- **Access point on the Pi 4 with a client:** it started and stopped its networks, nothing joined ([boards.md](boards.md)).
+- **Access point on 40 and 80 MHz** at 5 GHz, behind `hw.cywfm.ap_wide` ([hostap-wide-dfs.md](hostap-wide-dfs.md)).
+- **Access point on DFS channels** ([hostap-dfs.md](hostap-dfs.md)).
+- **A second interface on one chip:** an access point beside the station ([multi-vap.md](multi-vap.md)).
+- **WEP and WPA-PSK (TKIP) as a station** on the Pi 4 and Zero 2 W; joined on the Pi 5 ([test plan](hostap-test-plan.md)).
+
+## Not implemented
+
+- **Aggregated transmit frames:** the computed gain is small, so measurements come first ([glom.md](glom.md), section 4).

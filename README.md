@@ -148,36 +148,9 @@ Each is switched on with a loader tunable and leaves the module as it is when of
 | Access point start retry | `hw.cywfm.ap_up_retry` | starts again an interface-up that net80211 dropped; run on the Pi 4 ([doc](docs/hostap-net80211.md)) |
 | Pi 5 chip power cycle | `hw.cywfm.pi5_wl_on` | switches the chip's power line at load so that it starts cold ([doc](docs/pi5.md)) |
 
-## Untested
+## Limits
 
-The code compiles; none of these has passed on a board. Per board: [test matrix](docs/test-matrix.md).
-
-- **Access point on the Pi 4 with a client:** it started and stopped its networks, nothing joined ([docs/boards.md](docs/boards.md)).
-- **Access point on 40 and 80 MHz** at 5 GHz, behind `hw.cywfm.ap_wide` ([docs/hostap-wide-dfs.md](docs/hostap-wide-dfs.md)).
-- **Access point on DFS channels** ([docs/hostap-dfs.md](docs/hostap-dfs.md)).
-- **A second interface on one chip:** an access point beside the station ([docs/multi-vap.md](docs/multi-vap.md)).
-- **WEP and WPA-PSK (TKIP) as a station** on the Pi 4 and Zero 2 W; joined on the Pi 5 ([test plan](docs/hostap-test-plan.md)).
-
-## Not implemented
-
-- **Aggregated transmit frames:** the computed gain is small, so measurements come first ([docs/glom.md](docs/glom.md), section 4).
-
-## Known limits
-
-- **WPA3-SAE:** FreeBSD has no SAE for this kind of driver ([docs/net80211-design.md](docs/net80211-design.md), section 9).
-- **P2P (Wi-Fi Direct):** FreeBSD has no interface for it ([docs/p2p.md](docs/p2p.md)).
-- **Scheduled scans and wake on wireless:** not available on FreeBSD on these boards ([docs/fw-offloads.md](docs/fw-offloads.md)).
-- **Kernels with `options MMCCAM`:** the second bus layer does not start the firmware yet ([docs/pi5.md](docs/pi5.md)).
-- **5 GHz on the Zero 2 W:** the chip has no 5 GHz radio.
-- **Monitor interface:** 40 and 80 MHz need `hw.cywfm.ap_wide`, and on the Zero 2 W frames come without FCS and duration ([docs/monitor-mode.md](docs/monitor-mode.md)).
-- **Pi 4, data held by the firmware:** rare at 2.4 GHz; the module rejoins after `hw.cywfm.fc_stall_ms` ([docs/net80211-design.md](docs/net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard)).
-- **Zero 2 W next to a Pi 5:** 6 to 20% of frames it transmits are lost at very short range ([docs/boards.md](docs/boards.md)).
-- **Zero 2 W, large ping floods:** only part of pings of 1000 bytes or more are answered ([docs/boards.md](docs/boards.md)).
-- **Access point, mixed WPA/WPA2:** both elements must name the same single cipher ([test plan](docs/hostap-test-plan.md)).
-- **Access point, hidden SSID:** `hidessid` on a running network restarts it unless `hw.cywfm.ap_hide_live` is 1 ([docs/sysctl.md](docs/sysctl.md)).
-- **Access point, switching security off:** needs `ifconfig wlan0 down up` ([docs/hostap-net80211.md](docs/hostap-net80211.md), section 1.5).
-- **Access point, first WPA2 join of a `cywfm` station:** refused once by `hostapd`, the retry joins; `wmm_enabled=1` avoids it ([docs/net80211-design.md](docs/net80211-design.md), section 8).
-- **Access point, first start after a load:** rarely the network does not come up; restart `hostapd` or set `hw.cywfm.ap_up_retry` ([docs/hostap-net80211.md](docs/hostap-net80211.md)).
+Known limits, untested features and what is not implemented: [docs/limits.md](docs/limits.md).
 
 ## Documentation
 
@@ -188,6 +161,7 @@ The code compiles; none of these has passed on a board. Per board: [test matrix]
 - Design: [docs/background.md](docs/background.md), [docs/net80211-design.md](docs/net80211-design.md), [docs/kernel-stacks.md](docs/kernel-stacks.md).
 - Access point mode: [docs/hostap-net80211.md](docs/hostap-net80211.md), [docs/hostap-firmware.md](docs/hostap-firmware.md), [docs/hostap-test-plan.md](docs/hostap-test-plan.md), [docs/multi-vap.md](docs/multi-vap.md).
 - Bus and power: [docs/bus-high-speed.md](docs/bus-high-speed.md), [docs/glom.md](docs/glom.md), [docs/card-interrupt.md](docs/card-interrupt.md), [docs/bus-sleep.md](docs/bus-sleep.md), [docs/fw-offloads.md](docs/fw-offloads.md).
+- Limits: [docs/limits.md](docs/limits.md).
 - What cannot be offered and why: [docs/p2p.md](docs/p2p.md), [docs/monitor-mode.md](docs/monitor-mode.md), [docs/bt-coex.md](docs/bt-coex.md).
 - Reports drafted for FreeBSD: the `docs/freebsd-*.md` files.
 - Development: [docs/development.md](docs/development.md), [firmware/README.md](firmware/README.md), [CHANGELOG.md](CHANGELOG.md).
