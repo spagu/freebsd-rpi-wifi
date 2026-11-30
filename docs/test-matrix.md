@@ -1,11 +1,11 @@
 # Test matrix
 
-Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.3-t79` (README badge): built on the Pi 4 for `mmcbr` and `sdiob`, 0 errors, 0 warnings, and loaded on the Pi 4 with `mmcbr` (b16). The cells of the Zero 2 W and the Pi 5 are from `0.22.2-t78` and earlier, named in the run key.
+Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.2-t78` (README badge): compiled for `mmcbr` and `sdiob` on the Pi 4 and loaded on no board from this commit. Every cell is from an earlier version, named in the run key.
 
 The newest runs:
 
-- b16, the Pi 4 with `0.22.3-t79`: country claim, channel table, access point starts with and without `ap_up_retry`, monitor channel and width.
-- d21 and e12, the Zero 2 W as access point and the Pi 5 as station, with the monitor interface on both, `0.22.2-t78`.
+- mon3 and mon4, the monitor interface on the Pi 4 (b14, b15): mon3 `0.22.1-t77`, mon4 commit 419733a, whose monitor code for the CYW43455 is that of `0.22.2-t78`.
+- ap6, the Zero 2 W as access point and the Pi 5 as station, `0.22.1-t77` (d20, e11).
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -60,7 +60,6 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Traffic: ping flood and TCP | ◐ | ✓ | ✓ | ✓ | ✓ | · | · |
 | Reassociation after an access point restart | ✓ | · | ✓ | · | · | · | · |
 | Regulatory country | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
-| Firmware country claimed at attach (`country_claim`) | · | ✓ | · | · | · | · | · |
 | 802.11w (`mfp=1`) | · | ◐ | · | ◐ | ◐ | · | · |
 | Power save (`pm`) | · | ◐ | · | ◐ | ◐ | · | · |
 | **Diagnostics** | | | | | | | |
@@ -70,7 +69,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Self-test (`self-test.sh`) | · | ◐ | · | ✓ | ✓ | · | · |
 | Chip state and unload reset (`chip_state`, `unload_reset`) | · | ◐ | · | ◐ | ◐ | · | · |
 | Monitor probe (`mon_probe`, `mon_set`) | · | · | · | ✓ | · | · | · |
-| Monitor interface (`hw.cywfm.monitor`) | · | ◐ | · | ◐ | ◐ | · | · |
+| Monitor interface (`hw.cywfm.monitor`) | · | ◐ | · | ◐ | · | · | · |
 | Pi 5 `WL_ON` from the module (`pi5_wl_on`) | n/a | n/a | n/a | n/a | · | · | n/a |
 
 ## Access point, bus and power, offloads
@@ -86,7 +85,6 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | `hostap`, hidden SSID (`hidessid`): client returns after a kick and a vap re-create | · | · | · | ✓ | · | · | · |
 | `hostap`, hidden SSID on a running BSS without a restart (`ap_hide_live`) | · | ◐ | · | ◐ | · | · | · |
 | `hostap`, no open BSS after `hostapd` stops | · | ✓ | · | ✓ | · | · | · |
-| `hostap`, interface-up started again (`ap_up_retry`) | · | ◐ | · | · | · | · | · |
 | 40 and 80 MHz (`ap_wide`) | · | · | n/a | n/a | · | · | · |
 | DFS channels | · | · | n/a | n/a | · | · | · |
 | Second interface, station and access point | · | · | · | · | · | · | · |
@@ -119,7 +117,7 @@ There is no code; the cell would be `—` in every column. The grouping is the o
 | Feature | Group | Reason | Doc |
 | --- | --- | --- | --- |
 | WPA3-SAE | known limit: FreeBSD | base `wpa_supplicant` has no SAE in its BSD back end; neither firmware has SAE inside | [net80211-design.md](net80211-design.md) section 9 |
-| Monitor mode (firmware variables) | known limit: firmware | firmware answers "unsupported" to `monitor` and `rtap`; the Zero 2 W's firmware accepted the monitor command and frames reached a probe (run d15). The interface behind `hw.cywfm.monitor` is the matrix row "Monitor interface" above: ◐ on the Zero 2 W, the Pi 4 and the Pi 5 | [monitor-mode.md](monitor-mode.md) |
+| Monitor mode (firmware variables) | known limit: firmware | firmware answers "unsupported" to `monitor` and `rtap`; the Zero 2 W's firmware accepted the monitor command and frames reached a probe (run d15). The interface behind `hw.cywfm.monitor` is the matrix row "Monitor interface" above: ◐ on the Zero 2 W (runs zm1 and zm2) and on the Pi 4 (runs mon3 and mon4), never run on the Pi 5 | [monitor-mode.md](monitor-mode.md) |
 | P2P (Wi-Fi Direct) | known limit: FreeBSD | net80211 and `wpa_supplicant` of 15.1 have no interface for it | [p2p.md](p2p.md) |
 | Scheduled scan, wake on wireless | known limit: FreeBSD | no request in FreeBSD 15.1; the boards cannot suspend | [fw-offloads.md](fw-offloads.md) |
 | Aggregated transmit | not implemented | looked into, not written: the computed gain is small, two measurements come first; the block-mode step is the `f2_block` row above | [glom.md](glom.md) section 4 |
@@ -129,32 +127,42 @@ There is no code; the cell would be `—` in every column. The grouping is the o
 
 Cells whose newest run is below `0.22` carry no note: the records of those runs are in the git history, and the facts that still hold for the hardware, the firmware and FreeBSD are in [boards.md](boards.md). Notes below cover runs of `0.22.0` and later.
 
-- P4 15.1 country, access point and monitor, run b16 (`0.22.3-t79`, `mmcbr`; no client, so nothing joined the Pi 4's access point and its open, WPA2-PSK, mixed, retry and `ap_hide_live` cells are ◐):
-  - Country ✓: load without tunables, `country_claim` 2; `create` without a country made 0 table writes and 0 moves, `create ... country GB` wrote 1, moved 1 and took 79 ms; station join at 5 GHz, ping 20 of 20.
-  - WPA2 under `hostapd` with `ap_up_retry` 0: first starts 5 of 5, repeat 5 of 5, an open BSS after the stop 0 of 10 (the defect itself was seen on the Zero 2 W only). Vap cycles with no client: BSS started 20 of 20, channel set retries 0, `ap_bss_failed` 0.
-  - `ap_up_retry` ◐: with 1 on 3 fresh loads first starts 15 of 15, repeat 15 of 15, an open BSS 0 of 30; 3 retries, each followed by one BSS start. Open access point `down` and `up` 20 of 20; destroy and unload right after an up clean. Not run on the Zero 2 W, where the lost start was seen.
-  - Monitor ◐: `channel 6 up` right after create on channel 6 in 20 of 20 loads without a country and 20 of 20 with `country GB`; widths with `ap_wide` 1 gave chanspec 0xd826, 0xd926, 0xe02a and 0xd024 with frames on each; channels 1 and 11 switched every 2 s for 30 s: 1014 frames, 0 with another frequency. Carried from earlier runs: the frame format decoded (channel 11 1006 frames and channel 36 2587 frames, FCS right on all), `wlanmode monitor` refused with the default, 5 cycles clean, a 900 s hold with ping 900 of 900.
-  - Partial because channels 100, 52 and 120 gave no frames, and no station ran beside the monitor interface. The monitor probe row stays `·` on the Pi 4.
-  - Not run: a client of any kind, 40 and 80 MHz as access point, DFS, a second interface, SD card writes, the join element check.
-- Z 15.1 monitor interface ◐ (`hw.cywfm.monitor`; d18 and d19 `0.22.0-t76`, d21 `0.22.2-t78`; no station during the monitor phases):
-  - Measured, d21: frames without the FCS, 539 frames in 20 s, 181 beacons, ACK and CTS 10 bytes, radiotap flags 0. The first channel set after create landed on channel 1.
-  - Measured, d18 and d19: with the tunable at 0 `wlanmode monitor` refused 1 of 1 and the station joined, ping 20 of 20. Channel 11, 15 s: 640 frames, 141 beacons decoded; 20 s: 981 frames, signal on 981 (-100 to -39 dBm). Channels 6, 1, 11 read back as chanspec 0x1006, 0x1001, 0x100b, `chan_errors` 0. 5 of 5 create, capture, destroy cycles clean; ping 20 of 20 afterwards.
-  - The firmware writes the signal over bytes 2 and 3 of each frame: on the captures (3280 frames) every frame verifies its FCS with exactly one value there ([monitor-mode.md](monitor-mode.md), 8.3).
-  - Partial because the fix of the first channel is measured on the Pi 4 only. Not run: a station beside the monitor interface, a second interface, 40 MHz and wider channels.
-- P5 15.0 monitor interface ◐ (e12, `0.22.2-t78`, first run): the 64-byte header format; channel 11 938 frames, channel 36 729 frames, FCS right on all 1667, signal and rate present. Partial because the first channel set after create landed on channel 1 and a station beside the interface and the monitor probe were not run.
-- Z 15.1 access point and P5 15.0 station: d20 and e11 (`0.22.1-t77`, 57 min) and d21 and e12 (`0.22.2-t78`). Neither board restarted.
-  - No open BSS after `hostapd` stops ✓ on the Zero 2 W (d20): first starts 4 of 5 and 5 of 5, repeat starts 5 of 5 and 5 of 5; an open BSS after the stop 0 of 10 in both; `ap_bss_failed` 0 to 0. The one missed first start never started the BSS: the radio went down 54 ms after it came up, then silence until the kit restarted `hostapd`. Read in the source: net80211 ignores an interface-up while the vap's queued stop to INIT has not run; `ap_up_retry` addresses it and was run on the Pi 4 only.
-  - Scans of the Pi 5 from a fresh vap listed the SSID 10 of 10 with the BSS up and 0 of 4 inside the stop windows (e11).
-  - WPA2 stays ◐ (d20): the AP line says WPA2; ping 17 of 20 and 7 of 20; 3 kicks 3 of 3. The first WPA2 join after each load of the station's module was refused once and joined on the retry, 4 of 4 loads (d21, e12): the first request carries RSN capabilities 0x000c, the retry 0x0000. With `wmm_enabled=1` in `hostapd` the first attempt joined, 2 of 2.
-  - Mixed TKIP in both elements (d20): the RSN client joined (17 of 20, 18 of 20) and the WPA client in 3 s (17 of 20, 19 of 20); the row stays ◐ (TKIP only was not rerun).
-  - Static WEP stays ◐: WEP-104 with an open key joined, 18 of 20 (d20); WEP-40 with a shared key joined, 20 of 20 (d20); WEP-104 with a shared key joined (d21). Station TKIP and WEP on the Pi 5 stay ◐: a TKIP join then a WEP join in the same loaded module worked, the WEP request 24 bytes shorter with no WPA element (e12); no TCP.
-  - Key tests K1 to K5, K7, K8 pass as defined (d20; K5: 223 of 250 and 199 of 215 pings in 5 min, longest lost run 5 s, 5 group keys installed, MIC errors 0).
-  - `ap_hide_live` stays ◐: with the setting at 0 `hidessid` restarted the BSS (`ap_gen` 1 to 3) and the client was gone for 4 s and 3.5 s (d20); beacon and probe response are still not told apart.
-  - The AP join lines were whole: 0 of 24 cut (d21).
-- Code of `0.22.0` and later that did not run:
-  - `0.22.3-t79`: ran on the Pi 4 (b16) for the country claim, the channel table write, `ap_up_retry` and the monitor width and channel writer. Not run on any board: the join element check (`join_ie_differs`), `sdiob`, and everything above on the Zero 2 W and the Pi 5.
-  - `0.22.2-t78`: ran on the Zero 2 W and the Pi 5 (d21, e12) except the join element check.
-  - Also in the `·` rows: DFS and wide channels as an access point ([hostap-wide-dfs.md](hostap-wide-dfs.md)), offloads beside an access point, the card interrupt as a wake for bus sleep.
+- Z 15.1 monitor interface ◐ (runs zm1 and zm2, `hw.cywfm.monitor`): zm1 ran `0.22.0-t76` (commit eae88ca), zm2 commit 6d3a834, which reports `0.22.0-t76` and whose monitor code is that of `0.22.1-t77`. No station during the monitor phases.
+  - Measured, zm1: with the tunable at 0 `wlanmode monitor` is refused 1 of 1 and the station joins, ping 20 of 20.
+  - zm1, mode 1: 30 s on channel 6 delivered 46 frames; 15 s on channel 11 gave 640 frames, 141 beacons all decoded. Over the run 923 delivered (mgmt 405, ctrl 233, data 285), every error counter and `ctl_fw_errors` 0, `beacon_odd` 0 of 198.
+  - zm1, channel: it could be set while up: 6, 1 and 11 read back as chanspec 0x1006, 0x1001, 0x100b, `chan_errors` 0.
+  - zm1, ending: down, destroy and unload clean, 5 of 5 create, capture, destroy cycles. The station pinged 20 of 20 after mode 1 and after mode 3. The poll thread took 0.30% of a CPU.
+  - zm2, with the radiotap FCS flag and the signal in dBm: 20 s on channel 11, 981 frames, 206 beacons, no `[|802.11]` line, a signal on 981 of 981 (-100 to -39 dBm).
+  - Partial because the FCS flag is wrong for part of the frames: the firmware writes the signal over the duration, so the driver puts 0 there, and a reader that verifies the FCS marks every frame whose real duration was not 0 as bad. `0.22.2-t78` passes these frames without the FCS and clears the flag (host-tested and compiled, not run on the Zero 2 W).
+  - Not run: the Pi 5, a station beside the monitor interface, a second interface, 40 MHz and wider channels ([monitor-mode.md](monitor-mode.md), 8.10).
+- Z 15.1 monitor FCS, analysis of the zm1 and zm2 captures (3280 frames, measured on the captures): every frame verifies its FCS with exactly one value in bytes 2 and 3, so the 43430 firmware changes only those two bytes. RTS, CTS, null data, probe responses and QoS data verify with their real duration; frames whose bytes arrived as 0 had real durations of 48 or 84 µs.
+- P4 15.1 access point without a client, run ap5 (`0.22.0-t76`, `mmcbr`, 40 min): the Pi 4 as access point for the first time. No client station was on air, so no join and no traffic ran, and the open, WPA2-PSK, mixed and `ap_hide_live` cells are ◐: the BSS started and stopped as the module's log says, nothing joined it.
+  - WPA2-PSK under `hostapd` with `debug` 0: first starts 5 of 5 and the repeat 5 of 5; vap cycles 14 of 15 (the failed one: a race between create and the channel table, not decided); 5 GHz channel 36 2 of 2; mixed with CCMP in both elements 2 of 2; `ap_hide_live` 1: 3 hides and 3 unhides, no BSS restart, the beacon not checked.
+  - No open BSS after `hostapd` stops ✓ (Pi 4): 0 of 10 stops left an open BSS, and at each stop the log has `BSS stopped`, `BSS not started: wlan0 is not up and running (net80211 dropped its stop)` and `BSS not started: wlan0 to INIT`. The run did not show the defect itself on the Pi 4; it was seen on the Zero 2 W, where the gate ran in ap6.
+  - Over the run `fc_stalls` 0, `ctl_fw_errors` 0, no SDHCI error, no panic.
+  - Not run: a client of any kind, 40 and 80 MHz, DFS, a second interface.
+- P4 15.1 monitor interface ◐, runs mon3 and mon4: mon3 ran `0.22.1-t77`, mon4 commit 419733a, which reports `0.22.1-t77` and holds the monitor code of `0.22.2-t78` for the CYW43455.
+  - Measured, mon3: `wlanmode monitor` refused 1 of 1 with the default and the station joined on channel 11, ping 20 of 20. Frames were delivered but not decoded, because the chip's 64-byte receive status header was taken for the frame (1317 of 1317 undecoded).
+  - mon3, channels: `channel 6 up` landed on channel 1 in 2 of 6 loads. Channels 36, 100, 52 and 120 were accepted at 5 GHz, frames came on 36 only, 149 was refused; `36/40` and `36/80` were accepted by `ifconfig` and the chanspec stayed 0xd024. 5 create and destroy cycles clean, mode 3 equal to mode 1, a 900 s hold with ping 900 of 900.
+  - Measured, mon4: channel 11, 20 s, 1006 frames, 373 beacons decoded, FCS right on 1006 of 1006; channel 36, 15 s, 2587 frames, 138 beacons, FCS right on 2587 of 2587; no `bad-fcs`; counters clean, ping 20 of 20 on the way back.
+  - Partial because `channel 6 up` read 0x1006 on 3 of 3 loads of mon4, which does not show the landing on channel 1 gone; widths wider than 20 MHz are not honoured; channels 100, 52 and 120 gave no frames; a torn radiotap channel field between the channel task and the poll thread is possible and was not seen.
+  - Not run: the Pi 5, a station beside the monitor interface, a second interface. The monitor probe row stays `·` on the Pi 4.
+- Z 15.1 access point and P5 15.0 station, run ap6 (d20, e11; `0.22.1-t77`, 57 min). Neither board restarted.
+  - No open BSS after `hostapd` stops ✓ on the Zero 2 W: first starts 4 of 5 and 5 of 5, repeat starts 5 of 5 and 5 of 5; an open BSS after the stop 0 of 10 in both; `ap_bss_failed` 0 to 0.
+  - The one missed first start never started the BSS: the radio went down 54 ms after it came up, then silence until the kit restarted `hostapd`. Cause read in the source: net80211 ignores an interface-up while the vap's queued stop to INIT has not run; a finding, not fixed.
+  - Scans of the Pi 5 from a fresh vap listed the SSID 10 of 10 with the BSS up and 0 of 4 inside the stop windows.
+  - WPA2 stays ◐: the AP line says WPA2; ping 17 of 20 and 7 of 20; 3 kicks 3 of 3.
+  - Every first RSN join failed once (5 of 5; `hostapd`: `WPA IE from (Re)AssocReq did not match with msg 2/4`, deauthentication reason 2) and the second attempt 12 to 15 s later joined. The request's RSN capabilities are 0x000c, message 2 has 0x0000; WPA-element and WEP joins associated in 3 s (7 of 7). Read in the source: `wpa_supplicant` on FreeBSD never receives the request's elements, so no change in the driver alone; the check of `0.22.2-t78` will show whether the station firmware writes 0x000c (compiled, not run).
+  - Mixed TKIP in both elements: the RSN client joined (17 of 20, 18 of 20) and the WPA client in 3 s (17 of 20, 19 of 20); the row stays ◐ (TKIP only was not rerun).
+  - Static WEP stays ◐: WEP-104 with an open key joined, 18 of 20; WEP-40 with a shared key joined, 20 of 20; WEP-104 with a shared key not run. Station TKIP and WEP on the Pi 5 stay ◐ (no TCP, no sequence TKIP join then WEP join without a reload).
+  - Key tests K1 to K5, K7, K8 pass as defined (K5: 223 of 250 and 199 of 215 pings in 5 min, longest lost run 5 s, 5 group keys installed, MIC errors 0).
+  - `ap_hide_live` stays ◐: with the setting at 0 `hidessid` restarted the BSS (`ap_gen` 1 to 3) and the client was gone for 4 s and 3.5 s; beacon and probe response are still not told apart.
+  - The AP join line was cut by another line in 14 of 14 (fixed in `0.22.2-t78`, compiled, not run).
+- Code of `0.22.0` and later that did not run, by version (all compiled for `mmcbr` and `sdiob` on the Pi 4, 0 errors, 0 warnings, host tests green):
+  - `0.22.0-t76`: the `rxf0ovfl` decoder did not run on a board. The monitor interface ran on the Zero 2 W (zm1, zm2) and the start gate on the Pi 4 (ap5).
+  - `0.22.1-t77`: ran in mon3 (Pi 4) and ap6 (Zero 2 W and Pi 5), where the join line named the BSS security.
+  - `0.22.2-t78`: loaded on no board from this commit. The monitor code for the CYW43455 ran as commit 419733a in mon4; the rest did not run, and the FCS change for the BCM43430 family did not run on the Zero 2 W.
+  - Also in the `·` rows: DFS and wide channels ([hostap-wide-dfs.md](hostap-wide-dfs.md)), offloads beside an access point, the card interrupt as a wake for bus sleep.
   - The `sdiob` layer of the same tree was compiled on the Pi 5 against 15.0 `GENERIC-MMCCAM`, 0 warnings, and not loaded; so was its start thread on `kldload`. The Pi 5 power line option `pi5_wl_on` (`mmcbr`) was compiled on the Pi 5 against 15.0 GENERIC, 0 warnings, and not loaded.
 
 ## Run key
@@ -177,10 +185,9 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | b10 | P4 15.1 | `0.21.19-t72` | stall guard, poll pacing, `glom_rx`, ND offload, `fw_get` colon names, bus sleep |
 | b11 | P4 15.1 | `0.21.19-t72` (boot module) | observer scans, passive hold of 70 minutes |
 | b12 | P4 15.1 | `0.21.19-t72` (boot module) | passive scans while `ap_hide_live` switched the Zero's BSS |
-| b13 | P4 15.1 | `0.22.0-t76` (`mmcbr`) | access point without a client: 5 GHz, mixed, hidden SSID, `ap_hide_live` ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0223-t79)) |
-| b14 | P4 15.1 | `0.22.1-t77` (`mmcbr`) | monitor: default refusal, 5 GHz channels, cycles, mode 3, hold ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0223-t79)) |
-| b15 | P4 15.1 | commit 419733a (monitor code of `0.22.2-t78`) | monitor: channel 11 and 36 captures decoded ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0223-t79)) |
-| b16 | P4 15.1 | `0.22.3-t79` (`mmcbr`) | [boards.md](boards.md#pi-4-country-access-point-and-monitor-0223-t79): country claim, channel table, vap cycles, `hostapd` starts with `ap_up_retry` 0 and 1, monitor channel 6, widths and channel switching; no client |
+| b13 | P4 15.1 | `0.22.0-t76` (`mmcbr`) | run ap5: [boards.md](boards.md#pi-4-access-point-without-a-client-run-ap5-0220-t76) (open and WPA2-PSK starts, the start gate, vap cycles, 5 GHz, mixed, hidden SSID, `ap_hide_live`; no client) |
+| b14 | P4 15.1 | `0.22.1-t77` (`mmcbr`) | run mon3: [boards.md](boards.md#pi-4-monitor-interface-runs-mon3-and-mon4-0221-t77) (default refusal, channels, widths, cycles, mode 3, hold) |
+| b15 | P4 15.1 | commit 419733a (reports `0.22.1-t77`) | run mon4: [boards.md](boards.md#pi-4-monitor-interface-runs-mon3-and-mon4-0221-t77) (channel 11 and 36 captures decoded, counters, channel 6) |
 | c1 | Z 15.0 | `0.15.0-t33` | start path, scan |
 | c2 | Z 15.0 | `0.15.0-t33`, `0.15.1-t34` | WPA2, DHCP, flood, `irq_fix=0`, reloads |
 | c3 | Z 15.0 | `0.16.0-t35` | boot from `rc.conf`, TCP, flood |
@@ -201,10 +208,9 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | d15 | Z 15.1 | `0.21.21-t74` | `unload_reset` with `keep_power=1`, bus clock, firmware counters, card interrupt, monitor probe |
 | d16 | Z 15.1 | `0.21.22-t75` | `hostapd` starts, kicks, `ap_hide_live`, `fw_get=counters/x` |
 | d17 | Z 15.1 | commit 13d4bd7 on the `0.21.22-t75` sources | access point with TKIP only, WEP-40 open, mixed TKIP |
-| d18 | Z 15.1 | `0.22.0-t76` (commit eae88ca) | monitor: [boards.md](boards.md#zero-2-w-monitor-interface-0222-t78) (default refusal, mode 1, channels, cycles, mode 3, CPU) |
-| d19 | Z 15.1 | commit 6d3a834 (reports `0.22.0-t76`) | monitor: [boards.md](boards.md#zero-2-w-monitor-interface-0222-t78) (signal in dBm, FCS check of the captures) |
-| d20 | Z 15.1 | `0.22.1-t77` | [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-0222-t78): start gate, WPA2 join and kicks, mixed TKIP, WEP, key tests, `ap_hide_live` 0; 2.4 GHz |
-| d21 | Z 15.1 | `0.22.2-t78` | the same pair: first WPA2 join, TKIP then WEP, WEP-104 shared key, AP join lines; monitor without FCS ([boards.md](boards.md#zero-2-w-monitor-interface-0222-t78)) |
+| d18 | Z 15.1 | `0.22.0-t76` (commit eae88ca) | run zm1: [boards.md](boards.md#zero-2-w-monitor-interface-runs-zm1-and-zm2-0220-t76) (default refusal, mode 1, channels, cycles, mode 3, CPU) |
+| d19 | Z 15.1 | commit 6d3a834 (reports `0.22.0-t76`) | run zm2: [boards.md](boards.md#zero-2-w-monitor-interface-runs-zm1-and-zm2-0220-t76) (radiotap FCS flag and signal, FCS check of the captures) |
+| d20 | Z 15.1 | `0.22.1-t77` | run ap6: [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-run-ap6-0221-t77) (start gate, WPA2 join and kicks, mixed TKIP, WEP, key tests, `ap_hide_live` 0; 2.4 GHz) |
 | e1 | P5 15.0 | `0.17.1-t30` | first run: start, scan, WPA2, DHCP |
 | e2 | P5 15.0 | `0.17.2-t31` | reloads, `rc.conf` boot, 5 GHz, TCP |
 | e3 | P5 15.0 | `0.17.4-t45`, `0.20.1-t45`, `0.21.2-t45` | in-place reloads, `chip_state`, `unload_reset` 1 and 2 |
@@ -214,8 +220,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | e7 | P5 15.0 | `0.21.19-t72` | client side of d13 |
 | e8 | P5 15.0 | `0.21.20-t73` (and `0.20.1-t45`) | client side of d14; the Pi 5 as access point |
 | e10 | P5 15.0 | commit 13d4bd7 on the `0.21.22-t75` sources | observer: TKIP, WEP and mixed networks listed, joins to TKIP and WEP-40 |
-| e11 | P5 15.0 | `0.22.1-t77` | station side of d20: scans from a fresh vap, WPA2 joins, mixed TKIP, WEP joins, key test pings |
-| e12 | P5 15.0 | `0.22.2-t78` | station side of d21; monitor interface, first run ([boards.md](boards.md#raspberry-pi-5)) |
+| e11 | P5 15.0 | `0.22.1-t77` | run ap6: [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-run-ap6-0221-t77) (station: scans from a fresh vap, WPA2 joins, mixed TKIP, WEP joins, key test pings) |
 | g1 | P5 MMC | `0.17.5-t29b` | `sdiob` on an MMCCAM kernel, to the chip ID |
 | g2 | P5 MMC | `0.20.0-t54` | `sdiob` stage by stage |
 
@@ -236,27 +241,26 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 - **Block mode, card interrupt, board report:** b8, d8, d15, e4, e6.
 - **High-speed bus:** b6, b8 (Pi 4); d7, d15 (Zero 2 W); e4 (Pi 5).
 - **Chip state, unload reset:** b9, d15, e3.
-- **Monitor probe:** d15 (Zero 2 W only). **Monitor interface:** d18, d19, d21 (Zero 2 W); b14, b15, b16 (Pi 4); e12 (Pi 5).
-- **Country claim, channel table, `ap_up_retry`:** b16 (Pi 4 only).
+- **Monitor probe:** d15 (Zero 2 W only). **Monitor interface:** d18, d19 (Zero 2 W); b14, b15 (Pi 4). Not run on the Pi 5.
 - **Self-test:** b7, d5, e6.
-- **Access point:** d13, d14, d16, d17, d20 on the Zero 2 W (15.1) with the client side e7, e8, e10, e11 (Pi 5, 15.0); the Pi 5 as access point (open) e8; the Pi 4 as access point (b13, b16): the BSS started and stopped, no client joined; d21 and e12 for the later joins. [hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10.
-- **Scan of TKIP-only, WEP and mixed-TKIP networks, station TKIP and WEP, open network:** e10, e7, e11, e12 (Pi 5).
-- **`ap_hide_live`, no open BSS after `hostapd` stops:** d16, b12, b13, d20, b16.
-- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`.
+- **Access point:** d13, d14, d16, d17, d20 on the Zero 2 W (15.1) with the client side e7, e8, e10, e11 (Pi 5, 15.0); the Pi 5 as access point (open) e8; the Pi 4 as access point (b13, ap5): the BSS started and stopped, no client joined. [hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10.
+- **Scan of TKIP-only, WEP and mixed-TKIP networks, station TKIP and WEP, open network:** e10, e7, e11 (Pi 5).
+- **`ap_hide_live`, no open BSS after `hostapd` stops:** d16, b12, b13, d20.
+- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; the monitor interface on the Pi 5; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`.
 
 ## What the table shows
 
-The two tables hold 60 feature rows and 7 configurations: 420 cells. The six rows without code (five known limits and one not implemented) are not counted.
+The two tables hold 58 feature rows and 7 configurations: 406 cells. The six rows without code (five known limits and one not implemented) are not counted.
 
 | Result | Cells |
 | --- | --- |
-| ✓ run and passed | 112 |
-| ◐ partly run | 39 |
+| ✓ run and passed | 111 |
+| ◐ partly run | 37 |
 | ✗ run and failed | 2 |
-| · code in the module, never run there | 238 |
+| · code in the module, never run there | 227 |
 | n/a | 28 |
 | — no code | 1 |
 
-Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 41; P4 15.1 27 / 13 / 0 / 17; Z 15.0 14 / 0 / 0 / 40; Z 15.1 31 / 12 / 0 / 10; P5 15.0 23 / 10 / 1 / 22; P5 15.1 0 / 0 / 0 / 58; P5 MMC 1 / 3 / 1 / 50. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
+Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 39; P4 15.1 26 / 12 / 0 / 17; Z 15.0 14 / 0 / 0 / 38; Z 15.1 31 / 12 / 0 / 8; P5 15.0 23 / 9 / 1 / 21; P5 15.1 0 / 0 / 0 / 56; P5 MMC 1 / 3 / 1 / 48. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
 
-153 cells have a run behind them. Of the 60 rows, 5 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.
+150 cells have a run behind them. Of the 58 rows, 5 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.

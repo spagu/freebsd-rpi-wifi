@@ -1,6 +1,6 @@
 # Draft: FreeBSD bug report, the software watchdog ignores `--softtimeout-action`
 
-Status: **draft, not submitted.** To be filed by the owner on bugs.freebsd.org (Base System, component `kern`), if he wants to. Written from sources. Nothing in it ran on a board: the software watchdog has not been used in this repository's test boots ([pi5-hang-diagnostics.md](pi5-hang-diagnostics.md), section 4, has it as a measure, not run). No patch is attached.
+Status: **draft, not submitted.** To be filed by the owner on bugs.freebsd.org (Base System, component `kern`), if he wants to. Written on 2026-11-29 from sources. Nothing in it ran on a board: the software watchdog has not been used in this repository's test boots ([pi5-hang-diagnostics.md](pi5-hang-diagnostics.md), section 4, has it as a measure, not run). No patch is attached.
 
 Disclosure: the analysis and this text were prepared with an AI assistant. FreeBSD's policy on LLM-generated text and code is still changing. Read the current contribution guidelines before sending, say in the report that the text was drafted with an AI assistant and checked by you, and delete anything you cannot confirm yourself.
 
@@ -14,7 +14,7 @@ The claim in [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) **holds as state
 | `releng/15.1` | `bb03631fe3b7` | 2026-11-16 |
 | `main` | `47372db703f5` | 2026-11-29 |
 
-All read from `git.freebsd.org/src.git`. Files: `sys/dev/watchdog/watchdog.c` (in full), `sys/sys/watchdog.h`, `usr.sbin/watchdogd/watchdogd.c`, `usr.sbin/watchdogd/watchdogd.8`, `share/man/man4/watchdog.4`, `share/man/man9/watchdog.9`. 15.0 and 15.1 differ in `watchdog.c` by two type fixes (lines 113 and 145; `d08cb1dc174` on `main`); `main` adds `#ifdef COMPAT_FREEBSD14` around `wd_ioctl_patpat()` (`5b63afc09a8`), which moves the lines after it down by two. `watchdog.h` and `watchdogd.c` are identical in all three; `watchdogd.8` differs on `main` only in an e-mail address; `watchdog.4` on `main` documents the new sbintime ioctls, with the same `WDIOC_SETSOFTTIMEOUTACT` text.
+All read from `git.freebsd.org/src.git` on 2026-11-29. Files: `sys/dev/watchdog/watchdog.c` (in full), `sys/sys/watchdog.h`, `usr.sbin/watchdogd/watchdogd.c`, `usr.sbin/watchdogd/watchdogd.8`, `share/man/man4/watchdog.4`, `share/man/man9/watchdog.9`. 15.0 and 15.1 differ in `watchdog.c` by two type fixes (lines 113 and 145; `d08cb1dc174` on `main`); `main` adds `#ifdef COMPAT_FREEBSD14` around `wd_ioctl_patpat()` (`5b63afc09a8`), which moves the lines after it down by two. `watchdog.h` and `watchdogd.c` are identical in all three; `watchdogd.8` differs on `main` only in an e-mail address; `watchdog.4` on `main` documents the new sbintime ioctls, with the same `WDIOC_SETSOFTTIMEOUTACT` text.
 
 History: `git log -S wd_softtimeout_act` finds one commit, `4b9b732ac00` (2013-02-27, "watchdogd(8) and watchdog(4) enhancements", r247405), which added both actions, both callouts and the shared callback; its `wd_timeout_cb()` already tested only `wd_pretimeout_act` (lines 178-189 of that version). It has never read the soft action.
 
@@ -110,7 +110,7 @@ The analysis and this text were drafted with an AI assistant and
 checked against the sources by me.
 ```
 
-## Duplicate search
+## Duplicate search, 2026-11-29
 
 - Bugzilla REST `quicksearch` with the `ALL` prefix (open and closed, summaries): `watchdogd` (6 PRs), `watchdog soft`, `watchdog timeout action`, `softtimeout`, `pretimeout` (none), and every `watchdog` PR since 2013 by summary: none about the actions. Comment search (`longdesc`): `wd_softtimeout_act`, `WDIOC_SETSOFT`: none; `wd_timeout_cb`: [176597](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=176597) (2013, typo in debug code, fixed) and [288777](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=288777) (open, 14.3 freezes; its panics come from a pre-timeout with `--pretimeout-action log,printf,panic`, so the action worked as set); `softtimeout-action`, `softtimeout`: [255289](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=255289) (an MMC panic; its reporter runs `--softtimeout --softtimeout-action printf,log`, which by this code only logs), [237331](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=237331), [258727](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=258727) (the `da(4)` `softtimeout` sysctl, unrelated); `WD_SOFT_PANIC`: 288777 only.
 - reviews.freebsd.org global search (public): `wd_softtimeout_act`, `wd_timeout_cb`: no result; `softtimeout`: D13713 (make `SW_WATCHDOG` dynamic) and two `da(4)` reviews; `watchdog pretimeout`: [D60468](https://reviews.freebsd.org/D60468) (open, "watchdog: Just pat existing watchdogs when dumping"; its diff returns early from `wdog_kern_pat_sbt()` while dumping and does not touch the callback); `watchdogd`: D2556, D57231, unrelated.

@@ -5,15 +5,13 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_wlreqie.c: the RSN or WPA element of
- * a station's association request against the element the driver gave
- * the firmware.  The answer of "assoc_info" (association, reassociation,
- * short); the elements of "assoc_req_ies" from their first byte; the
- * request measured on the Pi 5 (133 bytes by "assoc_info", 129 bytes of
- * elements, RSN element at 36, capabilities 0x000c), whose SSID makes a
- * walk from offset 4 parse to the end; the element with and without the
- * capabilities field, with a PMKID list, cut, malformed; the WPA vendor
- * element; open and WEP joins (nothing given); every kind's name.
+ * Host-side tests for driver/cywfm_wlreqie.c (T78): the RSN or WPA
+ * element of a station's association request against the element the
+ * driver gave the firmware.  Requests with the fixed fields of an
+ * association, of a reassociation and without any; the element with
+ * and without the capabilities field, with a PMKID list, cut, malformed;
+ * the WPA vendor element and other vendor elements; a request longer
+ * than the driver's buffer; every kind's name.
  */
 
 #include <stdio.h>
@@ -30,7 +28,7 @@ static int failures;
 	}								\
 } while (0)
 
-/* wpa_supplicant's element: WPA2-PSK, CCMP, capabilities 0. */
+/* wpa_supplicant's element of run ap6: WPA2-PSK, CCMP, capabilities 0. */
 static const uint8_t rsnGiven[] = {
 	48, 20, 1, 0, 0x00, 0x0f, 0xac, 4, 1, 0, 0x00, 0x0f, 0xac, 4,
 	1, 0, 0x00, 0x0f, 0xac, 2, 0x00, 0x00
@@ -39,6 +37,10 @@ static const uint8_t wpaGiven[] = {
 	221, 22, 0x00, 0x50, 0xf2, 1, 1, 0, 0x00, 0x50, 0xf2, 2,
 	1, 0, 0x00, 0x50, 0xf2, 2, 1, 0, 0x00, 0x50, 0xf2, 2
 };
+static const uint8_t fixedPart[] = { 0x31, 0x04, 0x0a, 0x00 };
+static const uint8_t reassocPart[] = {
+	0x31, 0x04, 0x0a, 0x00, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+};
 static const uint8_t ssidEl[] = { 0, 4, 't', 'e', 's', 't' };
 static const uint8_t ratesEl[] = { 1, 4, 0x82, 0x84, 0x8b, 0x96 };
 static const uint8_t wmmEl[] = {
@@ -46,30 +48,6 @@ static const uint8_t wmmEl[] = {
 };
 static const uint8_t shortRsnEl[] = { 48, 1, 1 };
 static const uint8_t shortVenEl[] = { 221, 5, 0x00, 0x50, 0xf2, 1, 1 };
-
-/*
- * The request measured on the Pi 5, SSID replaced by 10 letters whose
- * third and fourth bytes ('c', 'd') make a walk from offset 4 jump into
- * the zeros of the vendor element at 86 and end at 129 or 133.
- */
-#define	MEAS_LEN	133	/* "assoc_info" request length */
-#define	MEAS_IE_LEN	129	/* elements */
-#define	MEAS_RSN_OFF	36
-#define	MEAS_CAPS_OFF	(MEAS_RSN_OFF + 20)
-static const uint8_t measHead[] = {
-	0, 10, 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j',
-	1, 8, 0x82, 0x84, 0x8b, 0x96, 0x24, 0x30, 0x48, 0x6c,
-	50, 4, 0x0c, 0x12, 0x18, 0x60,
-	33, 2, 0x03, 0x14,
-	36, 2, 0x01, 0x0d
-};
-static const uint8_t measHt[] = { 45, 26, 0x21, 0x00, 0x17, 0xff };
-static const uint8_t measVen1[] = {
-	221, 30, 0x00, 0x90, 0x4c, 0x33, 0x21, 0x00, 0x17, 0xff
-};
-static const uint8_t measVen2[] = {
-	221, 9, 0x00, 0x10, 0x18, 0x02, 0x00, 0x00, 0x10, 0x00, 0x00
-};
 
 /* Append n bytes of p to buf at *len. */
 static void
@@ -80,177 +58,78 @@ put(uint8_t *buf, size_t *len, const uint8_t *p, size_t n)
 	*len += n;
 }
 
-/* Request elements: SSID, rates, then the element el. */
+/* A request: fixed part, SSID, rates, then the element el. */
 static size_t
-request(uint8_t *buf, const uint8_t *el, size_t elLen)
+request(uint8_t *buf, const uint8_t *fixed, size_t fixedLen,
+    const uint8_t *el, size_t elLen)
 {
 	size_t len = 0;
 
+	put(buf, &len, fixed, fixedLen);
 	put(buf, &len, ssidEl, sizeof(ssidEl));
 	put(buf, &len, ratesEl, sizeof(ratesEl));
 	put(buf, &len, el, elLen);
 	return (len);
 }
 
-/* The measured request, el (22 bytes) as its RSN element; 133 bytes. */
-static void
-measured(uint8_t *buf, const uint8_t *el)
-{
-	size_t len = 0;
-
-	memset(buf, 0, MEAS_LEN);
-	put(buf, &len, measHead, sizeof(measHead));
-	put(buf, &len, el, sizeof(rsnGiven));
-	put(buf, &len, measHt, sizeof(measHt));
-	len = 58 + 28;
-	put(buf, &len, measVen1, sizeof(measVen1));
-	len = 86 + 32;
-	put(buf, &len, measVen2, sizeof(measVen2));
-}
-
-/* An "assoc_info" answer: three little-endian words. */
-static void
-assocInfo(uint8_t *buf, uint32_t req, uint32_t resp, uint32_t flags)
-{
-	const uint32_t w[3] = { req, resp, flags };
-	size_t i;
-
-	for (i = 0; i < 12; i++)
-		buf[i] = (uint8_t)(w[i / 4] >> (8 * (i % 4)));
-}
-
-static void
-testAssocInfo(void)
-{
-	struct cywfmWlAssocInfo ai;
-	uint8_t buf[16];
-
-	/* Measured: 133 with the 4 fixed bytes, 129 of elements. */
-	assocInfo(buf, MEAS_LEN, 88, 0);
-	CHECK(cywfmWlAssocInfoGet(buf, sizeof(buf), &ai) == CYWFM_WL_OK);
-	CHECK(ai.reqLen == MEAS_LEN && ai.respLen == 88 && ai.flags == 0);
-	CHECK(ai.reqIeLen == MEAS_IE_LEN);
-	/* Reassociation: 10 fixed bytes. */
-	assocInfo(buf, MEAS_LEN + 6, 88, CYWFM_WL_ASSOC_REASSOC);
-	CHECK(cywfmWlAssocInfoGet(buf, 12, &ai) == CYWFM_WL_OK);
-	CHECK(ai.flags == CYWFM_WL_ASSOC_REASSOC);
-	CHECK(ai.reqIeLen == MEAS_IE_LEN);
-	/* Without the flags word: an association. */
-	CHECK(cywfmWlAssocInfoGet(buf, 11, &ai) == CYWFM_WL_OK);
-	CHECK(ai.flags == 0 && ai.reqIeLen == MEAS_IE_LEN + 6);
-	/* No request, or only fixed fields. */
-	assocInfo(buf, 0, 0, 0);
-	CHECK(cywfmWlAssocInfoGet(buf, 12, &ai) == CYWFM_WL_OK);
-	CHECK(ai.reqLen == 0 && ai.reqIeLen == 0);
-	assocInfo(buf, 4, 6, 0);
-	CHECK(cywfmWlAssocInfoGet(buf, 12, &ai) == CYWFM_WL_OK);
-	CHECK(ai.reqLen == 4 && ai.reqIeLen == 0);
-	assocInfo(buf, 10, 6, CYWFM_WL_ASSOC_REASSOC);
-	CHECK(cywfmWlAssocInfoGet(buf, 12, &ai) == CYWFM_WL_OK);
-	CHECK(ai.reqIeLen == 0);
-	/* Too short for the two lengths. */
-	CHECK(cywfmWlAssocInfoGet(buf, 7, &ai) == CYWFM_WL_SHORT);
-	CHECK(ai.reqLen == 0 && ai.reqIeLen == 0);
-}
-
 static void
 testFind(void)
 {
-	uint8_t req[160];
+	uint8_t req[128];
 	size_t len, off = 99, ieLen = 99;
 
-	/* The elements from their first byte. */
-	len = request(req, rsnGiven, sizeof(rsnGiven));
+	/* Association: after the 4 fixed bytes. */
+	len = request(req, fixedPart, sizeof(fixedPart), rsnGiven,
+	    sizeof(rsnGiven));
+	CHECK(cywfmWlReqIeFind(req, len, false, &off, &ieLen) == CYWFM_WL_OK);
+	CHECK(off == 16 && ieLen == sizeof(rsnGiven));
+	/* Reassociation: after 10. */
+	len = request(req, reassocPart, sizeof(reassocPart), rsnGiven,
+	    sizeof(rsnGiven));
+	CHECK(cywfmWlReqIeFind(req, len, false, &off, &ieLen) == CYWFM_WL_OK);
+	CHECK(off == 22 && ieLen == sizeof(rsnGiven));
+	/* Elements only. */
+	len = request(req, fixedPart, 0, rsnGiven, sizeof(rsnGiven));
 	CHECK(cywfmWlReqIeFind(req, len, false, &off, &ieLen) == CYWFM_WL_OK);
 	CHECK(off == 12 && ieLen == sizeof(rsnGiven));
-	/* Measured: RSN at 36, over 129 bytes and over all 133. */
-	measured(req, rsnGiven);
-	CHECK(cywfmWlReqIeFind(req, MEAS_IE_LEN, false, &off, &ieLen) ==
-	    CYWFM_WL_OK);
-	CHECK(off == MEAS_RSN_OFF && ieLen == sizeof(rsnGiven));
-	CHECK(cywfmWlReqIeFind(req, MEAS_LEN, false, &off, &ieLen) ==
-	    CYWFM_WL_OK);
-	CHECK(off == MEAS_RSN_OFF);
 	/* The WMM element and too short ones are passed over. */
-	len = request(req, wmmEl, sizeof(wmmEl));
+	len = request(req, fixedPart, sizeof(fixedPart), wmmEl,
+	    sizeof(wmmEl));
 	put(req, &len, shortRsnEl, sizeof(shortRsnEl));
 	put(req, &len, shortVenEl, sizeof(shortVenEl));
 	put(req, &len, wpaGiven, sizeof(wpaGiven));
 	CHECK(cywfmWlReqIeFind(req, len, false, &off, &ieLen) == CYWFM_WL_OK);
-	CHECK(off == 12 + sizeof(wmmEl) + sizeof(shortRsnEl) +
+	CHECK(off == 16 + sizeof(wmmEl) + sizeof(shortRsnEl) +
 	    sizeof(shortVenEl) && ieLen == sizeof(wpaGiven));
 	/* None in the elements. */
-	len = request(req, wmmEl, sizeof(wmmEl));
+	len = request(req, fixedPart, sizeof(fixedPart), wmmEl,
+	    sizeof(wmmEl));
 	CHECK(cywfmWlReqIeFind(req, len, false, &off, &ieLen) ==
 	    CYWFM_WL_NO_IE);
-	/* None before a cut on an element's end: the rest is unknown. */
-	CHECK(cywfmWlReqIeFind(req, len, true, &off, &ieLen) ==
-	    CYWFM_WL_BAD_IE);
 	/* Nothing at all; a single stray byte. */
 	CHECK(cywfmWlReqIeFind(req, 0, false, &off, &ieLen) ==
 	    CYWFM_WL_NO_IE);
+	req[0] = 0x31;
 	CHECK(cywfmWlReqIeFind(req, 1, false, &off, &ieLen) ==
 	    CYWFM_WL_BAD_IE);
 	CHECK(cywfmWlReqIeFind(req, 1, true, &off, &ieLen) ==
-	    CYWFM_WL_BAD_IE);
+	    CYWFM_WL_NO_IE);
 	/* The last element runs past the end. */
-	len = request(req, rsnGiven, sizeof(rsnGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), rsnGiven,
+	    sizeof(rsnGiven));
 	CHECK(cywfmWlReqIeFind(req, len - 1, false, &off, &ieLen) ==
 	    CYWFM_WL_BAD_IE);
-	/* Cut by the driver's buffer: in the element, behind it. */
+	/* Cut by the driver's buffer: in the element, before it. */
 	CHECK(cywfmWlReqIeFind(req, len - 1, true, &off, &ieLen) ==
-	    CYWFM_WL_BAD_IE);
+	    CYWFM_WL_NO_IE);
 	put(req, &len, wmmEl, sizeof(wmmEl));
 	CHECK(cywfmWlReqIeFind(req, len - 3, true, &off, &ieLen) ==
 	    CYWFM_WL_OK);
-	CHECK(off == 12 && ieLen == sizeof(rsnGiven));
-	CHECK(cywfmWlReqIeFind(req, len - 1, true, &off, &ieLen) ==
-	    CYWFM_WL_OK);
+	CHECK(off == 16 && ieLen == sizeof(rsnGiven));
 	/* Whole, a second RSN-like element after it: the first counts. */
 	put(req, &len, rsnGiven, sizeof(rsnGiven));
 	CHECK(cywfmWlReqIeFind(req, len, false, &off, &ieLen) == CYWFM_WL_OK);
-	CHECK(off == 12 && ieLen == sizeof(rsnGiven));
-}
-
-/* The measured request against wpa_supplicant's element. */
-static void
-testMeasured(void)
-{
-	struct cywfmWlReqIeCmp c;
-	struct cywfmWlAssocInfo ai;
-	uint8_t req[MEAS_LEN], el[sizeof(rsnGiven)], info[12];
-
-	memcpy(el, rsnGiven, sizeof(el));
-	el[20] = 0x0c;
-	measured(req, el);
-	assocInfo(info, MEAS_LEN, 88, 0);
-	CHECK(cywfmWlAssocInfoGet(info, sizeof(info), &ai) == CYWFM_WL_OK);
-	/* First association after a load: 0x000c sent, 0x0000 given. */
-	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, ai.reqIeLen,
-	    false, &c);
-	CHECK(c.kind == CYWFM_WL_REQIE_CAPS);
-	CHECK(c.airCaps == 0x000c && c.givenCaps == 0);
-	CHECK(cywfmWlReqIeDiffers(c.kind));
-	/* Equal capabilities: nothing to say. */
-	req[MEAS_CAPS_OFF] = 0;
-	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, ai.reqIeLen,
-	    false, &c);
-	CHECK(c.kind == CYWFM_WL_REQIE_SAME && c.airCaps == 0);
-	CHECK(!cywfmWlReqIeDiffers(c.kind));
-	/* Cut short inside the RSN element: not readable. */
-	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, 50, true, &c);
-	CHECK(c.kind == CYWFM_WL_REQIE_BAD);
-	CHECK(!cywfmWlReqIeDiffers(c.kind));
-	/* Cut behind it: compared. */
-	req[MEAS_CAPS_OFF] = 0x0c;
-	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, 60, true, &c);
-	CHECK(c.kind == CYWFM_WL_REQIE_CAPS && c.airCaps == 0x000c);
-	/* Open or WEP join: nothing given, not checked. */
-	cywfmWlReqIeCompare(NULL, 0, req, ai.reqIeLen, false, &c);
-	CHECK(c.kind == CYWFM_WL_REQIE_SKIP);
-	CHECK(c.airCaps == CYWFM_WL_REQIE_NOCAPS &&
-	    c.givenCaps == CYWFM_WL_REQIE_NOCAPS);
-	CHECK(!cywfmWlReqIeDiffers(c.kind));
+	CHECK(off == 16 && ieLen == sizeof(rsnGiven));
 }
 
 static void
@@ -261,23 +140,25 @@ testCompare(void)
 	size_t len;
 
 	/* What was given went out. */
-	len = request(req, rsnGiven, sizeof(rsnGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), rsnGiven,
+	    sizeof(rsnGiven));
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_SAME);
 	CHECK(c.airCaps == 0 && c.givenCaps == 0);
-	/* 16 PTKSA replay counters on air, 0 given. */
+	/* Run ap6: 16 PTKSA replay counters on air, 0 given. */
 	memcpy(el, rsnGiven, sizeof(rsnGiven));
 	el[20] = 0x0c;
-	len = request(req, el, sizeof(rsnGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), el,
+	    sizeof(rsnGiven));
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_CAPS);
 	CHECK(c.airCaps == 0x000c && c.givenCaps == 0);
 	/* The capabilities and a cipher differ: not only the capabilities. */
 	el[13] = 2;
-	len = request(req, el, sizeof(rsnGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), el,
+	    sizeof(rsnGiven));
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_OTHER && c.airCaps == 0x000c);
-	CHECK(cywfmWlReqIeDiffers(c.kind));
 	/* Only a byte after the capabilities: a PMKID count, say. */
 	{
 		uint8_t g[24], a[24];
@@ -288,7 +169,7 @@ testCompare(void)
 		g[23] = 0;
 		memcpy(a, g, sizeof(g));
 		a[22] = 1;
-		len = request(req, a, sizeof(a));
+		len = request(req, fixedPart, sizeof(fixedPart), a, sizeof(a));
 		cywfmWlReqIeCompare(g, sizeof(g), req, len, false, &c);
 		CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
 		CHECK(c.airCaps == 0 && c.givenCaps == 0);
@@ -300,20 +181,21 @@ testCompare(void)
 	el[22] = 1;
 	el[23] = 0;
 	memset(el + 24, 0xab, 16);
-	len = request(req, el, 40);
+	len = request(req, fixedPart, sizeof(fixedPart), el, 40);
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
 	CHECK(c.airCaps == 0x000c && c.givenCaps == 0);
 	/* Given without the capabilities field, sent with it. */
 	memcpy(el, rsnGiven, 20);
 	el[1] = 18;
-	len = request(req, rsnGiven, sizeof(rsnGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), rsnGiven,
+	    sizeof(rsnGiven));
 	req[len - 2] = 0x0c;
 	cywfmWlReqIeCompare(el, 20, req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
 	CHECK(c.airCaps == 0x000c && c.givenCaps == CYWFM_WL_REQIE_NOCAPS);
 	/* Both without the field and equal. */
-	len = request(req, el, 20);
+	len = request(req, fixedPart, sizeof(fixedPart), el, 20);
 	cywfmWlReqIeCompare(el, 20, req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_SAME);
 	CHECK(c.airCaps == CYWFM_WL_REQIE_NOCAPS &&
@@ -321,17 +203,20 @@ testCompare(void)
 	/* Same length, version 2 on air: not readable, differs. */
 	memcpy(el, rsnGiven, sizeof(rsnGiven));
 	el[2] = 2;
-	len = request(req, el, sizeof(rsnGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), el,
+	    sizeof(rsnGiven));
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
 	CHECK(c.airCaps == CYWFM_WL_REQIE_NOCAPS && c.givenCaps == 0);
 	/* Same length, the given one not readable. */
-	len = request(req, rsnGiven, sizeof(rsnGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), rsnGiven,
+	    sizeof(rsnGiven));
 	cywfmWlReqIeCompare(el, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_OTHER && c.airCaps == 0 &&
 	    c.givenCaps == CYWFM_WL_REQIE_NOCAPS);
 	/* The WPA element is compared as bytes only. */
-	len = request(req, wpaGiven, sizeof(wpaGiven));
+	len = request(req, fixedPart, sizeof(fixedPart), wpaGiven,
+	    sizeof(wpaGiven));
 	cywfmWlReqIeCompare(wpaGiven, sizeof(wpaGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_SAME);
 	CHECK(c.airCaps == CYWFM_WL_REQIE_NOCAPS);
@@ -342,14 +227,21 @@ testCompare(void)
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
 	/* No element sent; elements that do not parse. */
-	len = request(req, wmmEl, sizeof(wmmEl));
+	len = request(req, fixedPart, sizeof(fixedPart), wmmEl,
+	    sizeof(wmmEl));
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len, false, &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_NONE);
 	CHECK(c.airCaps == CYWFM_WL_REQIE_NOCAPS && c.givenCaps == 0);
-	CHECK(!cywfmWlReqIeDiffers(c.kind));
 	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len - 1, false,
 	    &c);
 	CHECK(c.kind == CYWFM_WL_REQIE_BAD);
+	/* Longer than the driver's buffer, the element before the cut. */
+	len = request(req, fixedPart, sizeof(fixedPart), rsnGiven,
+	    sizeof(rsnGiven));
+	put(req, &len, wmmEl, sizeof(wmmEl));
+	cywfmWlReqIeCompare(rsnGiven, sizeof(rsnGiven), req, len - 4, true,
+	    &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_SAME);
 }
 
 static void
@@ -365,8 +257,6 @@ testNames(void)
 	    "no RSN or WPA element sent") == 0);
 	CHECK(strcmp(cywfmWlReqIeName(CYWFM_WL_REQIE_BAD),
 	    "request elements not readable") == 0);
-	CHECK(strcmp(cywfmWlReqIeName(CYWFM_WL_REQIE_SKIP),
-	    "no element given") == 0);
 	CHECK(strcmp(cywfmWlReqIeName((enum cywfmWlReqIe)99), "?") == 0);
 }
 
@@ -374,9 +264,7 @@ int
 main(void)
 {
 
-	testAssocInfo();
 	testFind();
-	testMeasured();
 	testCompare();
 	testNames();
 	if (failures != 0) {

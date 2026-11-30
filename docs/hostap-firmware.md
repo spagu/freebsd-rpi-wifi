@@ -1,6 +1,6 @@
 # Access point mode: the firmware side
 
-Specification of the firmware commands, variables, events and payloads that `cywfm` needs to run the chip as an access point. Security (open, WEP, WPA2-PSK, WPA-PSK with TKIP and WPA/WPA2 mixed, keys, the RSN and WPA elements) is in [hostap-firmware-security.md](hostap-firmware-security.md). The net80211 side is in [hostap-net80211.md](hostap-net80211.md). The marks say what was read in a source, what was measured on a chip and what is unverified.
+Specification of the firmware commands, variables, events and payloads that `cywfm` needs to run the chip as an access point. Security (open, WEP, WPA2-PSK, WPA-PSK with TKIP and WPA/WPA2 mixed, keys, the RSN and WPA elements) is in [hostap-firmware-security.md](hostap-firmware-security.md). The net80211 side is in [hostap-net80211.md](hostap-net80211.md). Written on 2026-11-29 without a board: nothing here ran on a chip.
 
 ## Sources and marks
 
@@ -8,8 +8,8 @@ Every statement carries one mark:
 
 | Mark | Meaning |
 | --- | --- |
-| **[L]** | from the Linux driver `drivers/net/wireless/broadcom/brcm80211/brcmfmac` (`master`, read from git.kernel.org): `cfg80211.c`, `fwil.c`, `fwil.h`, `fwil_types.h`, `fweh.h`, `feature.c`, `fwsignal.c`, `common.c`, `core.c`, `include/brcmu_wifi.h` |
-| **[O]** | from the OpenBSD driver `sys/dev/ic/bwfm.c`, `bwfmreg.h` (`master` of the source mirror, read) |
+| **[L]** | from the Linux driver `drivers/net/wireless/broadcom/brcm80211/brcmfmac` (`master`, read from git.kernel.org on 2026-11-29): `cfg80211.c`, `fwil.c`, `fwil.h`, `fwil_types.h`, `fweh.h`, `feature.c`, `fwsignal.c`, `common.c`, `core.c`, `include/brcmu_wifi.h` |
+| **[O]** | from the OpenBSD driver `sys/dev/ic/bwfm.c`, `bwfmreg.h` (`master` of the source mirror, read on 2026-11-29) |
 | **[R]** | from this repo, measured on a board (file named) |
 | **[U]** | unverified: to be checked on the chip, with the probe given |
 
@@ -19,7 +19,7 @@ Facts only, no code taken over. Command numbers are the BCDC `dcmd` codes (`driv
 
 - Both reference drivers run the access point on the primary interface, BSS configuration 0, interface index 0. OpenBSD has no other interface at all (`bwfm_hostap()`) **[O]**. Linux uses bsscfg 0 when `hostapd` runs on the primary `wlan0`: `brcmf_cfg80211_change_iface()` sends nothing for a change to AP, and `brcmf_cfg80211_start_ap()` does the work on that interface **[L]**.
 - A second BSS configuration (`interface_create`, or `bsscfg:ssid` with a new index, then event `IF` 54) is only needed for a station and an access point at the same time (`brcmf_apsta_add_vif()`, `brcmf_cfg80211_request_ap_if()`) **[L]**. The access point role does not need it.
-- A variable addressed to a bsscfg other than 0 has the form `bsscfg:<name>` NUL, then the index (32 bits), then the value; for bsscfg 0 Linux sends the plain name (`brcmf_create_bsscfg()` in `fwil.c`) **[L]**. With bsscfg 0 only, `cywfm` keeps the plain names and interface index 0 in the BCDC header, as before.
+- A variable addressed to a bsscfg other than 0 has the form `bsscfg:<name>` NUL, then the index (32 bits), then the value; for bsscfg 0 Linux sends the plain name (`brcmf_create_bsscfg()` in `fwil.c`) **[L]**. With bsscfg 0 only, `cywfm` keeps the plain names and interface index 0 in the BCDC header, as today.
 - On bsscfg 0 Linux sends `DOWN` and `apsta` = 0 before `SET_AP` whenever the interface index is 0, whatever the chip offers (`brcmf_cfg80211_start_ap()`) **[L]**. So the chip runs as an access point only, with no station beside it. OpenBSD never sends `apsta` **[O]**.
 - Capabilities: both chips answer `cap` with `ap sta ...`; neither list has `mbss` or `rsdb`; both have `mchan` and `802.11h`; only the Pi 4 list has `dualband` ([net80211-design.md](net80211-design.md), section 9) **[R]**. Linux sends `mbss` only when `cap` names it, so it would not send it here **[L]**.
 
@@ -61,7 +61,7 @@ OpenBSD also sends `SET_PM` (86) = 0 (constantly awake) in access point mode at 
 
 OpenBSD sends 48 bytes (no chanspec slot) **[O]**.
 
-**Chanspec.** The repo builds the 802.11ac layout (channel in bits 0-7, 20 MHz `0x1000`, 5 GHz `0xc000`, `cywfmWlChanspec()`), and joins on both chips succeed with it: `chanspec 0x100b` on the Zero 2 W **[R]**. A join may fall back to a scan when the chanspec is wrong; for an access point the value matters more. **[U]** probe: after the BSS is up, `sysctl hw.cywfm.fw_get=chanspec` must read back the value sent.
+**Chanspec.** The repo builds the 802.11ac layout (channel in bits 0-7, 20 MHz `0x1000`, 5 GHz `0xc000`, `cywfmWlChanspec()`), and joins on both chips succeed with it: `chanspec 0x100b` on the Zero 2 W in `data/zero2w-t40-run.txt` **[R]**. A join may fall back to a scan when the chanspec is wrong; for an access point the value matters more. **[U]** probe: after the BSS is up, `sysctl hw.cywfm.fw_get=chanspec` must read back the value sent.
 
 **Beacon and DTIM defaults.** Unknown **[U]**. `GET_BCNPRD` (75) and `GET_DTIMPRD` (77) are commands: `sysctl hw.cywfm.fw_get=75` and `=77`. Probe from the client board as well: `ifconfig wlan0 list scan` shows the beacon interval (`INT`) of the access point.
 
@@ -73,8 +73,8 @@ OpenBSD sends 48 bytes (no chanspec slot) **[O]**.
 
 | Step | Linux `brcmf_cfg80211_stop_ap()` **[L]** | OpenBSD `bwfm_stop()` **[O]** |
 | --- | --- | --- |
-| 1 | wait 400 ms ("most likely deauths outstanding") | - |
-| 2 | `closednet` 0 (bsscfg 0 only) | - |
+| 1 | wait 400 ms ("most likely deauths outstanding") | — |
+| 2 | `closednet` 0 (bsscfg 0 only) | — |
 | 3 | `SET_SSID` with all-zero join parameters (stops the BSS) | same |
 | 4 | `DOWN` 1 | same |
 | 5 | `SET_AP` 0 | same |
@@ -99,8 +99,8 @@ Event numbers from Linux `fweh.h` and OpenBSD `bwfmreg.h`, which agree. The 48-b
 | `DEAUTH` | 5 | the access point itself removed the station (after command 201, or by its own decision **[U]**) | `cfg80211_del_sta()` | not enabled in this mode |
 | `DISASSOC` | 11 | own disassociation | not handled in AP mode | not enabled |
 | `LINK` | 16 | reason 4 (`LINK_BSSCFG_DIS`): a secondary BSS went down | used for secondary interfaces only | not enabled |
-| `MIC_ERROR` | 17 | TKIP Michael failure, flag `0x04` for the group key; `cywfm` (in the station mask, both roles) passes it to `ieee80211_notify_michael_failure()` while a TKIP group key is held ([hostap-firmware-security.md](hostap-firmware-security.md), section 6) | enabled (all modes) | - |
-| `EAPOL_MSG` | 25 | - | - | enabled, no handler |
+| `MIC_ERROR` | 17 | TKIP Michael failure, flag `0x04` for the group key; `cywfm` (in the station mask, both roles) passes it to `ieee80211_notify_michael_failure()` while a TKIP group key is held ([hostap-firmware-security.md](hostap-firmware-security.md), section 6) | enabled (all modes) | — |
+| `EAPOL_MSG` | 25 | — | — | enabled, no handler |
 | `AP_STARTED`, `DFS_AP_STOP`, `DFS_AP_RESUME` | 64, 65, 66 | defined (DFS: the access point stopped or resumed because of radar) | defined in `fweh.h`, not enabled | defined in `bwfmreg.h` (720-722), not handled |
 
 - **Status and reason.** Linux tests `reason == 0` for `ASSOC_IND`, calling it `BRCMF_E_STATUS_SUCCESS`; OpenBSD reads neither field **[L][O]**. What the firmware puts in `status`, `reason` and `auth_type` for the `_IND` events is **[U]**: log all three (the repo's `cywfmEvAssoc()` log line already prints status, reason and address).
@@ -117,7 +117,7 @@ Event numbers from Linux `fweh.h` and OpenBSD `bwfmreg.h`, which agree. The 48-b
 | authorise | `SET_SCB_AUTHORIZE` (121), a set | 6-byte address | Linux, when `hostapd` marks the station authorised (`brcmf_cfg80211_change_station()`) **[L]**; OpenBSD never **[O]** |
 | unauthorise | `SET_SCB_DEAUTHORIZE` (122) | 6-byte address | Linux, as above **[L]** |
 
-- **Control frame size.** The command form of `fw_get` takes an answer of up to 8192 bytes (`CYWFM_FWPROBE_OUT_MAX`, as the control path, `CYWFM_CTL_RX_MAX`). A list of 128 addresses (772 bytes) fits: `sysctl hw.cywfm.fw_get=159/772+80000000` (capacity 128 in the first word). Read from a chip on the Zero 2 W: accepted, 772 bytes **[R]**. Whether the firmware accepts a capacity below its own maximum is **[U]**.
+- **Control frame size.** The command form of `fw_get` takes an answer of up to 8192 bytes (`CYWFM_FWPROBE_OUT_MAX`, as the control path, `CYWFM_CTL_RX_MAX`). A list of 128 addresses (772 bytes) fits: `sysctl hw.cywfm.fw_get=159/772+80000000` (capacity 128 in the first word). Read from a chip on the Zero 2 W (2026-11-30, run t43e): accepted, 772 bytes **[R]**. Whether the firmware accepts a capacity below its own maximum is **[U]**.
 - **`sta_info` layout** (Linux struct, natural alignment; check `ver` and `len` of the answer before reading further) **[L]**: 0 `ver` (16), 2 `len` (16), 4 `cap` (16), 8 `flags`, 12 `idle` (seconds since the last packet), 16 address, 24 rate count, 28 rates (16 bytes, 500 kbit/s units, top bit basic), 44 `in` (seconds associated), 48 listen interval (ms); version 3 and up: 52 `tx_pkts`, 56 `tx_failures`, 60 `rx_ucast_pkts`, 64 `rx_mcast_pkts`, 68 `tx_rate`, 72 `rx_rate` (kbit/s; OpenBSD has seen `0xffffffff` during association). Flags: `0x8` authenticated, `0x10` associated, `0x20` authorised, `0x100` in power save, `0x2` WMM, `0x2000` HT, `0x100000` VHT, `0x4000` statistics valid. Offsets past 72 (association ID at 152 in version 4 and up) depend on 64-bit alignment in the firmware: **[U]**.
 - **When authorising is needed.** Not settled. OpenBSD runs WPA2 access points without it **[O]**; the station side of `cywfm` passes traffic without it ([net80211-design.md](net80211-design.md), section 3) **[R]**. **[U]** probe: after the 4-way handshake, ping the client without command 121; read bit `0x20` of `sta_info`. Send 121 only if traffic does not pass.
 - **Station limit.** Neither driver sets or reads one. `maxassoc` is a firmware variable name used elsewhere **[U]**: `sysctl hw.cywfm.fw_get=maxassoc`. What the firmware does with one station too many (refusal in the association response, event `PRUNE` 23 or nothing) is **[U]**.
@@ -139,7 +139,7 @@ Event numbers from Linux `fweh.h` and OpenBSD `bwfmreg.h`, which agree. The 48-b
 | --- | --- | --- |
 | bands | 2.4 and 5 GHz (`dualband`) **[R]**; station mode lists 11 and 25 channels **[R]** | 2.4 GHz only (no `dualband`) **[R]** |
 | width | the module offers 20 MHz, and 40 and 80 MHz at 5 GHz with `hw.cywfm.ap_wide=1` ([hostap-wide-dfs.md](hostap-wide-dfs.md)) **[R]**; Linux would set 40 and 80 MHz through `chanspec` **[L]** | 20 MHz in the module **[R]**; 40 MHz **[U]** |
-| DFS channels | the firmware build has `dfsradar` and `cap` has `802.11h` **[R]**; Linux then declares DFS offload and marks radar channels (from `per_chan_info`, bit `0x8` radar, `0x20` passive) as radar and no-initiate (`brcmf_construct_chaninfo()`, `brcmf_setup_wiphy()`) **[L]**; how the firmware runs the channel availability check and reports `DFS_AP_STOP` is **[U]**. The firmware decides ([hostap-dfs.md](hostap-dfs.md)) | - |
+| DFS channels | the firmware build has `dfsradar` and `cap` has `802.11h` **[R]**; Linux then declares DFS offload and marks radar channels (from `per_chan_info`, bit `0x8` radar, `0x20` passive) as radar and no-initiate (`brcmf_construct_chaninfo()`, `brcmf_setup_wiphy()`) **[L]**; how the firmware runs the channel availability check and reports `DFS_AP_STOP` is **[U]**. The firmware decides ([hostap-dfs.md](hostap-dfs.md)) | — |
 | stations | `maxassoc` **[U]** | `maxassoc` **[U]** |
 | other | `cap` lacks `mbss`, `rsdb`: one BSS | single stream (`clm_ss_siso` in the build tag) **[R]** |
 

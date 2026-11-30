@@ -23,34 +23,9 @@
 static const uint8_t cywfmWlWpaHead[CYWFM_WL_WPA_MIN] = {
 	0x00, 0x50, 0xf2, 0x01, 0x01, 0x00
 };
-
-static uint32_t
-cywfmWlReqLe32(const uint8_t *p)
-{
-
-	return ((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 |
-	    (uint32_t)p[3] << 24);
-}
-
-enum cywfmWlResult
-cywfmWlAssocInfoGet(const uint8_t *buf, size_t len,
-    struct cywfmWlAssocInfo *ai)
-{
-	uint32_t fixed;
-
-	memset(ai, 0, sizeof(*ai));
-	if (len < CYWFM_WL_ASSOC_INFO_MIN)
-		return (CYWFM_WL_SHORT);
-	ai->reqLen = cywfmWlReqLe32(buf);
-	ai->respLen = cywfmWlReqLe32(buf + 4);
-	if (len >= CYWFM_WL_ASSOC_INFO_FLAGS)
-		ai->flags = cywfmWlReqLe32(buf + 8);
-	fixed = (ai->flags & CYWFM_WL_ASSOC_REASSOC) != 0 ?
-	    CYWFM_WL_REQ_FIXED_RE : CYWFM_WL_REQ_FIXED;
-	if (ai->reqLen > fixed)
-		ai->reqIeLen = ai->reqLen - fixed;
-	return (CYWFM_WL_OK);
-}
+static const size_t cywfmWlReqOff[] = {
+	CYWFM_WL_REQ_FIXED, CYWFM_WL_REQ_FIXED_RE, 0
+};
 
 /* The element wpa_supplicant would take from the request. */
 static bool
@@ -64,28 +39,44 @@ cywfmWlReqIeIs(const uint8_t *el)
 }
 
 /*
- * Walk the elements of req from their first byte.  A cut buffer may end
- * inside an element: the element found before that counts, and with
- * none found the elements are not readable.
+ * Walk the elements of req from off.  False when they do not fill len
+ * exactly (with cut: when they do not reach it).  *ieLen 0: none found.
  */
-enum cywfmWlResult
-cywfmWlReqIeFind(const uint8_t *req, size_t len, bool cut, size_t *off,
-    size_t *ieLen)
+static bool
+cywfmWlReqWalk(const uint8_t *req, size_t len, bool cut, size_t off,
+    size_t *at, size_t *ieLen)
 {
 	size_t p, elLen;
 
 	*ieLen = 0;
-	for (p = 0; len - p >= 2; p += elLen) {
+	if (off > len)
+		return (false);
+	for (p = off; len - p >= 2; p += elLen) {
 		elLen = (size_t)req[p + 1] + 2;
 		if (elLen > len - p)
-			break;
-		if (cywfmWlReqIeIs(req + p)) {
-			*off = p;
+			return (cut);
+		if (*ieLen == 0 && cywfmWlReqIeIs(req + p)) {
+			*at = p;
 			*ieLen = elLen;
-			return (CYWFM_WL_OK);
 		}
 	}
-	return (p == len && !cut ? CYWFM_WL_NO_IE : CYWFM_WL_BAD_IE);
+	return (p == len || cut);
+}
+
+enum cywfmWlResult
+cywfmWlReqIeFind(const uint8_t *req, size_t len, bool cut, size_t *off,
+    size_t *ieLen)
+{
+	size_t i;
+
+	for (i = 0; i < sizeof(cywfmWlReqOff) / sizeof(cywfmWlReqOff[0]);
+	    i++) {
+		if (!cywfmWlReqWalk(req, len, cut, cywfmWlReqOff[i], off,
+		    ieLen))
+			continue;
+		return (*ieLen != 0 ? CYWFM_WL_OK : CYWFM_WL_NO_IE);
+	}
+	return (CYWFM_WL_BAD_IE);
 }
 
 /* The RSN capabilities of el, or NOCAPS; *off their offset. */
@@ -109,14 +100,9 @@ cywfmWlReqIeCompare(const uint8_t *given, size_t givenLen,
 	size_t at = 0, len = 0, airOff, givenOff, tail;
 	enum cywfmWlResult res;
 
-	c->airCaps = CYWFM_WL_REQIE_NOCAPS;
-	if (givenLen == 0) {
-		c->givenCaps = CYWFM_WL_REQIE_NOCAPS;
-		c->kind = CYWFM_WL_REQIE_SKIP;
-		return;
-	}
 	c->givenCaps = cywfmWlReqCaps(given, givenLen, &givenOff);
-	res =cywfmWlReqIeFind(req, reqLen, cut, &at, &len);
+	c->airCaps = CYWFM_WL_REQIE_NOCAPS;
+	res = cywfmWlReqIeFind(req, reqLen, cut, &at, &len);
 	if (res != CYWFM_WL_OK) {
 		c->kind = res == CYWFM_WL_NO_IE ? CYWFM_WL_REQIE_NONE :
 		    CYWFM_WL_REQIE_BAD;
@@ -151,15 +137,6 @@ cywfmWlReqIeName(enum cywfmWlReqIe kind)
 		return ("no RSN or WPA element sent");
 	case CYWFM_WL_REQIE_BAD:
 		return ("request elements not readable");
-	case CYWFM_WL_REQIE_SKIP:
-		return ("no element given");
 	}
 	return ("?");
-}
-
-bool
-cywfmWlReqIeDiffers(enum cywfmWlReqIe kind)
-{
-
-	return (kind == CYWFM_WL_REQIE_CAPS || kind == CYWFM_WL_REQIE_OTHER);
 }

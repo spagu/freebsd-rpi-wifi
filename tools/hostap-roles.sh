@@ -88,7 +88,16 @@ staJoin() {
 	open)	ifconfig wlan0 ssid "$ssid" up ;;
 	wep)	# shellcheck disable=SC2046
 		ifconfig wlan0 ssid "$ssid" $(wepArgs) up ;;
-	wpa)	supStart ;;
+	wpa)	pidfiles="$pidfiles $pre-wpa.pid"
+		# The base wpa_supplicant has no -f: the debug log is its
+		# standard output, so with -D it runs in the background of
+		# this shell instead of with -B.
+		if [ "$debug" -eq 0 ]; then
+			wpa_supplicant -B -i wlan0 -c "$file" -P "$pre-wpa.pid"
+		else
+			wpa_supplicant -i wlan0 -c "$file" -P "$pre-wpa.pid" -dd -t \
+			    > "$pre-wpa.log" 2>&1 &
+		fi ;;
 	esac
 	if w=$(waitStatus associated 30); then
 		say "join $jn: associated after $w s"
@@ -104,7 +113,7 @@ staJoin() {
 	pingCheck "join $jn" "$p"
 	if [ "$scen" = ping300 ]; then staPing300; else sleep "$secs"; fi
 	counters
-	if [ "$debug" -ne 0 ]; then
+	if [ "$debug" -eq 1 ]; then
 		n=$(grep -c 'does not match' "$pre-wpa.log" 2>/dev/null)
 		say "join $jn: wpa_supplicant lines with an element mismatch: ${n:-no log}"
 	fi

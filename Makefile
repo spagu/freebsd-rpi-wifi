@@ -32,7 +32,6 @@ test:
 	sh tests/test_hostap_klog.sh
 	sh tests/test_hostap_ap5.sh
 	sh tests/test_hostap_ap6.sh
-	sh tests/test_hostap_ap7.sh
 	sh tests/test_mmccam_boot.sh
 	sh tests/test_man.sh
 	sh tests/test_package.sh

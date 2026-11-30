@@ -116,7 +116,7 @@ hasnot "other networks out" "Secret Home"
 hasnot "no access point address" "02:aa:bb"
 resetSta
 is "sta wpa dhcp: passes" "$(run sta -y -S wpa -f "$WORK/wpa.conf" -d -D)" 0
-called "wpa_supplicant, log on its output" "wpa_supplicant -i wlan0 -c $WORK/wpa.conf -dd -t"
+called "wpa_supplicant, log on its output" "wpa_supplicant -i wlan0 -c $WORK/wpa.conf -P $WORK/cywfm-hostap-wpa.pid -dd -t"
 has "wpa state" "wpa_state=COMPLETED key_mgmt=WPA2-PSK pairwise_cipher=CCMP"
 has "lease" "join 1: lease after 0 s"
 called "address removed" "ifconfig wlan0 inet 198.51.100.7 -alias"

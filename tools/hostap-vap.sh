@@ -23,19 +23,11 @@ waitStatus() {
 # chanRetries (printed by chanReport) because they are the measurement of
 # a suspected race.  Sets chanFailed to 1 when all three were refused.
 chanRetries=0; chanFailed=0
-# chanTab label: in a vap cycle (tabOn, hostap-scen.sh) the channel table
-# counters of the module after the create and after the channel set; the
-# module is unloaded at the end, so this is the only time to read them.
-tabOn=0
-chanTab() {
-	[ "$tabOn" -eq 0 ] || say "vap cycle $vi: chan_table_writes $(getn chan_table_writes), chan_table_moves $(getn chan_table_moves) $1"
-}
 chanSet() {
 	cn=1; chanFailed=0
 	while :; do
 		if cm=$(ifconfig wlan0 channel "$chan" 2>&1); then
 			[ "$cn" -eq 1 ] || say "channel $chan set on try $cn"
-			chanTab "after channel set"
 			return 0
 		fi
 		say "channel set failed: $(echo "$cm" | head -n 1 | cut -c1-150)"
@@ -70,7 +62,6 @@ apMake() {
 	    ${country:+country $country} || { fail "hostap vap not created"; return 1; }
 	made=1
 	say "hostap vap created"
-	chanTab "after create"
 }
 
 # A vap and its BSS: created, hidden when $1 is 1 (before the start),
@@ -84,7 +75,6 @@ apBring() {
 		[ "$chanFailed" -eq 0 ] || return 1	# said by chanSet
 		fail "BSS start refused"
 	fi
-	[ "$sec" = wpa ] || chanTab "after channel set"	# up and channel in one call
 	if w=$(waitStatus running 20); then
 		say "vap running after $w s"
 	else

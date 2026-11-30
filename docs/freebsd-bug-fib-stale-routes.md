@@ -2,9 +2,9 @@
 
 Status: **draft, not filed.** To be filed by the owner. Not driver-related: no Wi-Fi driver or third-party module takes part in the reproducer.
 
-What was and was not verified:
+What was and was not verified (2026-11-29):
 
-- Measured on two machines with [tools/fib-route-repro.sh](../tools/fib-route-repro.sh): machine 1, FreeBSD 15.1-RELEASE-p7 GENERIC arm64, 18 cases; machine 2, FreeBSD 15.0-RELEASE GENERIC arm64, 8 cases (see "Second machine"). The tables and outputs below are from machine 1 unless they say otherwise.
+- Measured on two machines with [tools/fib-route-repro.sh](../tools/fib-route-repro.sh): machine 1, FreeBSD 15.1-RELEASE-p7 GENERIC arm64, 18 cases, raw output `data/zero2w-t44b-run.txt`; machine 2, FreeBSD 15.0-RELEASE GENERIC arm64, 8 cases, raw output `data/pi5-t44c-run.txt` (see "Second machine"). The tables and outputs below are from machine 1 unless they say otherwise.
 - Source analysis read on machine 1 in the 15.1-RELEASE tree (`/usr/src/sys`, from `src.txz`). Line numbers are from that tree. The two points that were open in the first draft were read later in a separate `releng/15.1` tree (see "Points traced in the releng/15.1 tree"); their line numbers are from that tree. Nothing was built or run from `main`. The `main` comparison below is from the earlier reading of a mirror. It was not repeated here.
 - Decision: **comment on [PR 250552](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=250552), do not open a new PR.** Same root cause. Reasons under "PR 250552".
 
@@ -19,7 +19,7 @@ either route, and the same address cannot be added again afterwards
 below; the reproducer script is attached.
 ```
 
-The whole comment, ready to paste (plain text, 72 columns): [freebsd-bug-fib-stale-routes-comment.txt](freebsd-bug-fib-stale-routes-comment.txt). Attachments: `tools/fib-route-repro.sh` and the run output (lo and epair, IPv4, `moved` and `control`, cut from the capture).
+The whole comment, ready to paste (plain text, 72 columns): [freebsd-bug-fib-stale-routes-comment.txt](freebsd-bug-fib-stale-routes-comment.txt). Attachments: `tools/fib-route-repro.sh` and `data/freebsd-bug-fib-stale-routes-output.txt` (run output, kept outside the repository) (lo and epair, IPv4, `moved` and `control`, cut from the capture).
 
 If a developer prefers a separate PR, the fields would be:
 
@@ -121,7 +121,7 @@ What the matrix shows:
 - In the `add_addr_allfibs=1` epair case, `route get` after the failed re-add shows the default route: the failed add removed the stale loopback route on its way out. A second add was not tried.
 - Manual `route -n delete -fib N` of the stale routes is a working cleanup.
 
-### Second machine
+### Second machine (2026-11-29)
 
 Hardware: Raspberry Pi 5, 8 GB (4 x Cortex-A76), arm64. Machine 1 is a Raspberry Pi Zero 2 W.
 
@@ -131,7 +131,7 @@ net.fibs: 1 at the start, raised to 2 at run time for the test
 net.add_addr_allfibs: 0 (default)
 ```
 
-Binary install, stock GENERIC kernel, the same `tools/fib-route-repro.sh`, same addresses and interface names. Cases: `moved` and `control`, on lo and epair, IPv4 and IPv6 (8 runs, FIB 0 to 1).
+Binary install, stock GENERIC kernel, the same `tools/fib-route-repro.sh`, same addresses and interface names. Cases: `moved` and `control`, on lo and epair, IPv4 and IPv6 (8 runs, FIB 0 to 1). Raw output of all 8: `data/pi5-t44c-run.txt`.
 
 | Case | Result on machine 2 | Machine 1 |
 | --- | --- | --- |
@@ -198,11 +198,11 @@ A fix would either move or re-create the routes of existing addresses in `SIOCSI
 
 Machines other than the two arm64 boards above, other architectures; 14.x, 15.0, CURRENT/`main` (reading only, see below); vlan, bridge, gif; `setfib(1)` (it sets the process FIB and does not change `if_fib`; read, not run); `ifconfig down/up` or moving back before `-alias` (moving back after `-alias` is the `aliasonly` case); `route flush`; a second re-add after the `fail2` cleanup.
 
-`main` (mirror, earlier reading): `in_handle_ifaddr_route()`, `in_scrubprefix()` and `SIOCSIFFIB` were textually identical to `releng/15.1`; `route_ifaddrs.c` differed only by an `#include`. `route_ctl.c` (`rib_walk_del()` priority) was not compared.
+`main` (mirror fetched 2026-11-29, earlier reading): `in_handle_ifaddr_route()`, `in_scrubprefix()` and `SIOCSIFFIB` were textually identical to `releng/15.1`; `route_ifaddrs.c` differed only by an `#include`. `route_ctl.c` (`rib_walk_del()` priority) was not compared.
 
 ## PR 250552
 
-Read through the Bugzilla REST API (the HTML page is behind bot protection):
+Read through the Bugzilla REST API on 2026-11-29 (the HTML page is behind bot protection):
 
 - Status New, version 12.2-STABLE, assigned to net@, opened 2020-10-23, last change 2020-11-08. Summary "[net] [fib] dangling route table entry after destroying interface".
 - Reported on 12.1-RELEASE-p10 and 12.2-RC2 with `net.fibs=4`: `ifconfig tap0 create fib 1`, address `192.0.2.1/24`, `ifconfig tap0 fib 2`, address delete, destroy. The loopback route `192.0.2.1 link#4 UHS lo0` stays in FIB 1. The prefix route is gone there.
@@ -212,7 +212,7 @@ Comparison: same trigger (`ifconfig IF fib N` with an address on it) and same ro
 
 ## Instructions for the owner
 
-Where: bugs.freebsd.org, an account is needed. Add the comment to 250552. Attach the script and the `moved` and `control` output (from your own run). Optionally ask in the comment whether the summary should be widened.
+Where: bugs.freebsd.org, an account is needed. Add the comment to 250552. Attach the script and the `moved` and `control` output (from `data/zero2w-t44b-run.txt`, or your own run). Optionally ask in the comment whether the summary should be widened.
 
 Before sending:
 
@@ -224,7 +224,7 @@ Follow-ups: answer with commands and output, keep to the question asked. If a de
 
 Disclosure: the analysis and this text were prepared with an AI assistant. FreeBSD's policy on LLM-generated text and code is still changing. Read the current contribution guidelines before sending. Say in the comment that the text was drafted with an AI assistant and checked by you. You must have reproduced the behaviour yourself and understood each claim; delete anything you cannot confirm. Do not submit generated code as if written by hand.
 
-## Other PRs checked (earlier search)
+## Other PRs checked (2026-11-29, earlier search)
 
 | PR | State | Same problem? |
 | --- | --- | --- |

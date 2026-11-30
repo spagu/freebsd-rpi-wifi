@@ -11,7 +11,7 @@
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 TEST=$REPO/tools/hostap-test.sh
 WORK=$(mktemp -d)
-trap 'for f in "$WORK"/*.dead "$WORK"/*.sup "$S/kid" "$S/sup.daemon"; do [ ! -f "$f" ] || kill "$(cat "$f")" 2>/dev/null; done; rm -rf "$WORK"' EXIT
+trap 'for f in "$WORK"/*.dead; do [ ! -f "$f" ] || kill "$(cat "$f")" 2>/dev/null; done; rm -rf "$WORK"' EXIT
 fails=0
 S=$WORK/state; bin=$WORK/bin; out=$WORK/out.txt
 mkdir "$bin"
@@ -43,8 +43,6 @@ stub sleep 'echo "$1" >> $S/sleeps; n=1; case $1 in ""|*[!0-9]*) ;; *) n=$1 ;; e
 while [ "$i" -lt "$n" ] && [ -s $S/pending ]; do l=$(head -n 1 $S/pending); tail -n +2 $S/pending > $S/pending.n; mv $S/pending.n $S/pending
 	[ "$l" = . ] || echo "$l" >> $S/dmesg; i=$((i + 1)); done
 sh $bin/_suptick $n'
-# _bump counter: a hw.cywfm counter of the stub module goes up by one.
-stub _bump 'echo $(($(cat $S/c.$1 2>/dev/null || echo 0) + 1)) > $S/c.$1'
 stub _emit 'if [ -s $S/pending ]; then echo "$1" >> $S/pending; else echo "$1" >> $S/dmesg; fi'
 # head: GNU head takes a count of 0, FreeBSD's refuses it; the stub refuses
 # it too and records the call, so a kit that asks for 0 bytes fails a test.
@@ -55,7 +53,6 @@ PATH=${PATH#*:} exec head "$@"'
 # is gone; socklate: seconds until its control socket file is gone.
 stub _suptick '[ -f $S/suppf ] || exit 0
 [ ! -e "$(cat $S/suppf)" ] || exit 0
-[ ! -f $S/suprun ] || { w=0; while kill -0 "$(cat $S/sup.pid)" 2>/dev/null && [ $w -lt 40 ]; do PATH=${PATH#*:} sleep 0.05; w=$((w + 1)); done; }
 i=0; while [ "$i" -lt "$1" ]; do i=$((i + 1))
 	for f in suplate socklate; do [ -f $S/$f ] || continue
 		l=$(cat $S/$f); [ "$l" -gt 0 ] || continue
@@ -99,8 +96,7 @@ echo $(($(cat $S/c.ap_kicks) + k)) > $S/c.ap_kicks'
 stub pgrep 'exit 1'
 # pkill: a BSS that started is stopped with the lines of the kernel (stop,
 # then the gate lines); a BSS that began open after the stop (openstop).
-stub pkill 'if [ "$1" = -P ]; then echo "pkill -P $2" >> $S/calls; [ ! -s $S/kid ] || kill "$(cat $S/kid)" 2>/dev/null; exit 0; fi
-g=
+stub pkill 'g=
 [ ! -f $S/started ] || { rm -f $S/started; g=1; sh $bin/_emit "cywfm: ap: BSS stopped: generation 1, station event mask 0x0"; }
 [ ! -f $S/openstop ] || sh $bin/_emit "cywfm: ap: BSS started: generation 2, channel 6, 20 MHz, chanspec 0x1006, open, ssid length 11, beacon 100 TU, dtim 2, 12 steps at 1000 ms"
 [ -z "$g" ] || { [ ! -f $S/gateopen ] || sh $bin/_emit "cywfm: ap: BSS not restarted open: it ran with security and privacy was cleared (hostapd stopping)"
@@ -111,46 +107,16 @@ stub tcpdump 'echo "tcpdump $*" >> $S/calls
 for i in 1 2 3; do echo "1.0 IP 192.0.2.1 > 192.0.2.2: ICMP echo request, id 1, seq $i, length 64"; done
 for i in 1 2; do echo "1.1 IP 192.0.2.2 > 192.0.2.1: ICMP echo reply, id 1, seq $i, length 64"; done'
 stub nc 'case "$*" in *"-l 5099"*) echo go ;; *"-l 5098"*) echo done ;; *) cat > /dev/null; echo "nc $*" >> $S/calls ;; esac'
-# daemon: -P records a supervisor, -p the shell that runs the command (with
-# a sleep child of its own, as the real dead-man has), as processes that
-# live until killed.  ps shows their command lines; the command is kept
-# in daemon.cmd so a test can run it as a fired dead-man.
-stub daemon 'echo "daemon $*" >> $S/calls; sp=; cp=
-while [ $# -gt 0 ]; do case $1 in -P) sp=$2; shift ;; -p) cp=$2; shift ;; -f) ;; *) break ;; esac; shift; done
-echo "$*" > $S/daemon.cmd
-export PATH=${PATH#*:}
-sleep 300 > /dev/null 2>&1 &
-sup=$!; echo "daemon: sh[$$]" > $S/cmd.$sup
-sh -c "sleep 300 > /dev/null 2>&1 & echo \$! > $S/kid; wait" > /dev/null 2>&1 &
-ch=$!; echo "$*" > $S/cmd.$ch; echo $ch > $S/daemon.pid; echo $sup > $S/sup.daemon
-[ -z "$sp" ] || echo $sup > "$sp"; [ -z "$cp" ] || echo $ch > "$cp"
-w=0; while [ ! -s $S/kid ] && [ $w -lt 40 ]; do sleep 0.05; w=$((w + 1)); done'
-# ps: the command line of a stub process (cmd.<pid>), any other live pid
-# shows as "other"; a pid that is gone is an error, as in ps(1).
-stub ps 'p=$(echo "$*" | sed "s/.*-p *//"); kill -0 "$p" 2>/dev/null || exit 1
-cat $S/cmd.$p 2>/dev/null || echo other'
+stub daemon 'echo "daemon $*" >> $S/calls
+while [ $# -gt 0 ]; do [ "$1" = -p ] && { PATH=${PATH#*:} sleep 300 > /dev/null 2>&1 & echo $! > "$2"; echo $! > $S/daemon.pid; }; shift; done'
 stub timeout 'echo "timeout $*" >> $S/calls; shift; "$@"'
-# wpa_supplicant: like the real one, the pid file is written only when the
-# process goes to the background (-B); started with -dd in the foreground
-# it is the kit's own `&' that has to record the pid.  suprun: runs until
-# TERM; suplate: ignores TERM until supgo; nopid: -B writes no pid file.
-stub wpa_supplicant 'echo "wpa_supplicant $*" >> $S/calls; pf=; bg=0; echo "$CYWFM_TMP/cywfm-hostap-wpa.pid" > $S/suppf
-for a in "$@"; do [ "$a" = -B ] && bg=1; done
-while [ $# -gt 0 ]; do [ "$1" = -P ] && pf=$2
+stub wpa_supplicant 'echo "wpa_supplicant $*" >> $S/calls; pf=; while [ $# -gt 0 ]; do [ "$1" = -P ] && { echo 999999 > "$2"; pf=$2; echo "$2" > $S/suppf; }
 	[ "$1" = -c ] && cp "$2" $S/conf.last
 	[ "$1" = -dd ] && echo "WPA: IE in 3/4 msg does not match with IE in Beacon/ProbeResp"; shift; done
-[ "$bg" -eq 0 ] || [ -z "$pf" ] || [ -f $S/nopid ] || echo 999999 > $pf
 [ ! -f $S/socklate ] || touch "$(cat $S/supctl)"
-if [ -f $S/suplate ] || [ -f $S/suprun ]; then
-	if [ "$bg" -eq 1 ]; then
-		( trap "" TERM; while [ ! -f $S/supgo ] && [ -d $S ]; do PATH=${PATH#*:} sleep 0.1; done ) > /dev/null 2>&1 &
-		[ -f $S/nopid ] || echo $! > $pf; echo $! > $S/sup.pid
-	else
-		echo $$ > $S/sup.pid; echo associated > $S/status
-		if [ -f $S/suprun ]; then trap "echo termed >> $S/calls; exit 0" TERM; else trap "" TERM; fi
-		while [ ! -f $S/supgo ] && [ -d $S ]; do PATH=${PATH#*:} sleep 0.1; done
-		exit 0
-	fi
+if [ -f $S/suplate ]; then
+	( trap "" TERM; while [ ! -f $S/supgo ] && [ -d $S ]; do PATH=${PATH#*:} sleep 0.1; done ) > /dev/null 2>&1 &
+	echo $! > $pf; echo $! > $S/sup.pid
 fi
 echo associated > $S/status'
 stub wpa_cli 'printf "%s\n" "ssid=Secret Home" "wpa_state=COMPLETED" "key_mgmt=WPA2-PSK" "pairwise_cipher=CCMP"'
@@ -176,17 +142,15 @@ esac'
 stub ifconfig 'echo "ifconfig $*" >> $S/calls
 case "$*" in
 "wlan0") [ -f $S/wlan ] || exit 1
-	[ ! -f $S/flags ] || echo "wlan0: flags=$(cat $S/flags) metric 0 mtu 1500"
 	echo "	ssid Secret Home channel 11 bssid 34:e1:a9:00:00:01"; echo "	status: $(cat $S/status)"
 	[ ! -f $S/hidden ] || echo "	flags=8043<UP,hidessid>"
 	[ "$(cat $S/status)" != associated ] || echo "	inet 203.0.113.9 netmask 0xffffff00" ;;
 "wlan0 hidessid") touch $S/hidden ;;
 "wlan0 channel"*) if [ -s $S/chanfail ] && [ "$(cat $S/chanfail)" -gt 0 ]; then echo $(($(cat $S/chanfail) - 1)) > $S/chanfail
-	echo "ifconfig: unknown/undefined channel number $3" >&2; exit 1; fi
-	sh $bin/_bump chan_table_writes ;;
+	echo "ifconfig: unknown/undefined channel number $3" >&2; exit 1; fi ;;
 "wlan0 mac:kick"*) sh $bin/_remove ;;
 "wlan0 up scan") [ -f $S/noscan ] || echo $(($(cat $S/c.scans) + 1)) > $S/c.scans ;;
-"wlan0 create"*) touch $S/wlan; sh $bin/_bump chan_table_writes; sh $bin/_bump chan_table_moves ;;
+"wlan0 create"*) touch $S/wlan ;;
 "wlan0 destroy") rm -f $S/wlan ;;
 "wlan0 list sta") if [ -f $S/scen ]; then echo "ADDR AID CHAN RATE RSSI IDLE"; g=$(cat $S/gone)
 	if [ "$g" -gt 0 ]; then echo $((g - 1)) > $S/gone; else echo "02:11:22:33:44:55 1 6 54M -50 0"; fi; exit 0; fi
@@ -196,7 +160,6 @@ case "$*" in
 	echo "cywfm: event association indication: status 0, reason 0, address 02:11:22:33:44:55" >> $S/dmesg ;;
 "-v wlan0 list scan") cat $S/scan ;;
 "wlan0 ssid"*) cat $S/status_up > $S/status
-	case "$*" in *" channel "*) sh $bin/_bump chan_table_writes ;; esac
 	[ ! -f $S/emitopen ] || sh $bin/_emit "cywfm: ap: BSS started: generation 1, channel 6, 20 MHz, chanspec 0x1006, open, ssid length 11, beacon 100 TU, dtim 2, 12 steps at 1000 ms" ;;
 esac'
 

@@ -4,19 +4,19 @@ A built `cywfm.ko` for cards prepared without a compiler on the board ([docs/ins
 
 | Directory | Module version | Built on | SHA-256 |
 | --- | --- | --- | --- |
-| `freebsd-15.0-arm64/` | `0.16.1-t36` | FreeBSD 15.0-RELEASE-p13, GENERIC arm64 (`kern.osreldate` 1500068), on a Raspberry Pi Zero 2 W, from the driver sources of the commit that brought this file | `9fc84b49b0a58c76397d6629c3c968c01f7497d760a138a84e0fda2326bb9bbf` |
+| `freebsd-15.0-arm64/` | `0.16.1-t36` | FreeBSD 15.0-RELEASE-p13, GENERIC arm64 (`kern.osreldate` 1500068), on a Raspberry Pi Zero 2 W, 2026-11-28, from the driver sources of the commit that brought this file | `9fc84b49b0a58c76397d6629c3c968c01f7497d760a138a84e0fda2326bb9bbf` |
 
-The file is the one that ran on the Zero 2 W: two boots from `rc.conf` and TCP runs ([docs/boards.md](../docs/boards.md)). It was copied from `/boot/modules` of that board and its SHA-256 compared on both sides; the driver sources it was built from were sent from this repository.
+The file is the one that ran on the Zero 2 W in T36 ([docs/boards.md](../docs/boards.md)): two boots from `rc.conf` and the TCP runs of that section. It was copied from `/boot/modules` of that board on 2026-11-28 and its SHA-256 compared on both sides; the driver sources it was built from were sent from this repository. The long run of T35b (8 h 50 min) was made with `0.16.0-t35`, which differs in the receive order counters only.
 
 ## Which kernels it loads on
 
 - FreeBSD 15.0-RELEASE, GENERIC arm64, any patch level: run on p13.
 - A kernel older than the build (`kern.osreldate` below 1500068) refuses the module: a module records the kernel version it was built on as its minimum.
-- FreeBSD 15.1-RELEASE: the same sources, built on 15.1-RELEASE-p7, run on both boards. The file kept here, built on 15.0, was loaded on 15.1-RELEASE-p7 on both boards and associated with WPA2.
+- FreeBSD 15.1-RELEASE: the same sources, built on 15.1-RELEASE-p7, run on both boards ([docs/boards.md](../docs/boards.md#freebsd-151-on-both-boards-2026-11-28)). The file kept here, built on 15.0, was loaded on 15.1-RELEASE-p7 on both boards: 3 of 3 cycles to a WPA2 association with a lease on the Zero 2 W, 2 of 2 on the Pi 4.
 - FreeBSD 15.2 and later 15.x: **unverified.**
 - A kernel with `options MMCCAM`: no, see [docs/kernel-stacks.md](../docs/kernel-stacks.md).
 
-This version also ran on a Raspberry Pi 4 as a build made on that board; the file kept here was loaded there on 15.1.
+This version ran on a Raspberry Pi 4 as a build made on that board ([docs/boards.md](../docs/boards.md#raspberry-pi-4-regression-with-0161-t36-t33b-2026-11-28)); the file kept here was loaded there on 15.1 (see below).
 
 ## Making a new one
 
@@ -30,14 +30,14 @@ Then update the table above. The chip's firmware files are not in this directory
 
 ## The release archive
 
-`make package` packs one archive for one FreeBSD release and architecture. The release 0.1.0 waits for the hardening and the long run; no archive has been published and nothing here is tagged.
+`make package` packs one archive for one FreeBSD release and architecture. The release 0.1.0 waits for the hardening and the long run (T21); no archive has been published and nothing here is tagged.
 
 ```
 make package    # builds driver/cywfm.ko, then runs tools/package.sh
 tools/package.sh -k path/to/cywfm.ko    # packs a module that is already built
 ```
 
-The archive lands in this directory (`-o dir` changes that; `*.tar.gz` here is ignored by git) and is named `cywfm-<module version>-freebsd-<release>-<arch>.tar.gz`, for example `cywfm-0.22.2-t78-freebsd-15.1-arm64.tar.gz`. The version is `CYWFM_VERSION` of `driver/cywfm.c`, the release and architecture are `uname -r` (cut at the dash) and `uname -m` of the machine that packs; `-v`, `-r` and `-a` set them. Build on the target release: a module records the kernel version it was built on as its minimum (see above), and the module must come from the checkout of the tag, so that `hw.cywfm.version` matches the tag.
+The archive lands in this directory (`-o dir` changes that; `*.tar.gz` here is ignored by git) and is named `cywfm-<module version>-freebsd-<release>-<arch>.tar.gz`, for example `cywfm-0.21.13-t29i-freebsd-15.1-arm64.tar.gz`. The version is `CYWFM_VERSION` of `driver/cywfm.c`, the release and architecture are `uname -r` (cut at the dash) and `uname -m` of the machine that packs; `-v`, `-r` and `-a` set them. Build on the target release: a module records the kernel version it was built on as its minimum (see above), and the module must come from the checkout of the tag, so that `hw.cywfm.version` matches the tag.
 
 ```
 cywfm-<version>-freebsd-<release>-<arch>/

@@ -1,6 +1,6 @@
 # Draft: FreeBSD bug report, `watchdogd --pretimeout` passes a 4-byte count of seconds to an 8-byte `sbintime_t` ioctl
 
-Status: **draft, not submitted.** To be filed by the owner on bugs.freebsd.org (Base System, component `bin`), if he wants to. Written from sources. Nothing in it ran on a board or any other machine. No patch is attached; the fix is two lines, stated below.
+Status: **draft, not submitted.** To be filed by the owner on bugs.freebsd.org (Base System, component `bin`), if he wants to. Written on 2026-11-29 from sources. Nothing in it ran on a board or any other machine. No patch is attached; the fix is two lines, stated below.
 
 Disclosure: the analysis and this text were prepared with an AI assistant. FreeBSD's policy on LLM-generated text and code is still changing. Read the current contribution guidelines before sending, say in the report that the text was drafted with an AI assistant and checked by you, and delete anything you cannot confirm yourself.
 
@@ -16,7 +16,7 @@ The mismatch **is real in all three trees** and is a defect on little-endian pla
 | `releng/15.1` | `bb03631fe3b7` | 2026-11-16 |
 | `main` | `47372db703f5` | 2026-11-29 |
 
-Read from the GitHub mirror of `freebsd-src` at those commits. Files: `usr.sbin/watchdogd/watchdogd.c` and `watchdogd.8`, `sys/sys/watchdog.h`, `sys/sys/ioccom.h`, `sys/dev/watchdog/watchdog.c`, `sys/kern/sys_generic.c`, `share/man/man4/watchdog.4`. `watchdogd.c` and `watchdog.h` are byte-identical in the three trees (and in `stable/15` at `0f5a6a0ec860`, 2026-11-28). `stable/14` still has `WDIOC_SETPRETIMEOUT _IOW('W', 47, int)` (`watchdog.h:43`), so 14.x is not affected. A code search of `main` finds no other user of `WDIOC_SETPRETIMEOUT` than `watchdogd.c`.
+Read from the GitHub mirror of `freebsd-src` at those commits on 2026-11-29. Files: `usr.sbin/watchdogd/watchdogd.c` and `watchdogd.8`, `sys/sys/watchdog.h`, `sys/sys/ioccom.h`, `sys/dev/watchdog/watchdog.c`, `sys/kern/sys_generic.c`, `share/man/man4/watchdog.4`. `watchdogd.c` and `watchdog.h` are byte-identical in the three trees (and in `stable/15` at `0f5a6a0ec860`, 2026-11-28). `stable/14` still has `WDIOC_SETPRETIMEOUT _IOW('W', 47, int)` (`watchdog.h:43`), so 14.x is not affected. A code search of `main` finds no other user of `WDIOC_SETPRETIMEOUT` than `watchdogd.c`.
 
 Copy-in, by tree: `size = IOCPARM_LEN(com)` and `copyin(uap->data, data, (u_int)size)` in `sys_ioctl()` (`sys_generic.c:679` and `:705` on 15.0 and 15.1); on `main` the same in `user_ioctl()` (`:747` and `:773`). The size comes only from the command word; the kernel cannot know that userland's object is 4 bytes.
 
@@ -123,7 +123,7 @@ The analysis and this text were drafted with an AI assistant and
 checked against the sources by me.
 ```
 
-## Duplicate search
+## Duplicate search, 2026-11-29
 
 - Bugzilla REST `quicksearch` with the `ALL` prefix (open and closed): `WDIOC_SETPRETIMEOUT`, `pretimeout`, `watchdogd pretimeout`, `watchdogd sbintime`, `watchdog sbintime`: no hit. Comment search (`longdesc`): `WDIOC_SETPRETIMEOUT`, `wd_set_pretimeout`: none; `pretimeout`: 176597 (2013, fixed typo), 288777 (14.3, before the change), 224359 (2017, `ipmi` panic): none about the type. Every `watchdog` PR opened since 2025 by summary: [292616](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=292616) and [294490](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=294490), named in the report; neither mentions `--pretimeout`.
 - The review of the change, [D49183](https://reviews.freebsd.org/D49183): its page text has no mention of `pretimeout` (inline comments that load separately were not read). The global search of reviews.freebsd.org did not return usable results to a script (the query was not applied), so it was **not run**; terms to try by hand: `pretimeout`, `WDIOC_SETPRETIMEOUT`, `watchdogd sbintime`.

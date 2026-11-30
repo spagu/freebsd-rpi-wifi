@@ -227,18 +227,7 @@ of the source repository.
 .It Va country
 Two-letter country code, sent to the chip at load, before the channel list
 is read.
-It wins over the firmware's own country in the regdomain of
-.Xr wlan 4 .
-Default empty: the driver then claims the country the firmware reports
-(see
-.Va hw.cywfm.country_claim ) ,
-so
-.Dq ifconfig wlan0 create
-without
-.Dq country
-applies no FCC default, and
-.Xr ifconfig 8
-shows the firmware's country and no FCC transmit power.
+Default empty.
 Read-only after load; afterwards use
 .Dq ifconfig wlan0 country XX
 with the interface down.
@@ -479,18 +468,6 @@ showed the name, then an SSID of NUL bytes of its length, then the name again,
 Beacon and probe response were not told apart.
 Default 0.
 Live.
-.It Va ap_up_retry
-Access point.
-With 1, an interface-up that
-.Xr wlan 4
-dropped because the vap was not yet back in state INIT is started again by
-the driver.
-The start happens only if a second check 100 ms after the first still sees
-the up lost.
-Default 0: nothing is queued.
-Read at load.
-See
-.Va hw.cywfm.ap_up_retries .
 .It Va mon_probe
 Allows
 .Va hw.cywfm.mon_set
@@ -519,7 +496,7 @@ must come before the other arguments of
 .Cm create .
 Other values count as 0, and net80211 then refuses the mode with
 .Dq MONITOR mode not supported .
-Run on the Zero 2 W, the Pi 4 and the Pi 5.
+Run on the Zero 2 W and the Pi 4; not run on the Pi 5.
 Default 0.
 Read at load.
 .It Va ap_* , ap2_* , iface_create_ver
@@ -571,9 +548,6 @@ dBm, dBm, units of 500 kbit/s, and the primary channel.
 Data path counters.
 .It Va hw.cywfm.tx_drop.* , hw.cywfm.rx_drop.*
 Why frames were dropped.
-.Va hw.cywfm.rx_drop.monitor
-counts 802.3 payloads that a monitor interface dropped instead of passing
-them on as Ethernet input.
 .It Va hw.cywfm.ctl_calls , hw.cywfm.ctl_timeouts , hw.cywfm.ctl_fw_errors
 Firmware commands, those without an answer and those the firmware refused.
 A read of
@@ -647,24 +621,8 @@ Each one is logged.
 Needs
 .Va hw.cywfm.assoc_info
 1.
-The check reads the elements of the request from byte 0.
-Host-tested and compiled on the Pi 4 for both bus layers,
-.Sy not run
-on a board.
-.It Va hw.cywfm.country_claim
-Where the regdomain of
-.Xr wlan 4
-came from at attach: 0 none (the firmware's country is not readable),
-1 from
-.Va hw.cywfm.country ,
-2 from the firmware's country,
-3 the firmware's country code has no number in
-.Xr wlan 4
-and nothing was claimed.
-With 0 and 3
-.Xr ifconfig 8
-applies its default at create.
-Measured on the Pi 4: 2 after a load without tunables.
+Compiled on the Pi 4 for both bus layers,
+.Sy never run .
 .It Va hw.cywfm.chan_table_writes , hw.cywfm.chan_table_moves
 How often the country task rewrote the channel table because the
 firmware's table for the new country differed, and how many of those
@@ -678,11 +636,8 @@ request, including the one inside
 returns after the rewrite, so a later
 .Dq ifconfig wlan0 channel N
 reads the final table.
-Measured on the Pi 4:
-.Dq create
-without a country wrote 0 and moved 0;
-.Dq create ... country GB
-wrote 1, moved 1 and returned after 79 ms.
+The wait for the rewrite is not yet compiled,
+.Sy never run .
 .It Va hw.cywfm.fc_mask , hw.cywfm.flow_stops , hw.cywfm.flow_starts
 The firmware's flow control mask, and how often it stopped and started
 the data.
@@ -739,9 +694,10 @@ No BSS starts while the interface is not up and running.
 Neither case counts in
 .Va hw.cywfm.ap_bss_failed .
 The start gate is host-tested; it ran on the Pi 4 as access point without a
-client (0.22.3-t79) and on the Zero 2 W: 10 of 10 stops of
+client (0.22.0-t76): 10 of 10 stops of
 .Xr hostapd 8
-on each left no open BSS.
+left no open BSS.
+It did not run on the Zero 2 W.
 Without the gate an open BSS with the network name started within a
 second of each
 .Xr hostapd 8
@@ -750,29 +706,22 @@ stop, 5 of 5.
 .Va hw.cywfm.ap_up_retries
 (read-only) counts interface-ups that
 .Xr wlan 4
-dropped and the driver started again; it stays 0 with
-.Va hw.cywfm.ap_up_retry
-at 0.
+dropped and the driver started again.
 .Xr wlan 4
 starts a vap on
 .Dv IFF_UP
 only while the vap is in state INIT, so an up that arrives while an earlier
 down is still being processed is lost.
-With
-.Va hw.cywfm.ap_up_retry
-at 1, a check after each move of the access point vap into INIT looks for an
-interface that is up but not running; a second check 100 ms later starts it
-once and logs
+After each move of the access point vap into INIT the driver checks for an
+interface that is up but not running, starts it once and logs
 .Dq is up but net80211 dropped its start .
 This happened in 1 of 12 first starts of
 .Xr hostapd 8
 after a fresh load on the Zero 2 W (0.22.1-t77): no BSS, while
 .Xr hostapd 8
 reported the access point enabled.
-With 1 on three fresh loads of the Pi 4, 15 of 15 first starts worked and the
-driver started the vap again 3 times, each followed by one BSS start; the
-retry did not run on the Zero 2 W.
-Without it the workaround is
+The check is host-tested and not compiled or run on a board.
+With an older module the workaround is
 .Li ifconfig wlan0 down
 and
 .Li up
@@ -1013,7 +962,7 @@ directory.
 .Sh HISTORY
 The
 .Nm
-driver was written as a loadable module, without a kernel
+driver was written in 2026 as a loadable module, without a kernel
 change, for the Wi-Fi chips of Raspberry Pi boards.
 It is a native
 .Fx
@@ -1050,19 +999,18 @@ the monitor interface
 .Pf ( Cm wlanmode monitor
 behind
 .Va hw.cywfm.monitor ,
-default 0): run on the Zero 2 W, the Pi 4 and the Pi 5;
+default 0): run on the Zero 2 W and the Pi 4; not run on the Pi 5;
 .It
 the start gate for an open BSS after
 .Xr hostapd 8
-stops (measured on the Pi 4 without a client and on the Zero 2 W, 10 of 10
-stops each).
+stops (0.22.0-t76; measured on the Pi 4 without a client, 10 of 10 stops,
+not run on the Zero 2 W, where the defect was seen).
 .El
 .Pp
 Access point mode ran twice, on the Zero 2 W at 2.4 GHz with a Pi 5 as client
 and once with the Pi 5 as access point
 (open network).
-The Pi 4 ran as access point without any client
-(0.22.0-t76 and 0.22.3-t79): open,
+The Pi 4 ran as access point once, without any client (0.22.0-t76): open,
 WPA2-PSK at 2.4 and 5 GHz, mixed WPA/WPA2 and a hidden SSID started; nothing
 joined.
 Open and WPA2-PSK joined and carried traffic with the Zero 2 W as access point.

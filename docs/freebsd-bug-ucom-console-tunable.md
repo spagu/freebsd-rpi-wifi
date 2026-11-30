@@ -1,6 +1,6 @@
 # Draft: FreeBSD bug report, `hw.usb.ucom.cons_unit` from the loader never makes `ucom` an active console
 
-Status: **draft, not submitted.** To be filed by the owner on bugs.freebsd.org (Base System, component `usb`), if he wants to. Written from sources; the one observation on a board is the `kern.console` line of the first boot of the second stopped-boot run on the Raspberry Pi 5 ([pi5-hang-diagnostics.md](pi5-hang-diagnostics.md), section 1). Nothing was built or run for this page. No patch is attached.
+Status: **draft, not submitted.** To be filed by the owner on bugs.freebsd.org (Base System, component `usb`), if he wants to. Written on 2026-11-29 from sources; the one observation on a board is the `kern.console` line of the first boot of the second stopped-boot run on the Raspberry Pi 5 ([pi5-hang-diagnostics.md](pi5-hang-diagnostics.md), section 1). Nothing was built or run for this page. No patch is attached.
 
 Disclosure: the analysis and this text were prepared with an AI assistant. FreeBSD's policy on LLM-generated text and code is still changing. Read the current contribution guidelines before sending, say in the report that the text was drafted with an AI assistant and checked by you, and delete anything you cannot confirm yourself.
 
@@ -14,7 +14,7 @@ The claim in [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) **holds, with on
 | `releng/15.1` | `bb03631fe3b7` | 2026-11-16 |
 | `main` | `47372db703f5` | 2026-11-29 |
 
-All read from `git.freebsd.org/src.git`. `sys/dev/usb/serial/usb_serial.c` differs between 15.1 and `main` only in the SYSINIT order change `413346fddb5` (2026-08-10); every line quoted below has the same number in all three trees. `share/man/man4/ucom.4` is the same in 15.0 and 15.1; on `main` it gained a SYNOPSIS list of tunables, still without the `cons_*` ones. Paths are relative to `sys/` unless they start with `share/`.
+All read from `git.freebsd.org/src.git` on 2026-11-29. `sys/dev/usb/serial/usb_serial.c` differs between 15.1 and `main` only in the SYSINIT order change `413346fddb5` (2026-08-10); every line quoted below has the same number in all three trees. `share/man/man4/ucom.4` is the same in 15.0 and 15.1; on `main` it gained a SYNOPSIS list of tunables, still without the `cons_*` ones. Paths are relative to `sys/` unless they start with `share/`.
 
 Call order, by tree (line numbers 15.0 / 15.1 / `main`):
 
@@ -27,7 +27,7 @@ Call order, by tree (line numbers 15.0 / 15.1 / `main`):
 
 So a `TUNABLE_INT_FETCH()` or `kern_getenv()` in `ucom_cnprobe()` would already see the loader value: `kern_getenv()` falls back to the static environment until `SI_SUB_KENV` (`kern/kern_environment.c:579 / 579 / 621`), and `uart(4)` reads `hw.uart.console` the same way from its console probe (`dev/uart/uart_subr.c:211` on `main`). Other architectures were not checked.
 
-History (`git log` of `usb_serial.c` on `main`): console support came in `655dc9d00a7` (2009-09-28, "experimental support for usb serial console"), with `cn_pri = CN_NORMAL` unconditionally and the variable set by `TUNABLE_INT("hw.usb.ucom.cons_unit", ...)`. `acf4080f439` (2009-11-01) made the probe return `CN_DEAD` while `ucom_cons_unit == -1`; `TUNABLE_INT` was then, as now, a `SYSINIT` at `SI_SUB_TUNABLES` (`sys/kernel.h` at `acf4080f439`, line 288-290). `015bb88ff2b` (2010-11-03) added `cons_subunit`; `83cadd7dcca` (2012) and `af3b2549c4b` (2014, the `CTLFLAG_TUN` fetch rework) moved all three to `CTLFLAG_RWTUN`. Both mechanisms run after `cninit()` in the current call order; whether `cninit()` ran this early on every platform in 2009 was not checked. The probe has not changed since `acf4080f439`.
+History (`git log` of `usb_serial.c` on `main`): console support came in `655dc9d00a7` (2009-09-28, "experimental support for usb serial console"), with `cn_pri = CN_NORMAL` unconditionally and the variable set by `TUNABLE_INT("hw.usb.ucom.cons_unit", ...)`. `acf4080f439` (2009-11-01) made the probe return `CN_DEAD` while `ucom_cons_unit == -1`; `TUNABLE_INT` was then, as now, a `SYSINIT` at `SI_SUB_TUNABLES` (`sys/kernel.h` at `acf4080f439`, line 288-290). `015bb88ff2b` (2010-11-03) added `cons_subunit`; `83cadd7dcca` (2012) and `af3b2549c4b` (2014, the `CTLFLAG_TUN` fetch rework) moved all three to `CTLFLAG_RWTUN`. Both mechanisms run after `cninit()` in today's call order; whether `cninit()` ran this early on every platform in 2009 was not checked. The probe has not changed since `acf4080f439`.
 
 Not affected by the attach: `ucom_attach_tty()` takes the port into console mode when unit and subunit match (`usb_serial.c:451-471`) but calls `cnadd()` only in the USB device-mode branch (`:473-489`); a host-side adapter never re-enters the console list.
 
@@ -129,7 +129,7 @@ The analysis and this text were drafted with an AI assistant and
 checked against the sources by me.
 ```
 
-## Duplicate search
+## Duplicate search, 2026-11-29
 
 - Bugzilla REST `quicksearch` with the `ALL` prefix (open and closed, summaries): `ucom_cnprobe`, `cons_unit`, `hw.usb.ucom.cons_unit`, `cons_subunit`, `cons_baud`, `ucom console`, `usb serial console`, `ucom_cons_softc`, `ucom(4) console`, `kern.console`, `serial console usb`: no hit. `ucom`: 44 PRs, none about the console; `conscontrol`: 4 PRs, none about `ucom` ([191080](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=191080) is `conscontrol add /dev/ttyu0` returning ENXIO for a `uart`). Comment search (`longdesc`) for `cons_unit`: 6 PRs, all with the value in a `sysctl` dump or advice, among them [149283](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=149283) (2010, "Works As Intended": a left-over `hw.usb.ucom.cons_unit=0` made the port unusable as a tty, consistent with the attach path above) and [158650](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=158650); `ucom_cnprobe`: none.
 - reviews.freebsd.org global search (public): `ucom_cnprobe`, `cons_unit`, `ucom console`, `usb_serial`. Only the commits that added the tunables and four unrelated `usb: serial:` reviews (D47950-D47952, D9183); no review about the console probe.
@@ -142,4 +142,4 @@ checked against the sources by me.
 2. Recheck the line numbers against the branch you quote.
 3. Keep the Wi-Fi driver out of it: the report needs only the kernel config of step 1.
 
-Context in this repository: [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) (section 1, the adapter as a console), [install-card.md](install-card.md).
+Context in this repository: [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) (section 1, the adapter as a console), [serial-console.md](serial-console.md).

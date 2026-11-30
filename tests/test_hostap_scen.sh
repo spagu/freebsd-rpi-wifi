@@ -145,15 +145,9 @@ is "devd stopped for a static run" "$(cnt 'service devd stop')" 1
 # 7. Tag and dead-man.
 reset
 is "tag: passes" "$(run ap -y -t 10 -g t1)" 0
-called "dead-man is a daemon" "daemon -f -P $WORK/cywfm-hostap-t1.sup -p $WORK/cywfm-hostap-t1.dead sh -c sleep 910;"
+called "dead-man is a daemon" "daemon -f -p $WORK/cywfm-hostap-t1.dead sh -c sleep 910;"
 called "dead-man puts the board home" "hostap-test.sh home -c GB"
-# Nothing of the guard is left: the shell, its sleep and the supervisor.
-alive() { kill -0 "$(cat "$1" 2>/dev/null)" 2>/dev/null && echo alive || echo gone; }
-is "lesson dead-man: shell killed at a clean end" "$(kill -0 "$(cat "$S/daemon.pid")" 2>/dev/null && echo alive || echo gone)" gone
-is "lesson dead-man: its sleep killed" "$(alive "$S/kid")" gone
-is "lesson dead-man: supervisor killed" "$(alive "$S/sup.daemon")" gone
-called "dead-man: children signalled before the shell" "pkill -P $(cat "$S/daemon.pid")"
-is "supervisor file removed" "$(test -e "$WORK/cywfm-hostap-t1.sup" && echo there || echo gone)" gone
+is "lesson dead-man: killed at a clean end" "$(kill -0 "$(cat "$S/daemon.pid")" 2>/dev/null && echo alive || echo gone)" gone
 is "dead file removed" "$(test -e "$WORK/cywfm-hostap-t1.dead" && echo there || echo gone)" gone
 is "done file written" "$(test -e "$WORK/cywfm-hostap-t1.done" && echo there)" there
 is "progress line" "$(grep -c ' t1 ap finished' "$WORK/cywfm-hostap-progress.txt")" 1
@@ -161,36 +155,6 @@ reset
 is "lesson tag: reused tag refused" "$(run ap -y -t 10 -g t1)" 1
 has "lesson tag: said" "tag t1 was used"
 is "lesson tag: nothing touched" "$(cat "$S/calls")" ""
-# A dead-man that fires: its command runs the restore and spends the tag.
-reset
-is "fired dead-man: run for it" "$(run ap -y -t 10 -g t8)" 0
-rm -f "$WORK/cywfm-hostap-t8.done"; : > "$S/calls"
-PATH=$bin:$PATH sh -c "$(sed 's/^sh -c //' "$S/daemon.cmd" | sed "s/^sleep 910/sleep 1/")" > /dev/null 2>&1 || true
-is "fired dead-man: the home role ran and passed" "$(grep -c "end: passed" "$WORK/cywfm-hostap-deadman.log")" 1
-called "fired dead-man: restore ran" "service netif start wlan0"
-is "fired dead-man: done file written" "$(test -e "$WORK/cywfm-hostap-t8.done" && echo there)" there
-# A done file stops a dead-man that wakes after its sleep was killed.
-reset
-is "dead-man woken after the end: run for it" "$(run ap -y -t 10 -g t9)" 0
-: > "$S/calls"
-PATH=$bin:$PATH sh -c "$(sed 's/^sh -c //' "$S/daemon.cmd")" > /dev/null 2>&1 || true
-is "dead-man woken after the end: does nothing" "$(cat "$S/calls")" ""
-# Stale pid files: a live pid that is not the guard is left alone.
-reset
-PATH=${PATH#*:} sleep 60 & other=$!
-echo $other > "$WORK/cywfm-hostap-ta.dead"; echo $other > "$WORK/cywfm-hostap-ta.sup"
-. "$REPO/tools/hostap-guard.sh"
-tag=ta; gDead=$WORK/cywfm-hostap-ta.dead; gDone=$WORK/cywfm-hostap-ta.done; gSup=$WORK/cywfm-hostap-ta.sup
-pre=$WORK/cywfm-hostap; role=ap
-PATH=$bin:$PATH guardEnd
-is "stale pid files: the other process lives" "$(kill -0 $other 2>/dev/null && echo alive || echo gone)" alive
-is "stale pid files: nothing signalled by pkill" "$(cnt 'pkill -P')" 0
-kill $other 2>/dev/null
-echo $other > "$WORK/cywfm-hostap-tb.dead"; echo $other > "$WORK/cywfm-hostap-tb.sup"
-tag=tb; gDead=$WORK/cywfm-hostap-tb.dead; gDone=$WORK/cywfm-hostap-tb.done; gSup=$WORK/cywfm-hostap-tb.sup
-wait $other 2>/dev/null
-PATH=$bin:$PATH guardEnd
-is "stale pid files, process gone: tag spent, no error" "$(test -e "$gDone" && echo there)" there
 reset; touch "$WORK/cywfm-hostap-t2.dead"
 is "lesson tag: dead-man file alone refuses" "$(run ap -y -t 10 -g t2)" 1
 is "lesson tag: nothing touched, dead file" "$(cat "$S/calls")" ""

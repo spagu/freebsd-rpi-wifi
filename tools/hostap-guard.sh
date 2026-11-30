@@ -10,7 +10,7 @@
 # run (measured: it restarted the BSS of a later run).
 guardBegin() {
 	[ -n "$tag" ] || return 0
-	gDead=$pre-$tag.dead; gDone=$pre-$tag.done; gSup=$pre-$tag.sup
+	gDead=$pre-$tag.dead; gDone=$pre-$tag.done
 	if [ -e "$gDead" ] || [ -e "$gDone" ]; then
 		gFiles=
 		[ ! -e "$gDead" ] || gFiles=" $gDead"
@@ -26,32 +26,16 @@ guardBegin() {
 	# The stop hold of -X starts: 2 stops in each of the tries.
 	stopSum=0; [ "$scen" != starts ] || stopSum=$((stopHold * 2 * ${count:-5}))
 	lim=${limit:-$((secs + hold + stopSum + 900))}
-	# daemon(8) stays as the supervisor of its child: -P records the
-	# supervisor, -p the shell, and guardEnd ends both and the sleep.
-	daemon -f -P "$gSup" -p "$gDead" sh -c "sleep $lim; [ -e $gDone ] && exit 0; kill $$ 2>/dev/null; sleep 20; kill -9 $$ 2>/dev/null; sh $HERE/hostap-test.sh home -c $country >> $pre-deadman.log 2>&1; touch $gDone"
+	daemon -f -p "$gDead" sh -c "sleep $lim; [ -e $gDone ] && exit 0; kill $$ 2>/dev/null; sleep 20; kill -9 $$ 2>/dev/null; sh $HERE/hostap-test.sh home -c $country >> $pre-deadman.log 2>&1; touch $gDone"
 }
 
-# guardKill pidfile text [kids]: signal the pid in the file only while its
-# command line still holds text (a stale file must not hit another
-# process); with kids, the children of that pid (the sleep) go first.
-guardKill() {
-	gp=$(cat "$1" 2>/dev/null)
-	case $gp in ""|*[!0-9]*) return 1 ;; esac
-	case $(ps -o command= -p "$gp" 2>/dev/null) in *"$2"*) ;; *) return 1 ;; esac
-	[ -z "${3:-}" ] || pkill -P "$gp" 2>/dev/null
-	kill "$gp" 2>/dev/null
-}
-
-# A clean end: the dead-man is ended (shell, its sleep and the daemon
-# supervisor, none left behind), the tag is spent, the line the host side
-# waits for goes to the progress file.  The done file comes first: a shell
-# that wakes when its sleep is killed sees it and exits.
+# A clean end: the dead-man is killed, the tag is spent, the line the host
+# side waits for goes to the progress file.
 guardEnd() {
 	[ -n "$tag" ] || return 0
+	kill "$(cat "$gDead" 2>/dev/null)" 2>/dev/null
+	rm -f "$gDead"
 	touch "$gDone"
-	guardKill "$gDead" "$gDone" kids
-	guardKill "$gSup" "daemon:"
-	rm -f "$gDead" "$gSup"
 	echo "$(date +%T) $tag $role finished" >> "$pre-progress.txt"
 }
 

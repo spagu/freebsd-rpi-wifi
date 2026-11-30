@@ -1,6 +1,6 @@
 # Draft: FreeBSD kernel gap, no SDIO card interrupt for function drivers on `sdiob` (MMCCAM)
 
-Status: **draft, not submitted.** Material for a report to the FreeBSD project; the owner decides whether, when and where it goes (a Bugzilla PR under Base System, component `kern`, as a feature request, or a mail to freebsd-arm@ or freebsd-hackers@). Written from sources only; nothing in it ran on a board. A patch sketch for discussion goes with it, not compiled and not run (section 6).
+Status: **draft, not submitted.** Material for a report to the FreeBSD project; the owner decides whether, when and where it goes (a Bugzilla PR under Base System, component `kern`, as a feature request, or a mail to freebsd-arm@ or freebsd-hackers@). Written on 2026-11-29 from sources only; nothing in it ran on a board. A patch sketch for discussion goes with it, not compiled and not run (section 6).
 
 Disclosure: the analysis and this text were prepared with an AI assistant. FreeBSD's policy on LLM-generated text and code is still changing. Read the current contribution guidelines before sending, say in the report that the text was drafted with an AI assistant and checked by you, and delete anything you cannot confirm yourself.
 
@@ -12,7 +12,7 @@ Disclosure: the analysis and this text were prepared with an AI assistant. FreeB
 | `releng/15.0` | `2b7df8c16dc7` (2026-09-28) | `15.0`, `RELEASE-p14` |
 | `main` | `97dfe367f218` (2026-11-29) | `16.0`, `CURRENT` |
 
-All three read from the FreeBSD git mirror (the boards that hold the 15.1 and 15.0 trees were not used for this). Line numbers below are for `releng/15.1`; the last column of each table says whether the statement holds on 15.0 and on `main`, with the `main` line where it moved. Paths are relative to `sys/`.
+All three read from the FreeBSD git mirror on 2026-11-29 (the boards that hold the 15.1 and 15.0 trees were not used for this). Line numbers below are for `releng/15.1`; the last column of each table says whether the statement holds on 15.0 and on `main`, with the `main` line where it moved. Paths are relative to `sys/`.
 
 Files compared: `dev/sdio/sdio_if.m`, `sdiob.c`, `sdiob.h`, `sdio_subr.c`, `sdio_subr.h`; `dev/sdhci/sdhci.c`, `sdhci.h`, `sdhci_if.m`, `sdhci_acpi.c`; `dev/mmc/mmcbr_if.m`, `bridge.h`; `cam/mmc/mmc_sim_if.m`, `mmc_sim.c`, `mmc_xpt.c`. 15.0 and 15.1 are byte-identical in all of them except `sdiob.h` (15.1 adds a forward declaration of `struct sdio_func`, lines 76-77) and `mmc_xpt.c` (one spelling fix in a debug string, line 635). `main` differs in `sdhci.c`, `sdhci.h`, `sdiob.c`, `sdiob.h`, `sdio_subr.[ch]`, `mmc_sim.c` and `mmc_xpt.c`; none of those changes concerns the card interrupt (they add `sdio_read_2`/`sdio_write_2`, a settings task queue, clock and slot-type quirks, power-up delays, and the copying of vendor and device IDs from the common CIS).
 
@@ -31,7 +31,7 @@ Summary:
   poll its device.  Seen
   while writing a driver for the Wi-Fi chip (CYW43455) on the SDIO
   slot of the Raspberry Pi 5 (sdhci_acpi1, GENERIC-MMCCAM); the code
-  is the same in 15.0, 15.1 and `main` at `97dfe367f218`.
+  is the same in 15.0, 15.1 and main of 2026-11-29.
 ```
 
 ## 1. What a function driver on `sdiob` can do
@@ -58,7 +58,7 @@ So a function driver can set the interrupt enable bits of the card itself (CCCR 
 | Under MMCCAM the slot registers a CAM SIM whose softc is the `struct sdhci_slot`; the SIM's poll routine calls `sdhci_generic_intr()`. Neither path knows the card interrupt | `sdhci.c:2602-2644` (`cam_sim_alloc` at `:2609`), `sdhci_cam_poll()` `:2734-2737` | same / `:2671-2731` (`cam_sim_alloc` at `:2690`), `:2849-2852` |
 | On ACPI systems the controller's slot is the first member of the private `struct sdhci_acpi_softc`; the interrupt handler is `sdhci_acpi_intr()`, which only calls `sdhci_generic_intr()` | `dev/sdhci/sdhci_acpi.c:97-98`, `:404-408`; handler installed at `:336-337` | same / same (file identical) |
 
-A function driver that wants the interrupt has two ways, neither of them an interface: find the controller's SIM (for example by creating paths `bus:0:0` until `xpt_path_sim_device()` returns the bridge's parent), take its softc as `struct sdhci_slot`, and then change `slot->intmask` and wrap the bridge driver's `sdhci_read_4` method in its compiled kobj class so that the status read of `sdhci_generic_intr()` passes through the driver first. That depends on the layout of `sdhci(4)`'s CAM glue and on patching another driver's method table; it is not something a driver can rely on across releases. Or it polls.
+A function driver that wants the interrupt today has two ways, neither of them an interface: find the controller's SIM (for example by creating paths `bus:0:0` until `xpt_path_sim_device()` returns the bridge's parent), take its softc as `struct sdhci_slot`, and then change `slot->intmask` and wrap the bridge driver's `sdhci_read_4` method in its compiled kobj class so that the status read of `sdhci_generic_intr()` passes through the driver first. That depends on the layout of `sdhci(4)`'s CAM glue and on patching another driver's method table; it is not something a driver can rely on across releases. Or it polls.
 
 ## 3. What the classic stack offers in comparison
 
@@ -70,7 +70,7 @@ The classic stack (`device mmc`, GENERIC) has no SDIO bus at all: `mmc(4)` drive
 | `sdhci_if.m` has register access, platform transfer hooks, `min_freq`, `get_card_present`, `set_uhs_timing`, `set_clock`, `reset`; no card interrupt | `dev/sdhci/sdhci_if.m:89-181` | same / same (file identical) |
 | `sdhci_start_slot()` (classic) gives the `mmc` child the `struct sdhci_slot` as its ivars, so whoever holds that device holds the slot, its mutex and `intmask` | `sdhci.c:705-707`; slot `sdhci.h:349-419` (`mtx` `:350`, `intmask` `:389`) | same / `sdhci.c:708-710`; `sdhci.h:351-427` |
 
-So the classic stack has no card interrupt interface either. What it has is reachability: the slot structure is handed out as ivars, and a driver can wrap the bridge class's `sdhci_read_4` there as described above. The driver this report comes from does that on the Raspberry Pi 4 and Zero 2 W (`sdhci_bcm`): the wrapper itself, as a filter of DMA status bits, has run on the Pi 4; taking the card interrupt through it ran on the Pi 4 and the Zero 2 W ([card-interrupt.md](card-interrupt.md), section 6). Under MMCCAM the same is possible only through the SIM softc, which the `sdio` interface does not hand out.
+So the classic stack has no card interrupt interface either. What it has is reachability: the slot structure is handed out as ivars, and a driver can wrap the bridge class's `sdhci_read_4` there as described above. The driver this report comes from does that on the Raspberry Pi 4 and Zero 2 W (`sdhci_bcm`): the wrapper itself, as a filter of DMA status bits, has run on the Pi 4 since 2026-11-26; taking the card interrupt through it ran on the Pi 4 and the Zero 2 W on 2026-11-29 ([card-interrupt.md](card-interrupt.md), section 6). Under MMCCAM the same is possible only through the SIM softc, which the `sdio` interface does not hand out.
 
 For reference, as facts about other systems' interfaces only: OpenBSD's `sdmmc(4)` has `sdmmc_intr_establish()`, which `bwfm(4)` uses when no out-of-band line is described (`sys/dev/sdmmc/if_bwfm_sdio.c`), and Linux has `sdio_claim_irq()`, with the host masking `SDHCI_INT_CARD_INT` in both enable registers before it signals the SDIO layer and unmasking it after the handler ran (`drivers/mmc/host/sdhci.c`, `sdhci_enable_sdio_irq_nolock()`, `sdhci_ack_sdio_irq()`).
 
@@ -78,11 +78,11 @@ For reference, as facts about other systems' interfaces only: OpenBSD's `sdmmc(4
 
 The driver polls the chip's interrupt status from a kernel thread every `hw.cywfm.poll_ms` (default 10 ms). Figures measured on the classic stack (GENERIC); on the MMCCAM route the driver has not reached the firmware yet, so there are no figures for it.
 
-| Figure | Board | Where |
+| Figure | Board | Source in this repository |
 | --- | --- | --- |
-| One idle poll costs 42-72 µs, about 0.5% of the bus at 10 ms | Raspberry Pi 4 | [driver-plan.md](driver-plan.md), Decisions |
+| One idle poll costs 42-72 µs, about 0.5% of the bus at 10 ms | Raspberry Pi 4 | [driver-plan.md](driver-plan.md), Decisions, T14 |
 | A control answer arrives 14.2 ms (P1) and 14.3, 14.8, 14.7 ms (P2) after the request at `poll_ms=10`; 3017-3018 polls of 42-70 µs in 30 s | Raspberry Pi 4 | [hardware.md](hardware.md), Finding 3, runs P1 and P2 |
-| Idle: 100 polls/s, 0.00% in `top`; under a flood or TCP load 400 to 470 polls/s, about 5% of one CPU (with the 1 ms interval while packets wait for transmit credit) | Raspberry Pi Zero 2 W | [boards.md](boards.md) |
+| Idle: 100 polls/s, 0.00% in `top`; under a flood or TCP load 400 to 470 polls/s, about 5% of one CPU (with the 1 ms interval while packets wait for transmit credit) | Raspberry Pi Zero 2 W | [boards.md](boards.md#raspberry-pi-zero-2-w), "Flood rate, throughput and boot (T35)" |
 
 The latency is the interval itself: an answer waits for the next poll. Shortening the interval buys latency with wake-ups; with a card interrupt the interval would only be the fallback.
 
@@ -98,7 +98,7 @@ A handler cannot itself use `sdio_if`, because those calls sleep (section 1); it
 
 ## 6. Patch sketch
 
-[`patches/sdio-card-interrupt-sketch.diff`](../patches/sdio-card-interrupt-sketch.diff) is one possible shape of section 5, for discussion. It has never been compiled and never run, and no kernel was built with it. It is a unified diff against `releng/15.1` at `bb03631fe3b7` (15.1-RELEASE-p7, files read from the FreeBSD git mirror) and applies there with `patch -p1` from the top of the tree; only that was checked (`--dry-run`). Its header is written as a FreeBSD commit message and lists the open questions.
+[`patches/sdio-card-interrupt-sketch.diff`](../patches/sdio-card-interrupt-sketch.diff) is one possible shape of section 5, for discussion. It has never been compiled and never run, and no kernel was built with it. It is a unified diff against `releng/15.1` at `bb03631fe3b7` (15.1-RELEASE-p7, files read from the FreeBSD git mirror on 2026-11-30) and applies there with `patch -p1` from the top of the tree; only that was checked (`--dry-run`). Its header is written as a FreeBSD commit message and lists the open questions.
 
 | Part | Files | What it does |
 | --- | --- | --- |
@@ -114,15 +114,15 @@ What a reviewer should doubt first:
 - Calling every handler without reading Int Pending.
 - The interplay with `sdhci_init()` on power-off and with the save and restore of `slot->intmask` around tuning (`sdhci.c:1591-1592`, `:1632-1635`).
 
-`main` at `5495a0a2f4e1` has no SDIO interrupt method either (`dev/sdio/*`, `cam/mmc/mmc_sim_if.m`, `dev/mmc/mmcbr_if.m` have none, `SDHCI_INT_CARD_INT` appears only in `sdhci.h:218`); the newest commits under `sys/dev/sdio` (`c91dfb47e0bc`), `sys/dev/sdhci` (`b9103a90c4ef`) and `sys/cam/mmc` (`1af3197bbe35`) are the ones named under Sources or later ones about speed modes. The sketch does not apply to `main` as is: the opcode hunk in `cam_ccb.h` fails, and `sdhci(4)` on `main` runs transfer settings from a task queue (`sdhci_cam_settran_task()`), which changes the locking argument of the sketch. A version for review would be cut against `main`.
+`main` at `5495a0a2f4e1` (2026-11-30) has no SDIO interrupt method either (`dev/sdio/*`, `cam/mmc/mmc_sim_if.m`, `dev/mmc/mmcbr_if.m` have none, `SDHCI_INT_CARD_INT` appears only in `sdhci.h:218`); the newest commits under `sys/dev/sdio` (`c91dfb47e0bc`), `sys/dev/sdhci` (`b9103a90c4ef`) and `sys/cam/mmc` (`1af3197bbe35`) are the ones named under Sources or later ones about speed modes. The sketch does not apply to `main` as is: the opcode hunk in `cam_ccb.h` fails, and `sdhci(4)` on `main` runs transfer settings from a task queue (`sdhci_cam_settran_task()`), which changes the locking argument of the sketch. A version for review would be cut against `main`.
 
-The design of the handler path follows what the driver does without a kernel change on `sdhci_bcm`, measured on two boards ([card-interrupt.md](card-interrupt.md), section 6). The CAM and `sdiob` parts have no such measurement behind them.
+The design of the handler path follows what the driver does today without a kernel change on `sdhci_bcm`, measured on two boards ([card-interrupt.md](card-interrupt.md), section 6). The CAM and `sdiob` parts have no such measurement behind them.
 
-## Duplicate search
+## Duplicate search, 2026-11-29
 
 Bugzilla REST `quicksearch` with the `ALL` prefix for `sdiob`, `sdio interrupt`, `sdio_if`, `mmccam sdio`, `SDHCI_INT_CARD_INT`, `sdio card interrupt`, `mmccam interrupt`, `sdio wifi`, `brcmfmac`, `bwfm`: no hit. A summary search for `sdio`: no PR. `mmccam`: twelve PRs, among them the open metabug [257385](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=257385), which depends on 257386-257391 (`aw_mmc` unload panic, a LOR, `uma_zalloc` with a lock held, eMMC aliases, HS200/HS400, an FDT property); none is about the card interrupt. The last commits under `sys/dev/sdio` on `main` (`c91dfb47e0bc` 2026-11-04 back to `5b56413d04e6` 2024-07-25) add no interrupt code.
 
-Extended by fetching the pages named below through a text-extracting web fetch tool and a web search engine, no shell access to a FreeBSD checkout. Result: **no review, mail, commit, branch or report was found that proposes or implements an SDIO card interrupt path for function drivers on `sdiob` or in `sdhci(4)`.** One historical commit pair touches the bit (first row of the git table); it does not change any statement in sections 1 to 5 for the trees listed under Sources.
+Extended on 2026-11-29 (task T55c), by fetching the pages named below through a text-extracting web fetch tool and a web search engine, no shell access to a FreeBSD checkout. Result: **no review, mail, commit, branch or report was found that proposes or implements an SDIO card interrupt path for function drivers on `sdiob` or in `sdhci(4)`.** One historical commit pair touches the bit (first row of the git table); it does not change any statement in sections 1 to 5 for the trees listed under Sources.
 
 ### Bugzilla, again
 

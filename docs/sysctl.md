@@ -69,7 +69,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `join_counters` | 0 | 1: log the firmware's frame counters that changed during each join; diagnostic; *live* |
 | `init_set` | 0 | diagnostic: a mask of settings other drivers send at start; read at load |
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
-| `country` | empty | two-letter country code sent at load, before the channel list is read; wins over the firmware's own country in net80211's regdomain |
+| `country` | empty | two-letter country code sent at load, before the channel list is read |
 | `link_ms` | 1000 | interval of the link statistics read in state `RUN` (0 off, at most 60000 ms); *live* |
 | `ap_bssid_bcast` | 0 | access point: BSSID sent with `SET_SSID` (1 `ff:ff:ff:ff:ff:ff`, 0 zero); *live*; never run |
 | `ap_sec_vars` | 0 | access point: 1 sets `auth`, `wsec` and `wpa_auth` as variables at a BSS start; *live*; never run |
@@ -78,9 +78,8 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `ap_evcheck` | 1 | access point: which fields of `ASSOC_IND`/`REASSOC_IND` mean the firmware accepted the station; *live*; never run |
 | `iface_create_ver` | 0 | second interface: the `interface_create` version sent; *live*; never run |
 | `ap_scb_authorize` | 0 | access point, WPA2: 1 sends `SET_SCB_AUTHORIZE` or `SET_SCB_DEAUTHORIZE` to the firmware; *live*; never run |
-| `ap_wide` | 0 | 1 offers 40 and 80 MHz channels at 5 GHz; the monitor interface took them on the Pi 4, the access point never ran; loader tunable only |
+| `ap_wide` | 0 | access point (never run): 1 offers 40 and 80 MHz channels at 5 GHz; loader tunable only |
 | `ap_hide_live` | 0 | access point: 1 applies `hidessid` to a running BSS without restarting it; *live*; run once on the Zero 2 W |
-| `ap_up_retry` | 0 | access point: 1 starts again an interface-up that net80211 dropped; run on the Pi 4; loader tunable only |
 | `ap_cac_max` | 660 | access point on a radar channel (never run): seconds a start may wait for the channel to be in service, 0 no limit; *live* |
 | `ap2_absorb` | 1 | second interface (never run): 1 absorbs net80211's parking of a vap; *live* |
 | `ap2_follow` | 1 | second interface: 1 restarts the access point on the station's channel after a station join; *live*; never run |
@@ -123,9 +122,9 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `unload_reset`: Applies to a chip that keeps its power at unload: the Pi 5, or `manage_pins=0`, or `keep_power=1`. After the CPU halt, 0 does nothing, 1 resets the SDIO device core through its wrapper, and 2 starts the chip common watchdog (4 ticks), which resets the whole chip. After 1 or 2 the module sends the chip nothing more but the bus width.
 
-  Diagnostic only. On the Pi 5 the next load after either gets no answer to CMD5 and the board has to be restarted (1: the reset write itself gets no answer; 2: the write passes). One run each. Why, and why no reset from the OS brings the chip back on that firmware: [pi5.md](pi5.md#resets-and-the-power-line).
+  Diagnostic only. On the Pi 5 the next load after either gets no answer to CMD5 and the board has to be restarted (1: the reset write itself gets no answer; 2: the write passes). One run each, [boards.md](boards.md#raspberry-pi-5). Why, and why no reset from the OS brings the chip back on that firmware: [pi5.md](pi5.md#resets-and-the-power-line).
 
-  On the Zero 2 W with `keep_power=1` both are harmless (measured). With 1 the reset write at unload fails with error 60 (`SDIO core reset at unload: error 60`) and the next load answers, 2 of 2. With 2 the log reads `chip common watchdog at unload: error 0` and the next load answers, 2 of 2. No restart was needed. Whether the slot stayed powered was not read.
+  On the Zero 2 W with `keep_power=1` both are harmless (2026-11-30, measured, `zero-zr1-r1.txt`). With 1 the reset write at unload fails with error 60 (`SDIO core reset at unload: error 60`) and the next load answers, 2 of 2. With 2 the log reads `chip common watchdog at unload: error 0` and the next load answers, 2 of 2. No restart was needed. Whether the slot stayed powered was not read.
 
 - `pi5_wl_on`: Raspberry Pi 5 Model B, bus `mmcbr` (**compiled, not run**). The module drives the chip's power line `WL_ON`, GIO pin 28 of the SoC, itself. Read at load.
 
@@ -145,13 +144,13 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `irq_fix`: The filter keeps one controller's interrupt from taking the other's DMA event ([hardware.md](hardware.md), Finding 4). It is removed on unload. On a board whose two controllers share the interrupt line (the Pi 4, and every board without a profile of its own) the poll thread starts only with the filter installed. On the Pi Zero 2 W, where the SD card has its own line, it also starts without.
 
-- `poll_tx_ms`: Packets held by the firmware's flow control wait `poll_ms`: in a stall on the Pi 4 the poll thread otherwise polled 1000 times a second for 30 minutes behind a mask of `0xff`. 0, or a value above `poll_ms`, gives `poll_ms`.
+- `poll_tx_ms`: Packets held by the firmware's flow control wait `poll_ms` (since the flow control stall fix: a Pi 4 run polled 1000 times a second for 30 minutes behind a mask of `0xff`). Idle polling measured on the Pi 4: 100 a second, and 209 to 240 under TCP. The rate inside a stall window was not measured. 0, or a value above `poll_ms`, gives `poll_ms` ([boards.md](boards.md#raspberry-pi-zero-2-w)).
 
 - `fc_stall_ms`: When the firmware's flow control mask has held the queued packets of a station in `RUN` this long, the module logs `cywfm: flow control stall: mask 0xff for N ms with N packets queued, tx N rx N, flow stops N starts N; re-joining (stall N)` and counts `fc_stalls`. It moves the station to SCAN as for a firmware link down (`cywfm: link lost: flow control stall`), so that `wpa_supplicant` joins again.
 
   It does not apply to an access point, an idle link or a join before `RUN`. The time counts from the latest of the stop, `RUN` and the first queued packet.
 
-  Run on the Pi 4 only, never on the Zero 2 W or the Pi 5. 5 ms is a test value that fires on ordinary TCP stops. See [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard).
+  Run on the Pi 4 only (2026-11-30): the one real stall of 4 default loads ended by itself 36 s after it began, with no firing on ordinary TCP stops. 5 ms is a test value that fires on them. Never run on the Zero 2 W or the Pi 5. See [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard-2026-11-29).
 
 - `assoc_info`: Without it firmware 7.45.286 stopped the data path 2.5 s after the key in 4 of 5 cycles.
 
@@ -167,15 +166,15 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   1: scan times (`SET_SCAN_CHANNEL_TIME` 40 ms, `SET_SCAN_UNASSOC_TIME` 40 ms, `SET_SCAN_PASSIVE_TIME` 120 ms). 2: `mpc` 1. 4: `join_pref` (RSSI delta 8 for 5 GHz, then RSSI). 8: `bcn_timeout` 4. 16: infrastructure mode with the radio still down, so that with `join_down=0` the first join sends no `DOWN` and `UP` either. 32: `SET_BAND` (142) 2, the radio held to 2.4 GHz (neither driver sends it).
 
-  None of them changes the rate of failed first joins (measured on the Pi 4). A refused setting is logged and the load goes on.
+  Results: none of them changes the rate of failed first joins ([boards.md](boards.md#raspberry-pi-4-model-b)). A refused setting is logged and the load goes on.
 
 - `mfp`: 1 offers 802.11w. The chip is said to do BIP-CMAC-128, the IGTK of index 4 and 5 goes into the chip through the module, and each join sends `mfp` 0, 1 or 2 from the RSN element and `wpa_auth` `0x8000` for PSK-SHA256. 0 does none of this and joins send what they sent before.
 
   Compiled on the Zero 2 W (FreeBSD 15.1). 0 passed a WPA2 regression there (4 of 4 cycles, no `mfp` sent).
 
-  1 ran on the Zero 2 W, the Pi 4 and the Pi 5. The join line reads `mfp 1` with `ieee80211w=1` whatever the access point offers (part 1). The Pi 4 installed the IGTK in slot 4 or 5 against a 5 GHz network that offers 802.11w. A network that requires 802.11w was not tried ([net80211-design.md](net80211-design.md), section 9).
+  1 ran on the Zero 2 W, the Pi 4 and the Pi 5 on 2026-11-29. The join line reads `mfp 1` with `ieee80211w=1` whatever the access point offers (part 1). The Pi 4 installed the IGTK in slot 4 or 5 against a 5 GHz network that offers 802.11w. A network that requires 802.11w was not tried ([net80211-design.md](net80211-design.md), section 9).
 
-- `country`: net80211 then reports regdomain `DEBUG` and these letters, and the module claims no other country at attach. Without it the module claims the firmware's own country in net80211's regdomain, as `ath(4)` does, so `ifconfig wlan0 create` without `country` applies no FCC/US default and `ifconfig wlan0` shows the firmware's country and no FCC transmit power. `country_claim` (read-only) tells which: 0 none (the firmware's country is not readable), 1 from `country`, 2 from the firmware's country, 3 the firmware's code has no number in net80211 (nothing claimed; `ifconfig` sets its default at create). Read-only after load: use `ifconfig wlan0 country XX` with the interface down. Measured on the Pi 4: load without tunables, `country_claim` 2, regdomain from the firmware's US ([hostap-net80211.md](hostap-net80211.md), section 1.2).
+- `country`: net80211 then reports regdomain `DEBUG` and these letters. Read-only after load: use `ifconfig wlan0 country XX` with the interface down.
 
 - `ap_bssid_bcast`: 1 sends `SET_SSID` at a BSS start with the BSSID `ff:ff:ff:ff:ff:ff` (OpenBSD), 0 with zero (Linux, the recommended variant; [hostap-firmware.md](hostap-firmware.md), section 2). Read at each start. Never run.
 
@@ -191,19 +190,17 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `ap_wide`: 1 offers 40 and 80 MHz channels at 5 GHz as far as the firmware's `chanspecs` list has them. It reads the values of [hostap-wide-dfs.md](hostap-wide-dfs.md) section 2 at attach and after each country change, and gives the com HT (and VHT) capabilities. Station vaps keep no HT or VHT flags. 0: the channel table and the commands at attach are those of the module without `ap_wide`.
 
-  A monitor interface (`monitor` 1 or 3) uses the same table. `ifconfig wlan0 channel 36:ht/40+`, `40:ht/40-` or `36:vht/80` then sets a 40 or 80 MHz chanspec (measured on the Pi 4: 0xd826, 0xd926, 0xe02a, frames on each), and a plain `channel 36` may be promoted to HT40+ by ifconfig (`36:a` or `36:ht/20` keep 20 MHz). With 0 the monitor interface is 20 MHz only and `/40` or `/80` are dropped by ifconfig ([monitor-mode.md](monitor-mode.md) 8.12).
+  A monitor interface (`monitor` 1 or 3) uses the same table. `ifconfig wlan0 channel 36:ht/40+`, `40:ht/40-` or `36:vht/80` then sets a 40 or 80 MHz chanspec, and a plain `channel 36` may be promoted to HT40+ by ifconfig (`36:a` or `36:ht/20` keep 20 MHz). With 0 the monitor interface is 20 MHz only and `/40` or `/80` are dropped by ifconfig (after `0.22.2-t78`, not compiled, not run; [monitor-mode.md](monitor-mode.md) 8.12).
 
-- `ap_up_retry`: 1 starts again an interface-up that net80211 dropped because the vap was not yet back in INIT. A first check after each move of the access point vap to INIT only arms a second one 100 ms later, and the second starts the vap only if it still sees the up lost; each start is one line `is up but net80211 dropped its start` and one count in `ap_up_retries`. 0: nothing is queued. Read at load. Measured on the Pi 4 with 1 on 3 fresh loads: 15 of 15 first starts, `ap_up_retries` 3, each followed by exactly one BSS start ([hostap-net80211.md](hostap-net80211.md), section 1.6).
-
-- `ap_hide_live`: Host-tested in `tests/test_wlaplive.c`; run once with the setting at 1 on the Zero 2 W (measured).
+- `ap_hide_live`: Host-tested in `tests/test_wlaplive.c`; run once with the setting at 1 on the Zero 2 W (run ap3, measured).
 
   1 makes `ifconfig wlan0 hidessid` and `-hidessid` on a running BSS send the firmware's `closednet` at once, through the vap's own `iv_reset` method, and the BSS does not restart. Only a vap in `RUN` whose BSS runs is handled. Every other request, and a switch at 0, gets net80211's answer.
 
   If the firmware refuses the variable, the module logs it and counts `ap_hide_live_failed`; the next BSS start sends `closednet` from the flag.
 
-  0: net80211 restarts the BSS and the stations are gone for several seconds. Measured on the Zero 2 W: 4 s and 3.5 s with the setting at 0 (`ap_gen` 1 to 3).
+  0: net80211 restarts the BSS and the stations are gone for several seconds. Measured on the Zero 2 W: about 10 s in `zero-ap2-v6-ap-seq.txt`; 4 s and 3.5 s with the setting at 0 in run ap6 (`ap_gen` 1 to 3, `zero-ap6-runs.txt`).
 
-  Measured with 1: the firmware applied `closednet` to the running BSS (`ap_hide_live_sent` rose, `ap_hide_live_failed` stayed 0, `ap_gen` unchanged) and the client stayed joined. A Pi 4 scan saw the name, then an SSID of 4 NUL bytes, then the name; the firmware sends a hidden SSID as NUL bytes of its length, not zero length. Beacon and probe response were not told apart. The setting at 0 restarts the BSS (above).
+  Measured with 1 (run ap3, `zero-ap3-c2.txt`, `zero-ap3-c2-lines.txt`, `pi4-ap3-c2.txt`): the firmware applied `closednet` to the running BSS (`ap_hide_live_sent` 0, 1, 2, `ap_hide_live_failed` 0, `ap_gen` unchanged), the client stayed joined, and ping from the access point got 503 of 560. A Pi 4 scan saw the name, then an SSID of 4 NUL bytes, then the name, 3 of 3 each; the firmware sends a hidden SSID as NUL bytes of its length, not zero length. Beacon and probe response were not told apart. The setting at 0 ran in run ap6 (restart, above).
 
   The counters are `ap_hide_live_sent` and `ap_hide_live_failed` ([below](#notes-on-read-only-values)).
 
@@ -237,21 +234,21 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `pkt_filter`: The five filters accept all unicast frames, and group frames only for IPv4, ARP, IPv6 and EAPOL. They are removed at leave.
 
-- `mon_probe`: Run on the Zero 2 W only. 0 sends nothing, logs nothing and leaves the receive path as it is; the tunable `monitor` uses the same command on its own. [monitor-mode.md](monitor-mode.md), section 7.
+- `mon_probe`: Run on the Zero 2 W only, 2026-11-30. 0 sends nothing, logs nothing and leaves the receive path as it is; the tunable `monitor` uses the same command on its own. [monitor-mode.md](monitor-mode.md), section 7.
 
-- `monitor`: Run on the Zero 2 W, the Pi 4 and the Pi 5, measured. [monitor-mode.md](monitor-mode.md), section 8.
+- `monitor`: Run on the Zero 2 W on 2026-11-30 (runs zm1 and zm2) and on the Pi 4 (runs mon3 and mon4), measured; not run on the Pi 5. [monitor-mode.md](monitor-mode.md), section 8.
 
   The frame format comes from the chip table. On the CYW43455 (Pi 4, Pi 5) a 64-byte receive status header precedes each frame and the module strips it. The frame keeps its FCS (radiotap flag `FCS`) and its duration, and rate, channel and signal come from the header ([monitor-mode.md](monitor-mode.md) 8.11).
 
   The rest of this note describes the BCM43430 family (Zero 2 W). 1 or 3 announces the monitor capability to net80211, attaches a radiotap header and lets `ifconfig wlan0 create wlandev cywfm0 wlanmode monitor` create one monitor interface, the only one on the device. `wlanmode monitor` must come before the other arguments: placed after `country GB` it gives a station interface and `wlanmode: bad value`.
 
-  The radiotap header holds flags, channel and signal in dBm. The flags byte is 0: the frame is passed without its FCS, since the firmware changed bytes the FCS covers (measured on the Zero 2 W: ACK and CTS 10 bytes).
+  The radiotap header holds flags, channel and signal in dBm. The flags byte is 0: the frame is passed without its FCS, since the firmware changed bytes the FCS covers. zm2 had the `FCS` flag set and the FCS kept; the change after it is compiled in `0.22.2-t78` and not run on the Zero 2 W.
 
   The signal is the int16 the firmware writes over bytes 2-3 of each frame (the place of the duration) when it lies between -128 and -1. A frame with another value announces no signal. The frame handed to net80211 has 0 there in both cases: the sender's duration is lost (measured on the captures of zm1 and zm2, [monitor-mode.md](monitor-mode.md) 8.3).
 
   When the interface goes up the module sets the chanspec of the current channel and sends UP and then command 108 (`SET_MONITOR`) with this value, through the same path as `mon_set`. The chanspec has the channel's width: 20 MHz, or 40 and 80 MHz with `ap_wide` 1 (see there). A channel the module cannot encode is not sent and sets `mon.chan_errno` 22. Going down, destroying the interface and unloading send 108 with 0.
 
-  0, and any value other than 1 or 3, keep the module as before: no capability bit, no radiotap, and the mode is refused by net80211 (`ifconfig: SIOCIFCREATE2 (wlan0): Operation not supported`, kernel line `cywfm0: MONITOR mode not supported`; 1 of 1 on the Zero 2 W). Without `mon_probe` 1 no line is logged per frame.
+  0, and any value other than 1 or 3, keep the module as before: no capability bit, no radiotap, and the mode is refused by net80211 (`ifconfig: SIOCIFCREATE2 (wlan0): Operation not supported`, kernel line `cywfm0: MONITOR mode not supported`; 1 of 1 in zm1). Without `mon_probe` 1 no line is logged per frame.
 
 ## Commands
 
@@ -278,7 +275,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `fw_get=<name>/x`: The answer is the whole buffer of the last try, so a value shorter than it is followed by zeros.
 
-  The firmware refuses an answer longer than 448 bytes (errno 55): `counters` on firmware 7.45.286. The read of `counters` therefore starts with 896 bytes, so it is neither refused nor counted in `ctl_fw_errors` (`cywfmFwProbeVarLen()` in `driver/cywfm_fwprobe.c`, host-tested, read in the source). A first read with 448 bytes was refused once, counted and logged `fw_get counters: 448 bytes too short, read again with 896` (measured).
+  The firmware refuses an answer longer than 448 bytes (errno 55): `counters` on firmware 7.45.286. The read of `counters` therefore starts with 896 bytes, so it is neither refused nor counted in `ctl_fw_errors` (`cywfmFwProbeVarLen()` in `driver/cywfm_fwprobe.c`, host-tested, read in the source). A first read with 448 bytes was refused once, counted and logged `fw_get counters: 448 bytes too short, read again with 896` (measured, `zero-zr1-r3-fwlines.txt`).
 
   Layout of `counters`: [below](#the-counters-answer).
 
@@ -310,9 +307,9 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   Every other number, a set such as 118 (`SET_AP`) or an action such as 3 (`DOWN`), is refused with errno 1 (`EPERM`) before anything goes to the chip, because the firmware chooses what to do by the number, not by the flag. A text that does not parse gets errno 22.
 
-  Examples: `75` (beacon interval), `159/484+50000000` (associated stations, at most 80: the capacity is the first word). `85` (`GET_PM`) was read on the Pi 4; the other numbers have not run on a chip yet.
+  Examples: `75` (beacon interval), `159/484+50000000` (associated stations, at most 80: the capacity is the first word). `85` (`GET_PM`) was read on the Pi 4 on 2026-11-29; the other numbers have not run on a chip yet.
 
-- `mon_set`: Run on the Zero 2 W with 1 and 3, accepted both times ([monitor-mode.md](monitor-mode.md) section 7.5); not run elsewhere. See also [monitor-mode.md](monitor-mode.md), section 7.
+- `mon_set`: Run on the Zero 2 W on 2026-11-30 with 1 and 3, accepted both times ([monitor-mode.md](monitor-mode.md) section 7.5); not run elsewhere. See also [monitor-mode.md](monitor-mode.md), section 7.
 
   Only with the tunable `mon_probe=1`, otherwise `EPERM` and no log line. It sends command 108 (`SET_MONITOR`) with the word, then reads 107 (`GET_MONITOR`) back, and logs both answers (`cywfm: mon_set by hand: SET_MONITOR 1: errno E, firmware status S; GET_MONITOR: errno E, 4 bytes, word W`) and the probe's counters.
 
@@ -338,8 +335,8 @@ A command frame thus takes up to three transfers of 512 bytes. An answer frame o
 
 Read on two chips:
 
-- **Pi 4** (firmware 7.45.286): the flat form, version 10, length 848. The read with 448 bytes is refused and the one with 896 succeeds, 3 of 3.
-- **Zero 2 W** (BCM43430, firmware 7.45.96.s1): the same answer, flat form, version 10 (first bytes `0a 00 50 03`), length 848. Again the read with 448 bytes is refused (errno 55) and the one with 896 succeeds, 50 of 50 reads. The module logs 56 lines of 16 bytes (the buffer of the last try, 896 bytes; the last 48 are zeros).
+- **Pi 4** (firmware 7.45.286, 2026-11-29, `data/pi4-t43d-run.txt`): the flat form, version 10, length 848. The read with 448 bytes is refused and the one with 896 succeeds, 3 of 3.
+- **Zero 2 W** (BCM43430, firmware 7.45.96.s1, 2026-11-29, `data/zero2w-t38b-run.txt`): the same answer, flat form, version 10 (first bytes `0a 00 50 03`), length 848. Again the read with 448 bytes is refused (errno 55) and the one with 896 succeeds, 50 of 50 reads (2 by hand, 48 snapshots around the large ping flood and TCP flow control runs). The module logs 56 lines of 16 bytes (the buffer of the last try, 896 bytes; the last 48 are zeros).
 
 The offsets of the table below were checked against the Zero 2 W's answers: `txframe` rose by the number of frames sent, `rxframe` by the data frames passed up, `rxcrc` and `rxbadfcs` always by the same amount, `txbyte` by the bytes of the frames sent.
 
@@ -381,7 +378,7 @@ The answer starts with two 16-bit words at offset 0 and 2:
 | `rxcrc` | `dot11FCSErrorCount` | 468 | 236 |
 | `rxf0ovfl` | receive FIFO 0 overflows | 364 | none |
 
-The tagged offsets of `txfrag`, `txmulti` and `txnoack` come from `offsetof()` in `wl_cnt_ver_30_t` of the same header, compiled on the host (size 772, `NREINITREASONCOUNT` 8 as the header defines it). The tagged column comes from the header; the tagged dumps of the tests are built by hand (`tests/fixtures/fw-counters-tagged.txt`).
+The tagged offsets of `txfrag`, `txmulti` and `txnoack` come from `offsetof()` in `wl_cnt_ver_30_t` of the same header, compiled on the host on 2026-11-30 (size 772, `NREINITREASONCOUNT` 8 as the header defines it). The tagged column comes from the header; the tagged dumps of the tests are built by hand (`tests/fixtures/fw-counters-tagged.txt`).
 
 In the hex dump a 32-bit counter at offset `n` is the four bytes from `+n`, lowest byte first. The counters count from the firmware's start (or its last reset of them); compare two reads, not one.
 
@@ -394,7 +391,7 @@ In the hex dump a 32-bit counter at offset `n` is the four bytes from `+n`, lowe
 
 `rxnobuf` equals `rxerror` in every run and rose by 23 000 to 38 000 in TCP runs towards the board (57 to 73% of the frames received, with none missing in the TCP counters). It is therefore not a count of lost data frames, and its meaning on this firmware is not established.
 
-**What the header says of `rxnobuf` and `rxf0ovfl`.** In `whd_wlioctl.h` (the structures of the counters, read on the web) the comment of `rxnobuf` is "rx out of buffers errors" and that of `rxf0ovfl` "Number of receive fifo 0 overflows" (`rxf1ovfl`, the second FIFO, is marked obsolete). The header says no more than that: which buffers (the firmware's own, not the host's) and what the firmware does with the frame are not stated. Both are firmware counters, so they say nothing of the module's queues. How the firmware's `rxnobuf` relates to the TCP counters is in the Zero 2 W paragraph above. [U] that it counts the same thing on every chip and firmware.
+**What the header says of `rxnobuf` and `rxf0ovfl`.** In `whd_wlioctl.h` (the structures of the counters, read on the web on 2026-11-29) the comment of `rxnobuf` is "rx out of buffers errors" and that of `rxf0ovfl` "Number of receive fifo 0 overflows" (`rxf1ovfl`, the second FIFO, is marked obsolete). The header says no more than that: which buffers (the firmware's own, not the host's) and what the firmware does with the frame are not stated. Both are firmware counters, so they say nothing of the module's queues. How the firmware's `rxnobuf` relates to the TCP counters is in the Zero 2 W paragraph above. [U] that it counts the same thing on every chip and firmware.
 
 **Decoder.** `sh tools/fw-counters.sh [FILE...]` (stdin without a file) reads one or more `counters/x` dumps from a log, between other lines and behind syslog prefixes.
 
@@ -431,14 +428,13 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Scan | `scans`, `scan_results`, `scan_refused`, `scan_stale`, `scan_busy` |
 | Link (state `RUN`, 0 when not read) | `link_rssi`, `link_noise` (dBm), `link_rate` (500 kbit/s units), `link_chan` (primary channel), `link_txpower` |
 | Data path | `tx_packets`, `tx_bytes`, `rx_packets`, `rx_bytes`, `tx_queued`, `tx_queue_peak` (at most 128), `fc_mask`, `flow_stops`, `flow_starts`, `fc_stalls` |
-| Drops | `tx_drop.down`, `.short`, `.long`, `.queue_full`, `.bus`, `.flush`, `.port`; `rx_drop.header`, `.short`, `.long`, `.event`, `.no_mbuf`, `.down`, `.port`, `.no_node`, `.no_if`, `.monitor` |
+| Drops | `tx_drop.down`, `.short`, `.long`, `.queue_full`, `.bus`, `.flush`, `.port`; `rx_drop.header`, `.short`, `.long`, `.event`, `.no_mbuf`, `.down`, `.port`, `.no_node`, `.no_if` |
 | Second interface (never run) | `iface_ver`, `iface_ifidx`, `iface_bsscfg` |
 | Second interface, access point (never run) | `ap2_follows`, `ap2_restores` |
 | Access point (run on the Zero 2 W) | `ap_running`, `ap_gen`, `ap_channel`, `ap_bss_starts`, `ap_bss_failed`, `ap_joins`, `ap_rejoins`, `ap_leaves`, `ap_join_bad`, `ap_kicks`, `ap_cmd_dropped`, `ap_hide_live_sent`, `ap_hide_live_failed`, `ap_up_retries` |
 | Access point, wide and DFS channels (never run) | `chanspecs`, `ap_chanspec`, `ap_dfs_state`, `ap_dfs_stops` |
-| Country (Pi 4) | `country_claim` |
 | Station join (run on three boards) | `join_ie_differs`, `join_unsolicited` |
-| Channel table after a country change (Pi 4) | `chan_table_writes`, `chan_table_moves` |
+| Channel table after a country change (compiled in `0.22.2-t78`, not run) | `chan_table_writes`, `chan_table_moves` |
 | Early EAPOL | `rx_eapol_held`, `rx_eapol_passed`, `rx_eapol_stale` |
 | Bus speed (run on the Zero 2 W and the Pi 4) | `bus_hs_set`, `bus_hs_why`, `bus_speed_reg`, `bus_hs_fallbacks` |
 | Aggregates (run on three boards) | `rx_glom`, `rx_glom_aggregates`, `rx_glom_subframes`, `rx_glom_errors`, `rx_glom_last_error` |
@@ -446,8 +442,8 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Card interrupt (run on the Pi 4 and the Zero 2 W) | `card_intr_active`, `card_intrs`, `card_intr_wakes` |
 | Bus sleep (run on the Pi 4 and the Pi 5) | `bus_sleep_sr`, `bus_asleep`, `bus_sleeps`, `bus_wakes`, `bus_wake_timeouts`, `bus_sleep_fails` |
 | Firmware offloads (run on three boards) | `offload_v4`, `offload_v6`, `offload_plans`, `offload_errors`, `offload_nd_absent`, `offload_over` |
-| Monitor probe (run on the Zero 2 W) | `mon_status`, `mon_sets`, `mon_on`, `mon_rx.refused`, `mon_rx.not_bcdc`, `mon_rx.not_ours`, `mon_rx.bytes`, `mon_rx.unlogged` |
-| Monitor interface (run on the Zero 2 W, the Pi 4 and the Pi 5) | `mon.delivered`, `mon.mgmt`, `mon.ctrl`, `mon.data`, `mon.ext`, `mon.bytes`, `mon.len_max`, and the others listed in the notes |
+| Monitor probe (run on the Zero 2 W, 2026-11-30) | `mon_status`, `mon_sets`, `mon_on`, `mon_rx.refused`, `mon_rx.not_bcdc`, `mon_rx.not_ours`, `mon_rx.bytes`, `mon_rx.unlogged` |
+| Monitor interface (run on the Zero 2 W and, since mon4, on the Pi 4) | `mon.delivered`, `mon.mgmt`, `mon.ctrl`, `mon.data`, `mon.ext`, `mon.bytes`, `mon.len_max`, and the others listed in the notes |
 | Pi 5 power line (compiled, never run) | `pi5_wl_on_state` |
 | Bluetooth coexistence | `btc_mode` |
 
@@ -483,21 +479,21 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Events: `ev_dropped` counts frames dropped because the queue was full.
 
-- Scan, `scans`: `scans` counts escan requests sent to the firmware, one per `ic_scan_curchan` that finds no scan running (`driver/cywfm_scan.c`, `cywfmScanCurchan()`, read in source), not scans a user asked for. It rises by +4 or +5 per `ifconfig up scan` (measured).
+- Scan, `scans`: `scans` counts escan requests sent to the firmware, one per `ic_scan_curchan` that finds no scan running (`driver/cywfm_scan.c`, `cywfmScanCurchan()`, read in source), not scans a user asked for. It rose by +4 or +5 per `ifconfig up scan` in run ap4, +5 in 8 of 9, measured, `pi5-ap4-p4.txt`.
 
   One net80211 scan sends one request, because `ieee80211_scan_done()` sets `ss_next = ss_last` (`ieee80211_scan_sw.c`, read in source, 15.1 sources). The others are scans net80211 starts again: an automatic station scan that finds no candidate returns `0, restart scan` (`ieee80211_scan_sta.c`, `sta_pick_bss()`), and the kit waits several seconds after the first request, while one firmware scan takes about 2.5 s.
 
-  That this is the cause of the +5 is read, not measured: no log counts the restarts. The module prints `scan N ended` only on an error or with `debug`. With `debug` 1 the `dmesg` ring overflows because every CMD53 is logged.
+  That this is the cause of the +5 is read, not measured: no log counts the restarts. The module prints `scan N ended` only on an error or with `debug`. Measured on the Pi 5: 24 of 24 scans ended with no such line. With `debug` 1 the `dmesg` ring overflows because every CMD53 is logged.
 
 - Scan, `scan_results`, `scan_stale`, `scan_busy`: `scan_results` counts networks added by the last scan. `scan_stale` counts results of an earlier scan. `scan_busy` counts scan requests the firmware refused as busy, error -16, while a join runs; they are logged and not counted in `ctl_fw_errors`.
 
 - Scan, `scan_refused`: Result records the module refused, not scan requests. With `hw.cywfm.debug` each one logs `scan result <bssid> refused:` and the stage (compiled, not run).
 
-  While a TKIP-only or a WEP access point was up, every record of such a network was refused at the stage `no channel` on the Pi 5 (measured).
+  It rose by up to 156 per scan while a TKIP-only or a WEP access point was up. On the Pi 5 every record of such a network was refused at the stage `no channel`: 239, 198, 268 and 244 records in 7, 6, 8 and 8 scans, measured, logs `pi5-ap3-b1c.txt` and `pi5-ap3-b2c.txt`.
 
   Such a BSS has no HT elements, and Linux brcmfmac reads the chanspec when the control channel byte (offset 88) of a record is 0 (Linux brcmfmac `cfg80211.c` line 3412, `brcmf_inform_single_bss()`, read in source). The module now takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
 
-  Measured on a build of that change (commit 13d4bd7): TKIP only, WEP-40 open and mixed TKIP were listed 3 of 3 each, `scan_refused` +0. `0.22.0-t76` itself was loaded on no board.
+  Measured on a build of that change, commit 13d4bd7 on the sources of that time: TKIP only, WEP-40 open and mixed TKIP listed 3 of 3 each, `scan_refused` +0 in all 9 scans, `pi5-ap4-p4.txt`. `0.22.0-t76` itself was loaded on no board.
 
 - Link: `link_txpower` is the firmware cap from `qtxpower` in half dBm: 63 is 31.5 dBm. `ifconfig wlan0` shows the smaller of it and the regdomain's limit.
 
@@ -505,17 +501,17 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Drops: `tx_drop.flush`: queued when the station left `RUN`. `tx_drop.port`: access point, a frame other than EAPOL to a station not authorised.
 
-  `rx_drop.port`: not EAPOL before the pairwise key; access point: not EAPOL from a station not authorised. `rx_drop.no_node`: access point, the source is no associated station, for example a frame that overtook its `ASSOC_IND`. `rx_drop.no_if`: on a firmware interface the driver has not. `rx_drop.monitor`: a monitor vap drops 802.3 payloads instead of passing them as Ethernet input.
+  `rx_drop.port`: not EAPOL before the pairwise key; access point: not EAPOL from a station not authorised. `rx_drop.no_node`: access point, the source is no associated station, for example a frame that overtook its `ASSOC_IND`. `rx_drop.no_if`: on a firmware interface the driver has not.
 
 - Second interface (never run): `iface_ver` is the `interface_create` version the firmware took, 0: none yet. `iface_ifidx` and `iface_bsscfg` are the firmware interface and bsscfg of the second interface from its IF event, -1: none.
 
 - Second interface, access point (never run): `ap2_follows` counts restarts of the access point on the station's channel after a station join. `ap2_restores` counts restarts on the access point's own channel after a station join that stopped it and did not reach `RUN`. `ap_running`, `ap_channel`, `ap_chanspec` and the other `ap_*` values describe the access point on either interface.
 
-- Access point: Run on the Zero 2 W with open, WPA2, TKIP only and WEP networks (including the scan change of run ap4).
+- Access point: Run on the Zero 2 W with open, WPA2, TKIP only and WEP networks on 2026-11-30 (including the scan change of run ap4; [boards.md](boards.md#raspberry-pi-zero-2-w) and [the retest](boards.md#raspberry-pi-zero-2-w)).
 
   `ap_running` is 1 while the BSS runs in the firmware. `ap_gen` is the BSS generation, one up per start and per stop. `ap_channel` is the channel of the last start.
 
-  `ap_bss_starts` counts starts. `ap_bss_failed` counts starts refused before any command, a start step that failed, or the firmware reporting `SET_SSID` failed during the steps. It does not count the wait for hostapd's RSN/WPA element: that start is logged `BSS start waits` and hostapd repeats it, 5 of 5 first starts measured. It still counted the start with an empty SSID, which hostapd sets after it brings the vap up. An empty SSID is a wait too, logged `BSS start waits: SSID not set yet` (5 of 5 first starts with `debug` 1, `ap_bss_failed` 0 to 0, measured, run ap3), and only an SSID over 32 bytes is counted.
+  `ap_bss_starts` counts starts. `ap_bss_failed` counts starts refused before any command, a start step that failed, or the firmware reporting `SET_SSID` failed during the steps. It does not count the wait for hostapd's RSN/WPA element: that start is logged `BSS start waits` and hostapd repeats it, 5 of 5 first starts measured. It still counted the start with an empty SSID, which hostapd sets after it brings the vap up. An empty SSID is a wait too, logged `BSS start waits: SSID not set yet` (5 of 5 first starts with `debug` 1, `ap_bss_failed` 0 to 0, measured, run ap3, `zero-ap3-a1.txt`), and only an SSID over 32 bytes is counted.
 
   `ap_joins` counts `ASSOC_IND` turned into a node, `ap_rejoins` `REASSOC_IND`, and `ap_leaves` nodes removed after a leave event while a BSS runs. `ap_join_bad` counts joins refused: elements malformed or cut, no node, no association ID left in net80211, BSS restarted during the join.
 
@@ -525,23 +521,23 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   `ap_hide_live_sent` and `ap_hide_live_failed` (measured in run ap3): `closednet` sent for `hidessid` on a running BSS and taken, and refused. Both stay 0 with `ap_hide_live` 0.
 
-  `ap_up_retries` counts interface-ups net80211 dropped because the vap was not in INIT and the driver started again, with the line `is up but net80211 dropped its start`. It stays 0 with `ap_up_retry` 0 ([hostap-net80211.md](hostap-net80211.md) section 1.6).
+  `ap_up_retries` (host-tested, not compiled, not run): interface-ups net80211 dropped because the vap was not in INIT, started again by the driver with the line `is up but net80211 dropped its start` ([hostap-net80211.md](hostap-net80211.md) section 1.6).
 
 - Access point, wide and DFS channels (never run): `chanspecs` gives counts of the firmware's last `chanspecs` list per width, skipped entries, and 5 GHz channels marked radar and not for an access point; `not read` with `ap_wide` 0. `ap_chanspec` is the chanspec sent at the last BSS start; the one read back is in the log. `ap_dfs_state` is `none`, `cac` (data gate closed, waiting for the firmware), `service`, or `stopped`, which is kept until the next start. `ap_dfs_stops` counts BSS stops on a radar channel; the reason is in the log.
 
 - Station join: No status 6 event has occurred since the fix.
 
-  `join_ie_differs` counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. The check reads the elements from byte 0 (host-tested and compiled; not run on a board). Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
+  `join_ie_differs` (compiled in `0.22.2-t78`, not run) counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4-run-ap6)).
 
   `join_unsolicited` counts authentication, association or reassociation events with status 6, `unsolicited`, that came during a join and were ignored instead of ending it. Each one is logged `cywfm: join: <event> status 6 (unsolicited) ignored, the join goes on (N so far)`. The rule is in [net80211-design.md](net80211-design.md#join-events).
 
-- Channel table after a country change:
+- Channel table after a country change: Compiled in `0.22.2-t78`, not run. Run mon4 read 2 writes and 2 moves per monitor create, so the window is not shown closed.
 
   `chan_table_writes` counts the times the country task rewrote net80211's channel table because the firmware's table differed; an unchanged table is not written. `chan_table_moves` counts those rewrites that moved channels: a channel added below the highest one moves those above it. `DFS` and `PASSIVE` marks and changes after the last kept entry do not count.
 
-  Only a reader running during such a copy can miss a channel. A `country` request, including the one `create` sends, returns after the rewrite ([hostap-net80211.md](hostap-net80211.md) section 1.2).
+  Only a reader running during such a copy can miss a channel. A `country` request, including the one `create` sends, returns after the rewrite ([hostap-net80211.md](hostap-net80211.md) section 1.2, runs ap5 and mon4).
 
-  Measured on the Pi 4: `create` without a country writes 0 and moves 0; `create ... country GB` writes 1 and moves 1 and returns after 79 ms. The log line `channel table from the firmware: N channels, ...` names the case each time.
+  First create after a load with `country GB`: writes +2, moves +2 (measured on `0.22.2-t78`, `pi4-mon4-run.txt`). A second create in the same load is expected to show writes +1, moves +0 (not run). The log line `channel table from the firmware: N channels, ...` names the case each time.
 
 - Early EAPOL: Frames that came before `RUN`: `rx_eapol_held` kept, `rx_eapol_passed` passed up on entering `RUN`, `rx_eapol_stale` freed as older than 2 s or replaced.
 
@@ -557,7 +553,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Firmware offloads: `offload_v4` and `offload_v6` count addresses in the firmware tables. `offload_errors` counts plans the firmware refused; the first "unsupported" answer to an ND step is not one. `offload_nd_absent` is 1 once the firmware has answered an ND step "unsupported": no ND step is sent until the module is reloaded, and the one probe counts once in `ctl_fw_errors`. `offload_over` counts tables cut at 8 addresses.
 
-- Monitor probe: Run on the Zero 2 W; `mon_rx.not_ours` counted frames of other stations with modes 1 and 3.
+- Monitor probe: Run on the Zero 2 W, 2026-11-30; 3931 and 1493 `mon_rx.not_ours` in 30 s with modes 1 and 3.
 
   `mon_status` is the last `SET_MONITOR` with its errno and firmware status and the `GET_MONITOR` read back; `none sent`. `mon_sets` counts commands 108 sent. `mon_on` is 1 while armed.
 
@@ -571,13 +567,13 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   Refused by the frame parser: `mon.empty`, `mon.too_long` (above 11454 bytes), `mon.bad_version`, `mon.trunc` (shorter than the header of its type). `mon.no_mbuf` counts frames with no mbuf or no receive parameter tag.
 
-  Facts for the board session: `mon.ctl10` and `mon.ctl14` (ACK and CTS of 10 or 14 bytes: whether frames carry their FCS). `mon.beacon_bcast` and `mon.beacon_odd` (address 1 of a beacon at bytes 4-9 broadcast or not: whether the 2 bytes after frame control keep the 802.11 layout; `beacon_odd` 0 on the Zero 2 W). `mon.signal` and `mon.no_signal` (frames delivered with a signal between -128 and -1 dBm, from bytes 2-3 or from the receive status header, and without one; 3108 and 37 on the Zero 2 W, 3701 and 0 on the Pi 4). `mon.chan_same` and `mon.chan_other` (the channel in a beacon's DS element against the set channel).
+  Facts for the board session: `mon.ctl10` and `mon.ctl14` (ACK and CTS of 10 or 14 bytes: whether frames carry their FCS). `mon.beacon_bcast` and `mon.beacon_odd` (address 1 of a beacon at bytes 4-9 broadcast or not: whether the 2 bytes after frame control keep the 802.11 layout; `beacon_odd` 0 in zm1 and zm2). `mon.signal` and `mon.no_signal` (frames delivered with a signal between -128 and -1 dBm, from bytes 2-3 or from the receive status header, and without one; 3108 and 37 in zm2, 3701 and 0 in mon4). `mon.chan_same` and `mon.chan_other` (the channel in a beacon's DS element against the set channel).
 
   Channel sets for the monitor interface: `mon.chan_sets`, `mon.chan_errors`, `mon.chan_errno`.
 
   `mon.format` is the chip's frame format: `bare frame, signal in bytes 2-3` or `64-byte receive status header`; `none` before a load with `monitor` 1 or 3.
 
-  CYW43455 only: `mon.hdr_short` (refused, shorter than the receive status header), `mon.hdr_len` (refused, the header's length neither the frame nor up to 2 more), `mon.hdr_err` (delivered, the header's error word not 0), `mon.hdr_chan_other` (delivered, the header's channel not the set one). All four 0 on the Pi 4.
+  CYW43455 only: `mon.hdr_short` (refused, shorter than the receive status header), `mon.hdr_len` (refused, the header's length neither the frame nor up to 2 more), `mon.hdr_err` (delivered, the header's error word not 0), `mon.hdr_chan_other` (delivered, the header's channel not the set one). All four 0 in mon4.
 
 - Pi 5 power line: `pi5_wl_on_state` is what `pi5_wl_on` did at this load: `off`; `not used: <reason>` (the first guard that failed); `checked: data 0x… dir 0x…` (mode 1, the words of GIO bank 0); `cycled: data 0x…` (mode 2, the data word after the line went high); `failed: before 0x… after 0x…` (a read-back showed a change outside bit 28; the bring-up stopped). Bus `mmcbr` only.
 
@@ -596,11 +592,12 @@ Events and joins:
 - A join before the BSS runs is `join ignored: no BSS running; station removed in the firmware` (command 201 at once).
 - A refused join is `join refused: <why>`: `join refused by net80211: no association ID` when the table is full, or `the BSS restarted during the join`.
 
-Two lines per join, measured on the Zero 2 W (0 of 24 cut):
+Two lines per join (compiled in `0.22.2-t78`, not run):
 
-- Each line stays under the 128-byte `PRINTF_BUFR_SIZE` of the arm64 kernel (`sys/arm64/conf/std.arm64` 56): a longer line leaves `printf()` in pieces, and another thread's line can come between them. The element wait line below is kept short for the same reason.
-- Hostapd's port changes are `hostapd authorised a station` and, only with `debug` 1, `hostapd unauthorised a station`. Hostapd closes the port of every station that joins, so that line comes with every join and says nothing.
-- The security label follows the BSS flags, so a request that carries a WPA element in a WEP BSS is labelled `WEP` (`driver/cywfm_wlap.c` `cywfmWlApAuthAtJoin()`, read in source).
+- As one line of up to 170 characters it was longer than the 128-byte `PRINTF_BUFR_SIZE` of the arm64 kernel (`sys/arm64/conf/std.arm64` 56), so `printf()` handed it out in pieces and another line came between them in 14 of 14 join lines of run ap6 (`zero-ap6-runs.txt`).
+- The same happened to the element wait line below, which the same change shortens.
+- Hostapd's port changes are `hostapd authorised a station` and, only with `debug` 1, `hostapd unauthorised a station`. Hostapd closes the port of every station that joins, so that line came with every join (run ap6) and says nothing.
+- The line printed `WPA` for any request that carried a WPA element, also in the WEP BSS of the run `zero-ap4-z4.txt`, 17:28:21. The port was not affected: it follows the BSS flags (`driver/cywfm_wlap.c` `cywfmWlApAuthAtJoin()`, read in source). The corrected label is compiled for `mmcbr` and `sdiob` on the Pi 4 in `0.22.1-t77` (`pi4-t77-make-mmcbr.txt`) and not run.
 
 BSS start and stop:
 
@@ -622,7 +619,7 @@ Security and keys:
 
 - The security in `BSS started` is `open`, `WEP`, `WPA-PSK`, `WPA2-PSK` or `WPA/WPA2-PSK` (both elements; `F_WPA1` without a WPA element runs as `WPA2-PSK`).
 - The group keys sent again after a start log `ap: group key N (AES-CCM|TKIP), B bytes: errno E` (TKIP, 32 bytes with both MIC keys).
-- WPA-PSK with TKIP only started a BSS in the runs (group key 1 with errno 0, 8 group rekeys) but no client joined and no scan showed its beacon. The mixed mode with different lists failed at message 3 of 4 and is refused at the start.
+- WPA-PSK with TKIP only started a BSS in the runs of 2026-11-30 (group key 1 with errno 0, 8 group rekeys) but no client joined and no scan showed its beacon. The mixed mode with different lists failed at message 3 of 4 and is refused at the start.
 - A Michael failure (event `MIC_ERROR` in both roles, compiled, never run) is one line `wlanN: MIC error (Michael), <group|pairwise> key, from <address>, flags 0x..: reported to net80211`. It goes to `hostapd` or `wpa_supplicant` as `RTM_IEEE80211_MICHAEL`, which run the countermeasures. Without a TKIP group key on the vap it ends `no TKIP key, not reported`. There is no counter of the module's: net80211 counts the reported ones in `is_rx_tkipmic`.
 
 ### Second interface

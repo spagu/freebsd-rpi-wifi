@@ -37,8 +37,7 @@ pingPeer() { ping -c "$1" -i 0.5 -q "$peer" 2>&1 | grep -E 'packets' | tr '\n' '
 hostapdUp() {
 	chanSet || return 1
 	set --
-	dl=-d; [ "$debug" -lt 2 ] || dl=-dd	# -D -D: "WPA IE in AssocReq" shows
-	[ "$debug" -eq 0 ] || set -- "$dl" -t -f "$hostapdLog"
+	[ "$debug" -eq 0 ] || set -- -d -t -f "$hostapdLog"
 	pidfiles="$pidfiles $pre-hostapd.pid"
 	hostapd -B -P "$pre-hostapd.pid" "$@" "$file"
 }
@@ -147,7 +146,6 @@ apVapCycle() {
 		say "vapcycle: station listed after $vr s, ping 5: $(pingPeer 5)"
 	fi
 	[ "$hide" -eq 0 ] || apHideWait
-	tabOn=1; tw0=$(getn chan_table_writes); tm0=$(getn chan_table_moves)
 	while [ "$vi" -le "$vn" ]; do
 		[ "$noSta" -eq 1 ] || say "vap cycle $vi: stations before $(staCount)"
 		[ "$sec" != wpa ] || hostapdDown
@@ -171,9 +169,6 @@ apVapCycle() {
 	else
 		say "vapcycle: station back $vok of $vn"
 	fi
-	tw1=$(getn chan_table_writes); tm1=$(getn chan_table_moves)
-	say "vapcycle: chan_table_writes +$((tw1 - tw0)) ($tw0 -> $tw1), chan_table_moves +$((tm1 - tm0)) ($tm0 -> $tm1) over $vn cycles"
-	tabOn=0
 }
 
 # One cycle without a client: the BSS started line since the create.

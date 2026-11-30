@@ -2,15 +2,15 @@
 
 Status: **draft, not filed.** To be filed by the owner on bugs.freebsd.org. Not driver-related: the faulty lines are in net80211 itself, and every driver gets the damaged key.
 
-What was and was not verified:
+What was and was not verified (2026-11-29):
 
-- Read in `freebsd/freebsd-src`, `main` at `4227d7d43720`. The last commit to `sys/net80211/ieee80211_crypto.h` is still `db4d6f76407c` (checked on both cgit.freebsd.org and the GitHub mirror), so the line numbers below are the same at `db4d6f76407c` and at `4227d7d43720`. The last commit to `sys/net80211/ieee80211_ioctl.c` is `99fda13f1c4a`.
+- Read in `freebsd/freebsd-src`, `main` at `4227d7d43720` (2026-11-29 11:40 UTC). The last commit to `sys/net80211/ieee80211_crypto.h` is still `db4d6f76407c` (checked on both cgit.freebsd.org and the GitHub mirror), so the line numbers below are the same at `db4d6f76407c` and at `4227d7d43720`. The last commit to `sys/net80211/ieee80211_ioctl.c` is `99fda13f1c4a`.
 - The faulty lines are in every diff of review D58705 (diffs 183631 and 184118 were checked), and the call order in `ieee80211_ioctl_setkey()` is the same in the last diff of D58384 (184119).
 - `stable/15` has none of it: its `ieee80211_crypto.h` has no `_set_key_txmic_data()`; its last change to the file is `5307e19a7c86` (the get accessors). 15.x releases are not affected.
 - **Reading only.** Nothing was compiled or run against `main`, and no TKIP network was used. The effect below follows from the code, it was not seen.
 - The analysis was done with the help of an LLM and checked line by line against the source. FreeBSD has no written policy on generated contributions yet (the Q3 2026 status report says a working group is drafting one); the report says so anyway, and the patch is two changed lines.
 
-## Duplicate search
+## Duplicate search, 2026-11-29
 
 - Bugzilla REST `quicksearch` with the `ALL` prefix (open and closed): `txmic`, `rxmic`, `wk_key`, `set_key_txmic`, `ieee80211_crypto.h`, `net80211 TKIP`, `tkip key`, `WPAKEY`, `D58705`, `D58384`, `db4d6f76407c`, `99fda13f1c4a`, `net80211 key`, `tkip`, `wpa_supplicant`, `wlan TKIP`; plus every PR in component `wireless` created since 2026-08-01 (21). No report describes this. The nearest, both different: [301069](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=301069) (LinuxKPI never deletes the old key on rekey) and [298038](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=298038) (iwlwifi on 15.1, A-MPDU RX, a duplicate of 296953).
 - Phabricator [D58705](https://reviews.freebsd.org/D58705) and [D58384](https://reviews.freebsd.org/D58384), public pages and timelines: the inline comments on D58384 (bz, diff 182416) are about unsigned lengths, partial copies and the `ik_keylen` bound; none is about these `memset()` calls. Both landed "Needs Review". The author's last comment on D58384 says CCMP, TKIP and WEP were tested.

@@ -99,7 +99,6 @@ startOnce() {
 	if [ "$sExp" -eq 0 ] && [ "$ss" -eq 0 ]; then
 		sLate=1; sExp=1
 		say "$1: no BSS started line within $sw s"
-		startMiss "$1"
 	fi
 	if [ "$variant" = mixedrefused ]; then
 		if [ "$sr" -ge 1 ] && [ "$ss" -eq 0 ]; then sOk=1; sExp=0; else fail "$1: not refused"; fi
@@ -110,22 +109,6 @@ startOnce() {
 	else
 		sOk=1
 	fi
-}
-
-# A start with no BSS line at the limit: one line with what wlan0 looked like
-# then (the flags of its first line, status, channel), the module's
-# ap_up_retries and ap_bss_failed and the gate lines counted so far, so UP
-# without RUNNING (an up that was lost) shows without a rerun.
-startMiss() {
-	im=$(ifconfig wlan0 2>&1)
-	fl=$(echo "$im" | sed -n 's/^wlan0:.*<\(.*\)>.*/\1/p' | head -n 1)
-	iu=no; ir=no; lost=
-	case ",$fl," in *,UP,*) iu=yes ;; esac
-	case ",$fl," in *,RUNNING,*) ir=yes ;; esac
-	[ "$iu:$ir" != yes:no ] || lost=" (up lost)"
-	ist=$(echo "$im" | sed -n 's/^[[:space:]]*status: //p' | head -n 1)
-	ich=$(echo "$im" | sed -n 's/.* channel \([0-9][0-9]*\).*/\1/p' | head -n 1)
-	say "$1: interface at the limit: UP $iu, RUNNING $ir$lost, status ${ist:-none}, channel ${ich:-none}, ap_up_retries $(getn ap_up_retries), ap_bss_failed $(getn ap_bss_failed), gate lines so far: not-up $gUp, to-INIT $gInit, not-restarted-open $gOpen"
 }
 
 # -n hostapd starts (5): each on a fresh vap, then once more after a stop.

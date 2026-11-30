@@ -476,10 +476,12 @@ cywfmAssocReqCheck(const uint8_t *req, size_t len, bool cut)
 {
 	struct cywfmWlReqIeCmp c;
 
-	cywfmWlReqIeCompare(cywfmJoinIe, cywfmJoinIeLen, req, len, cut, &c);
-	if (c.kind == CYWFM_WL_REQIE_SAME || c.kind == CYWFM_WL_REQIE_SKIP)
+	if (cywfmJoinIeLen == 0)
 		return;
-	if (cywfmWlReqIeDiffers(c.kind))
+	cywfmWlReqIeCompare(cywfmJoinIe, cywfmJoinIeLen, req, len, cut, &c);
+	if (c.kind == CYWFM_WL_REQIE_SAME)
+		return;
+	if (c.kind == CYWFM_WL_REQIE_CAPS || c.kind == CYWFM_WL_REQIE_OTHER)
 		cywfmJoinIeDiffers++;
 	if (c.kind == CYWFM_WL_REQIE_CAPS)
 		printf("cywfm: join: request has RSN capabilities 0x%04x, "
@@ -492,36 +494,36 @@ cywfmAssocReqCheck(const uint8_t *req, size_t len, bool cut)
 
 /*
  * After a successful association result: read "assoc_info" (request
- * and response lengths, with their fixed fields, and flags) and the
- * elements of both frames, as brcmfmac does, with the same read sizes.
- * Firmware 7.45.x is reported to drop the link when they are not read
- * (docs/net80211-design.md, section 7).  Only the lengths are logged,
- * and the request's element is checked over the element length alone
- * (cywfm_wlreqie.h: "assoc_req_ies" holds the elements from byte 0).
+ * and response lengths in its first two words) and the elements of
+ * both frames, as brcmfmac does.  Firmware 7.45.x is reported to drop
+ * the link when they are not read (docs/net80211-design.md, section 7).
+ * Only the lengths are logged, and the request's element is checked
+ * (T78).
  */
 static void
 cywfmAssocInfo(struct cywfmSoftc *sc)
 {
 	uint8_t buf[CYWFM_WL_IE_MAX * 2];
-	struct cywfmWlAssocInfo ai;
+	uint32_t reqLen, respLen;
 	size_t len;
 	int error;
 
 	error = cywfmVarGet(sc, "assoc_info", buf, 64, &len);
-	if (error != 0 || cywfmWlAssocInfoGet(buf, len, &ai) != CYWFM_WL_OK) {
+	if (error != 0 || len < 8) {
 		printf("cywfm: assoc_info: errno %d, %zu bytes\n", error,
 		    error != 0 ? 0 : len);
 		return;
 	}
-	if (ai.reqLen > 0 && cywfmVarGet(sc, "assoc_req_ies", buf,
-	    MIN(ai.reqLen, sizeof(buf)), &len) == 0)
-		cywfmAssocReqCheck(buf, MIN(len, ai.reqIeLen),
-		    ai.reqIeLen > len);
-	if (ai.respLen > 0)
+	reqLen = le32dec(buf);
+	respLen = le32dec(buf + 4);
+	if (reqLen > 0 && cywfmVarGet(sc, "assoc_req_ies", buf,
+	    MIN(reqLen, sizeof(buf)), &len) == 0)
+		cywfmAssocReqCheck(buf, MIN(len, reqLen), reqLen > len);
+	if (respLen > 0)
 		(void)cywfmVarGet(sc, "assoc_resp_ies", buf,
-		    MIN(ai.respLen, sizeof(buf)), &len);
+		    MIN(respLen, sizeof(buf)), &len);
 	printf("cywfm: assoc_info: request elements %u, response %u bytes "
-	    "at %ju ms\n", ai.reqLen, ai.respLen,
+	    "at %ju ms\n", reqLen, respLen,
 	    (uintmax_t)sbttoms(sbinuptime()));
 }
 

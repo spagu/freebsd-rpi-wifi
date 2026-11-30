@@ -1,6 +1,6 @@
 # Access point mode: the net80211 side
 
-Design for attaching the FullMAC access point of the chip to net80211's hostap mode without a kernel patch. The firmware commands are in [hostap-firmware.md](hostap-firmware.md) and [hostap-firmware-security.md](hostap-firmware-security.md); what `hostapd(8)` sends is in [hostap-net80211-hostapd.md](hostap-net80211-hostapd.md). The sections that cite a run name it.
+Design for attaching the FullMAC access point of the chip to net80211's hostap mode without a kernel patch. The firmware commands are in [hostap-firmware.md](hostap-firmware.md) and [hostap-firmware-security.md](hostap-firmware-security.md); what `hostapd(8)` sends is in [hostap-net80211-hostapd.md](hostap-net80211-hostapd.md). Drafted on 2026-11-29 before any run; the sections that cite a run name it.
 
 ## Marks and sources
 
@@ -29,21 +29,48 @@ Rejected: synthesising authentication and association request frames from the ev
 
 - accepts `IEEE80211_M_STA` or `IEEE80211_M_HOSTAP`, still one vap;
 - refuses `IEEE80211_CLONE_BSSID`, `IEEE80211_CLONE_MACADDR` and a `mac` other than `ic_macaddr` in hostap mode: `ieee80211_create_ibss()` makes the BSS node with `iv_myaddr` as BSSID (`node.c` 363-366), while the firmware's BSSID is the chip's own address **[S]**;
-- wraps `iv_newstate` as in station mode; leaves `iv_input`, `iv_recv_mgmt`, `iv_recv_ctl` (never called) and `iv_deliver_data` (not called, section 4) alone;
-- installs `iv_key_set`/`iv_key_delete` as in station mode (`cywfmKeysVap()`), and the ioctl wrapper of `wlanN` always in hostap mode (section 2.4);
+- wraps `iv_newstate` as today; leaves `iv_input`, `iv_recv_mgmt`, `iv_recv_ctl` (never called) and `iv_deliver_data` (not called, section 4) alone;
+- installs `iv_key_set`/`iv_key_delete` as today (`cywfmKeysVap()`), and the ioctl wrapper of `wlanN` always in hostap mode (section 2.4);
 - clears `IEEE80211_FEXT_INACT` in `iv_flags_ext` (inherited from `ic_flags_ext`, `ieee80211.c` 563; set at `node.c` 140): otherwise `timeout_stations()` probes idle stations with a null frame and then deauthenticates them (`node.c` 2420-2470) on net80211's clock, not the firmware's **[S]**; the data path also refreshes `ni_inact` (section 4), so `ifconfig wlan0 inact` stays harmless;
 - keeps `iv_reset` at the default, so `ERESTART` turns into `ENETRESET`, a full restart (`ioctl.c` 3575-3583). `iv_reset` runs in the ioctl thread with no com lock held (`ioctl.c` 3665-3669, 3576-3577) **[S]**. One request is the exception. `IEEE80211_IOC_HIDESSID` on a running BSS can send `closednet` live and return 0, behind `hw.cywfm.ap_hide_live` (default 0; `cywfm_aplive.c`). Measured once in run ap3: the firmware applied `closednet` to a BSS that is up, and the client stayed joined with no restart. Beacon and probe response were not told apart;
 - keeps `IEEE80211_FEXT_SCAN_OFFLOAD` (used only for an automatic channel, 1.4).
 
-**The country at create and the channel table.** The country task (`cywfmCountrySetRegdomain()`, `driver/cywfm_country.c`) talks to the firmware. The `country` ioctl cannot: `ieee80211_setregdomain()` calls `ic_setregdomain` under the com lock and then copies the table `ifconfig` computed into `ic_channels` (`ieee80211_regdomain.c` 409-451), and the hook may not sleep there, so it records the code and queues the task **[S]**.
+**A channel set right after `create ... country XX` (run ap5).** In 1 of 15 vap cycles on the Pi 4 (`0.22.0-t76`), `ifconfig wlan0 channel 6` run at once after `ifconfig wlan0 create wlandev cywfm0 wlanmode hostap country GB` failed with `unknown/undefined channel number 6`. The vap then had no fixed channel, the module logged `ap: no fixed channel` and `ap_bss_failed` went from 0 to 1. The module's `channels from the firmware`, `channel table from the firmware` and `country of the firmware: GB` lines carry the same second as the error (measured, `pi4-ap5-s5-syslog.txt` lines 150-157, `pi4-ap5-s5.out` line 74). What the sources show:
 
-- **Claim at attach.** The driver claims the firmware's own country in net80211's regdomain, as `ath(4)` does (`cywfmCountryAttach()`). `hw.cywfm.country` wins when it is set. `hw.cywfm.country_claim` says what happened: 0 nothing, 1 from `hw.cywfm.country`, 2 from the firmware's country, 3 the firmware's code has no number in net80211 (nothing claimed, `ifconfig` then applies its default). Without a claim `wlan_create()` calls `setdefregdomain()`, which sends FCC/US and rewrites the table (`sbin/ifconfig/ifieee80211.c` 6037-6070, 6082-6096) **[S]**. With one, `ifconfig wlan0` shows the firmware's country and no FCC transmit power. An explicit `country XX` works as before.
-- **A `country` request returns late.** The ioctl wrapper of the vap (`cywfmKeysIoctl()`, `driver/cywfm_keys.c`) waits for the task after an `IEEE80211_IOC_REGDOMAIN` set (`cywfmCountryDrain()`, no lock held). The request returns when the firmware has the country and `ic_channels` holds the final table. That includes the request inside `create ... country GB`, so a following `ifconfig wlan0 channel 6` reads that table.
-- **One write, only when it differs.** The task builds the table aside, outside the com lock, and sorts it as net80211 does (`ieee80211_sort_channels()`). Under the lock `cywfmWlChanTableCmp()` (`driver/cywfm_wlchan.c`, host-tested in `tests/test_wlchan.c`) compares it with `ic_channels` by net80211's identity: the flags under `IEEE80211_CHAN_ALLTURBO`, the frequency and the number (`ieee80211_find_channel()`, `ieee80211.c` 1769-1779). Equal tables are not written. Otherwise the entries are copied in one pass, then the count, then the old tail is cleared, so a reader never sees an empty table. `DFS` and `PASSIVE` marks are values, not identity. The log line names the case: `channel table from the firmware: N channels, unchanged`, `same channels, new values` or `channels added, removed or moved`.
-- **Counters.** `hw.cywfm.chan_table_writes` counts rewrites. `hw.cywfm.chan_table_moves` counts those that move a channel: a channel added below the highest one moves the entries above it, because net80211 keeps the table sorted by frequency and has no flag for "listed but not permitted" (`_ieee80211.h` 167-196) **[S]**.
-- **What stays open.** `ifconfig wlan0 channel 6` reads the table with `IEEE80211_IOC_CHANINFO`, a `copyout()` that holds no lock (`ieee80211_ioctl_getchaninfo()`, `ieee80211_ioctl.c` 140-150), so no driver lock closes the copy. A reader in another process that runs during a rewrite can still miss a channel **[S]**.
+- The `country` ioctl runs `ieee80211_setregdomain()`: under the com lock it calls `ic_setregdomain`, then copies the table `ifconfig` computed into `ic_channels` (`ieee80211_regdomain.c` 409-451) **[S]**. `cywfm`'s hook may not sleep there, so it only records the code and queues the country task (`cywfmCountrySetRegdomain()`, `driver/cywfm_country.c`) **[S]**. Up to `0.22.2-t78` the ioctl returned before the task had talked to the firmware and rebuilt the table.
+- `ifconfig wlan0 channel 6` reads the whole table with `IEEE80211_IOC_CHANINFO`, maps the number in user space and sends `IEEE80211_IOC_CURCHAN` (`set80211channel()`, `getchannel()`, `mapchan()` in `sbin/ifconfig/ifieee80211.c`; the error text is `mapchan()`'s) **[S]**. The kernel answers `CHANINFO` with a `copyout()` of `ic_nchans` and `ic_channels` and holds no lock while it does (`ieee80211_ioctl_getchaninfo()`, `ieee80211_ioctl.c` 140-150) **[S]**. A driver lock cannot close this, because `copyout()` may sleep and net80211 takes no lock there.
+- Up to `0.22.1-t77`, `cywfmWlChannelsApply()` cleared `ic_channels` and then refilled it in place, under the com lock but in several passes (`memset`, two `ieee80211_add_channel_list_*()` calls, the wide filter). A `CHANINFO` read that ran during those passes saw an empty or partly filled table. Channel 6 is in both the table `ifconfig` computed for GB and the firmware's GB table, so this is the only moment in the sequence when it can be missing **[S]**. That the failed cycle hit this moment fits the log at one-second resolution. It is not proven.
 
-**Measured on the Pi 4** (`0.22.3-t79`, `mmcbr`, [boards.md](boards.md#pi-4-country-access-point-and-monitor-0223-t79)). Load without tunables: attach logs that the regdomain comes from the firmware's country US, `country_claim` 2. `create` without a country: 0 table writes, 0 moves, regdomain US. `create ... country GB`: 1 write, 1 move, the command took 79 ms, regdomain ETSI/GB. `channel 6 up` right after the create of a monitor vap: on channel 6 in 20 of 20 loads without a country and 20 of 20 with `country GB`, `chan_errors` 0. Access point vap cycles without a client: BSS started 20 of 20, channel set retries 0, `ap_bss_failed` 0. Not measured: the Zero 2 W and the Pi 5 with this build.
+The task builds the new table in a separate buffer outside the com lock. Under the lock it compares the new table with `ic_channels` (`cywfmWlChanTableCmp()`, `driver/cywfm_wlchan.c`, host-tested):
+
+- When every byte is equal, nothing is written.
+- Otherwise it writes the entries in one copy, then the count, then clears the old tail, so a reader never sees an empty table.
+- The copy cannot hide a channel whose flags, frequency and number sit at the same index in both tables. Only a rewrite that adds, removes or moves entries still can.
+
+The log line says which case happened (`channel table from the firmware: N channels, unchanged` / `same channels, new values` / `channels added, removed or moved`). The read-only counters `hw.cywfm.chan_table_writes` and `hw.cywfm.chan_table_moves` count rewrites and moving rewrites. Compiled: no (written on a host without a FreeBSD compiler); run: no.
+
+**Why two rewrites per create.** On the Pi 4 every create after a load logged two `channel table from the firmware` lines, 47 channels and then 45, both `channels added, removed or moved`, with `chan_table_writes` 2 and `chan_table_moves` 2 before the channel set. The firmware said `US` at load and `GB` after the create (measured, `pi4-mon4-run.txt`). The sources explain the sequence **[S]**:
+
+- Without `hw.cywfm.country` the driver leaves `ic_regdomain` at 0. `wlan_create()` calls `setdefregdomain()`, which finds regdomain and country unset and sends FCC/US with `setregdomain_cb()` (`sbin/ifconfig/ifieee80211.c` 6037-6070, 6082-6096). `country GB` is a callback that runs after the create (`set80211country()`, 2524-2544). So one `create ... country GB` sends two `IEEE80211_IOC_REGDOMAIN` requests, US then GB, and each queues the country task once.
+- `setregdomain_cb()` builds its table from `IEEE80211_IOC_DEVCAPS`, which is the driver's `ic_getradiocaps` for the country in force, cut by `regdomain.xml` (`ifieee80211.c` 545-588; `ieee80211_ioctl.c` 717). The US request gets 31 channels: `fcc` has no 5 GHz band between 48 and 149 (`lib/lib80211/regdomain.xml` 61-75). The firmware's US list has 47 (11 B + 11 G + 25 A). The GB request is built from the US list: 11 + 11 at 2.4 GHz and 24 at 5 GHz. The firmware's GB list has 13 + 13 and 19 (C1 in `docs/hardware.md`). Each rewrite adds channels in the middle of a table sorted by frequency, so both are moves.
+- `ic_setregdomain` runs under the com lock (`ieee80211_regdomain.c` 409-418) and cannot talk to the firmware. The ioctl that calls it holds no lock (`ieee80211_ioctl.c` 3665-3670, 2182-2216). Drivers that accept the table as given, such as `iwn(4)`, only check and flag the channels `ifconfig` passed (`iwn_setregdomain()`, `sys/dev/iwn/if_iwn.c` 2598-2618). Their `ic_getradiocaps` does not change with the country. Here it does, because the firmware decides per country, so `DEVCAPS` cannot answer for a country the firmware has not been told yet.
+- net80211 sorts the table in place on every commit (`ieee80211_chan_init()`, `ieee80211.c` 211-212) and has no flag for "listed but not permitted" (`_ieee80211.h` 167-196: `NOHOSTAP` and `NOADHOC` cover one mode each). So a country that adds a channel below the highest one moves the entries above it, whoever writes the table.
+
+**What the module does about it [S].** The window cannot be removed from the table, but it can be kept out of userland's sight:
+
+- `wlanN`'s ioctl handler (`cywfmKeysIoctl()`, `driver/cywfm_keys.c`) is now on every vap. After an `IEEE80211_IOC_REGDOMAIN` set it waits for the country task (`cywfmCountryDrain()`, which may sleep, with no lock held). The `country` request and the default one inside `create` return only after the firmware has the country and `ic_channels` holds its final table. A later `ifconfig wlan0 channel 6` reads that table. A reader running in another process during the request can still see the copy.
+- The task sorts its new table as net80211 does (`ieee80211_sort_channels()`) before it compares, so `ieee80211_chan_init()` then moves nothing.
+- `cywfmWlChanTableCmp()` takes the identity mask net80211's lookups use: the flags under `IEEE80211_CHAN_ALLTURBO`, the frequency and the number (`ieee80211_find_channel()`, `ieee80211.c` 1769-1779). The `DFS` and `PASSIVE` marks `regdomain.xml` puts on 52-140 are values, not identity. A table whose entries stay in place and only grow or shrink at the end is `channels added or removed after the kept ones` and is not counted in `chan_table_moves`. Host-tested (`tests/test_wlchan.c`, including the US and GB tables above); compiled: no; run: no.
+
+The driver still sends both countries on the first create after a load. It could skip the US request by claiming the firmware's country at attach, as it already does for `hw.cywfm.country` (`cywfmCountryAttach()`). That would also drop the FCC power limits `ifconfig wlan0` shows when no country is given. That change in behaviour is not made here.
+
+**Board probe [U].** 20 creates with `country GB` (load, create, read, destroy, unload), with `chan_table_writes` and `chan_table_moves` read before the create and before the channel set:
+
+- First create after a load: writes +2 and moves +2, as before (US, then GB). The two `channel table from the firmware` lines must come before the `create` command returns. In the kit's log, both kernel lines must be older than the next command's start stamp.
+- A second create in the same load, if the kit does one: writes +1 and moves +0. `ic_regdomain` is GB by then, so there is no US request. The line reads `same channels, new values`, because the firmware's GB table and `regdomain.xml`'s ETSI table differ only in marks and power.
+- `ifconfig wlan0 channel 6` right after the create: 0 of 20 `unknown/undefined channel number 6`, and 0 of 20 `channel 6 up` landing on another channel (`fw_get=chanspec` 0x1006 each time). If a failure comes back with the table lines already in the log, the cause is not the table, and this explanation is wrong.
+
+With this change the kit needs no wait for the table line. Without it (a board on `0.22.2-t78` or older), the kit must wait for the `channel table from the firmware` line of each create before it sets a channel.
 
 ### 1.3 Frames net80211 builds
 
@@ -77,7 +104,7 @@ A start the firmware refuses is logged and a task moves the vap to INIT (the pat
 
 ### 1.5 Security removed from a running BSS: `hostapd` stopping
 
-**Measured** on the Zero 2 W as access point, `hostapd` with WPA2-PSK **[R]**. When `hostapd` stops, the log shows `BSS stopped` and about 0.3 s later `BSS started: ..., open, ssid length 10`: 5 of 5 stops in a2, 1 of 1 in c2 (for example generation 6 stopped at 86493663 ms, generation 7 started at 86493962 ms). A scan from another board listed the network with capability `E` only and no RSN element. That BSS stays up: in a2 the next `BSS stopped` comes 11 to 12 s later, at the kit's `ifconfig wlan0 destroy` (`apStarts()` in `tools/hostap-scen.sh`), with a whole second `hostapd` run in between. That second `hostapd` on the same vap printed no wait line and no `BSS started`, 5 of 5 tries with `debug` 0; `ap_bss_failed` stayed 0.
+**Measured** on the Zero 2 W as access point, `hostapd` with WPA2-PSK (logs zero-ap3-a2-syslog.txt and zero-ap3-c2-lines.txt) **[R]**. When `hostapd` stops, the log shows `BSS stopped` and about 0.3 s later `BSS started: ..., open, ssid length 10`: 5 of 5 stops in a2, 1 of 1 in c2 (for example generation 6 stopped at 86493663 ms, generation 7 started at 86493962 ms). A scan from another board listed the network with capability `E` only and no RSN element. That BSS stays up: in a2 the next `BSS stopped` comes 11 to 12 s later, at the kit's `ifconfig wlan0 destroy` (`apStarts()` in `tools/hostap-scen.sh`), with a whole second `hostapd` run in between. That second `hostapd` on the same vap printed no wait line and no `BSS started`, 5 of 5 tries with `debug` 0; `ap_bss_failed` stayed 0.
 
 **What `hostapd` does at exit** **[S]** (FreeBSD `releng/15.1`, `contrib/wpa`; `driver_bsd.c` is `src/drivers/driver_bsd.c`). `hostapd_interface_deinit_free()` (`src/ap/hostapd.c` 3421-3439) takes the BSS apart first and the driver last:
 
@@ -95,7 +122,7 @@ A start the firmware refuses is logged and a task moves the vap to INIT (the pat
 
 **Why the second `hostapd` gets no WPA2 BSS** **[S]**: `bsd_init()` takes the interface down only when `IFF_UP` is set (`driver_bsd.c` 1098-1100, 318-319), and it is already clear. `bsd_set_ieee8021x()` sets WPA and authmode and brings the interface up (580-591), but `SIOCSIFFLAGS` with `IFF_UP` starts a vap only from INIT (`ioctl.c` 3624-3635); this one is in RUN, so `IFF_DRV_RUNNING` stays clear. Every later `ENETRESET`, `hostapd`'s element among them, restarts only under `IS_UP_AUTO()`, which needs `IFF_DRV_RUNNING` (`ioctl.c` 62-64, 3580). Nothing restarts, and the open BSS stays on the air while `hostapd` believes it serves WPA2. Whether the down falls inside the window is timing: with `debug` 1 the repeat did start, which fits a down that arrived after the window; the logs on disk do not show it **[U]**.
 
-**The fix** (host-tested, compiled for `mmcbr` and `sdiob` on the Pi 4, **measured on the Pi 4** below): `cywfmApBegin()` asks `cywfmWlApGateRun()` (`driver/cywfm_wlapgate.c`, kernel-independent, `tests/test_wlapcfg4.c`) before every start:
+**The fix** (`0.22.0-t76`: written, host-tested, compiled for `mmcbr` and `sdiob` on the Pi 4; **measured on the Pi 4** in run ap5, below; not run on the Zero 2 W): `cywfmApBegin()` asks `cywfmWlApGateRun()` (`driver/cywfm_wlapgate.c`, kernel-independent, `tests/test_wlapcfg4.c`) before every start:
 
 | Inputs | Answer | Driver |
 | --- | --- | --- |
@@ -107,19 +134,22 @@ A start the firmware refuses is logged and a task moves the vap to INIT (the pat
 
 No tunable: an open network carrying the SSID of a WPA2 network that nobody configured is a bug. The case that changes on purpose is an administrator switching security off on a running access point (`ifconfig wlan0 -wepmode`, or a `hostapd` reload to an open configuration): the BSS stops and stays stopped until `ifconfig wlan0 down` and `up`. An access point brought up open is never held. No new lock (`cywfmApHeld` lives with `cywfmApStarted`, net80211's task only), no sleep under a mutex, one line per held or dropped start.
 
-**Measured on the Pi 4** (`0.22.3-t79`, `mmcbr`, WPA2-PSK, `debug` 0, `ap_up_retry` 0, no client) **[R]**: 5 fresh vaps, each with a first `hostapd` start, its stop, a repeat start and its stop.
+**Measured on the Pi 4, run ap5** (`0.22.0-t76`, `mmcbr`, WPA2-PSK, `debug` 0, no client; logs `pi4-ap5-s2-kit.log`, `pi4-ap5-s2-syslog.txt`) **[R]**: 5 fresh vaps, each with a first `hostapd` start, its stop, a repeat start and its stop.
 
 - First starts 5 of 5, repeat starts 5 of 5. No open BSS after any of the 10 stops (0 of 10). `ap_bss_failed` 0 to 0.
-- At each stop the log has three lines: `BSS stopped`, `BSS not started: wlan0 is not up and running (net80211 dropped its stop)` and `BSS not started: wlan0 to INIT`. `BSS not restarted open` appeared 0 of 10, so only the first row of the table fired, never `HOLD`.
-- The third line is the give-up task's: `cywfmApGiveUpRun()` prints it when the vap is moved to INIT (`driver/cywfm_aptry.c`, read in source). The `DOWN` row runs the task, so the line comes with every `DOWN`.
+- At each of the 10 stops the log has three lines: `BSS stopped`, `BSS not started: wlan0 is not up and running (net80211 dropped its stop)` and `BSS not started: wlan0 to INIT`. `BSS not restarted open` appeared 0 of 10, so only the first row of the table fired, never `HOLD`.
+- The third line is the give-up task's: `cywfmApGiveUpRun()` prints it when the vap is moved to INIT (`driver/cywfm_aptry.c` 113, read in source). The table's `DOWN` row says the task runs, so the line comes with every `DOWN`.
+- With `debug` 1 the runs held 6 and 7 WPA2-PSK starts and no open BSS. The kit's counts were unusable there because the starts took 24 s and 39 s, longer than the kit's 20 s window. The cause of the delay is not measured.
 - The defect itself was measured only on the Zero 2 W (run ap3). On the Pi 4 the log shows the gate stopping the start, not what the module would have done without it.
-- Not run: a client, a scan from another board.
+- Not run: a client, a scan from another board, the Zero 2 W.
 
-**Expected lines at a `hostapd` stop** (the measured set has the third line too): one `BSS stopped`, then zero to two `BSS not restarted open` (one per restart that lands while the interface is up) or one `BSS not started: wlan0 is not up and running` (when net80211 dropped the down), and no `BSS started` with `open`. The next `hostapd` start prints what a first start prints (section 11 of [hostap-test-plan.md](hostap-test-plan.md)) and ends in `BSS started: ..., WPA2-PSK`. An open access point brought up with `ifconfig` alone still starts.
+**Expected lines at a `hostapd` stop after the fix** (the measured set above has the third line too): one `BSS stopped`, then zero to two `BSS not restarted open` (one per restart that lands while the interface is up) or one `BSS not started: wlan0 is not up and running` (when net80211 dropped the down), and no `BSS started` with `open`. The next `hostapd` start prints what a first start prints (section 11 of [hostap-test-plan.md](hostap-test-plan.md)) and ends in `BSS started: ..., WPA2-PSK`.
+
+**Board probe** (done on the Pi 4 without a scan from a second board; the Zero 2 W is open **[U]**): the `starts` row of [hostap-test-plan.md](hostap-test-plan.md), section 11, once with `hw.cywfm.debug` 0 and once with 1, and a scan from a second board started right after each `hostapd` stop. Pass: `repeat 5 of 5`, no `BSS started` line with `open` in the run's syslog, `ap_bss_failed` unchanged, no row of the test network in the scans while `hostapd` is down. An open access point brought up with `ifconfig` alone (rows 1 and 2 of section 3) still starts and joins.
 
 ### 1.6 An interface-up net80211 drops: no BSS after a fresh load
 
-**Measured** on the Zero 2 W as access point, `0.22.1-t77`, `debug` 0, (start 1 of the run) **[R]**. In 1 of 12 first `hostapd` starts after a fresh load the BSS did not start: `radio up at 100201231 ms`, `radio down at 100201285 ms` (54 ms later), `BSS not started: wlan0 is not up and running (net80211 dropped its stop)`, `BSS not started: wlan0 to INIT`, then nothing until the kit stopped `hostapd` after 8 s. `hostapd` printed `AP-ENABLED`; no error reached it. The repeat start on the same vap worked.
+**Measured** on the Zero 2 W as access point, `0.22.1-t77`, `debug` 0, run ap6 (zero-ap6-runs.txt, run a1, start 1, lines 32-35 and 204-216) **[R]**. In 1 of 12 first `hostapd` starts after a fresh load the BSS did not start: `radio up at 100201231 ms`, `radio down at 100201285 ms` (54 ms later), `BSS not started: wlan0 is not up and running (net80211 dropped its stop)`, `BSS not started: wlan0 to INIT`, then nothing until the kit stopped `hostapd` after 8 s. `hostapd` printed `AP-ENABLED`; no error reached it. The repeat start on the same vap worked.
 
 **The mechanism** **[S]** (FreeBSD `releng/15.1`; `proto.c` and `ioctl.c` as in section 1.5, `driver_bsd.c` and `hostapd.c` as `src/drivers/driver_bsd.c` and `src/ap/hostapd.c`):
 
@@ -144,7 +174,7 @@ The race does not need the country task. Any delay of the queued SCAN or of the 
 - (c) Nothing in the driver, only a workaround in the kit: possible (`ifconfig wlan0 down` and `up` after `hostapd` has started), but every user of `hostapd` would need it.
 - (b) **Chosen.** After the vap has entered INIT, the driver checks whether its interface is up but not running and starts it the way the lost ioctl would have. net80211 does the same in `ieee80211_resume_all()`: under the com lock, `!IFNET_IS_UP_RUNNING()` and a flag lead to `ieee80211_start_locked(vap)` (`proto.c` 2176-2190). `ieee80211_start_locked()` is declared in `ieee80211_proto.h` 352 and is not static (`proto.c` 1977). `ieee80211_new_state()` alone would not do: it does not set `IFF_DRV_RUNNING` and does not bring up the parent.
 
-**The change**, behind the loader tunable `hw.cywfm.ap_up_retry` (default 0: nothing is queued and the vap behaves as without it; read at load). `cywfmApEnd()` runs for every move of the hostap vap out of RUN or into INIT, inside net80211's task with the com lock held, and the REINIT pass is one of these moves. With the tunable at 1 it queues a first check on net80211's own task queue (`ieee80211_runtask()`, `cywfmApRetryQueue()`, `driver/cywfm_aptry.c`), so the check runs after that transition. An up that is on its way looks the same for a moment, because `SIOCSIFFLAGS` sets `IFF_UP` before it calls the vap's ioctl, with no lock between (`net/if.c` 2614-2617) **[S]**. So a first check that sees the state only arms a second one, `CYWFM_WL_AP_RETRY_MS` (100 ms) later on `taskqueue_thread`, and only the second starts the vap. Each check holds the vap with `cywfmWlVapHoldAp()` (`cywfmWlSx` shared, then the com lock: the order of the give-up task and of `driver/cywfm_aplive.c`). It reads the vap and asks `cywfmWlApGateRetry()` (`driver/cywfm_wlapgate.c`, host-tested in `tests/test_wlapcfg5.c`):
+**The change** (written, host-tested; kernel side not compiled, not run). `cywfmApEnd()` runs for every move of the hostap vap out of RUN or into INIT, inside net80211's task with the com lock held, and the REINIT pass is one of these moves. It queues a retry check on net80211's own task queue (`ieee80211_runtask()`, `cywfmApRetryQueue()`, `driver/cywfm_aptry.c`), so the check runs after that transition. The check holds the vap with `cywfmWlVapHoldAp()` (`cywfmWlSx` shared, then the com lock: the order of the give-up task and of `driver/cywfm_aplive.c`). It reads the vap and asks `cywfmWlApGateRetry()` (`driver/cywfm_wlapgate.c`, host-tested in `tests/test_wlapcfg5.c`):
 
 | Input | Start again when |
 | --- | --- |
@@ -154,7 +184,7 @@ The race does not need the country task. Any delay of the queued SCAN or of the 
 | `IFF_DRV_RUNNING` | clear |
 | `IEEE80211_FEXT_RESUME` | clear (net80211 resumes a suspended vap itself) |
 
-If all five hold at both checks, the second calls `ieee80211_start_locked()`, adds one to `hw.cywfm.ap_up_retries` and prints one line: `cywfm: ap: wlan0 is up but net80211 dropped its start (the vap was not in INIT): started again from INIT`. The start sets `IFF_DRV_RUNNING`, so the check cannot fire again until a new down clears it. There is no loop, and there are at most as many retries as downs. A check already queued covers the next move too (one `struct task`).
+If all five hold, the check calls `ieee80211_start_locked()`, adds one to `hw.cywfm.ap_up_retries` and prints one line: `cywfm: ap: wlan0 is up but net80211 dropped its start (the vap was not in INIT): started again from INIT`. The start sets `IFF_DRV_RUNNING`, so the check cannot fire again until a new down clears it. There is no loop, and there are at most as many retries as downs. A check already queued covers the next move too (one `struct task`).
 
 What it leaves as it was, as the model in `tests/test_wlapcfg5.c` checks (100 % of the lines and branches of `cywfm_wlapgate.c`):
 
@@ -164,14 +194,9 @@ What it leaves as it was, as the model in `tests/test_wlapcfg5.c` checks (100 % 
 - Unload: `ieee80211_ifdetach()` destroys the vaps first and then frees the task queue, whose thread runs what is still queued before it exits (`subr_taskqueue.c` 827-839). Such a check finds no vap. `cywfmApTryDetach()` has nothing to drain.
 - A down that ends the burst: `IFF_UP` clear, no BSS.
 
-The retry only does what the dropped ioctl would have done. An up whose thread stays preempted between `IFF_UP` and its ioctl for longer than 100 ms is started twice (an extra SCAN, counted as a retry). No new lock, nothing sleeps under a mutex (`ieee80211_start_locked()` only queues the parent task), and there is no log line on the data path.
+No tunable: an interface that the administrator brought up, net80211 marks not running and nothing ever starts is a bug, and the fix only does what the dropped ioctl would have done. No new lock, nothing sleeps under a mutex (`ieee80211_start_locked()` only queues the parent task), and there is no log line on the data path.
 
-**Measured on the Pi 4** (`0.22.3-t79`, `mmcbr`, WPA2-PSK, no client; probe: [hostap-test-plan.md](hostap-test-plan.md), section 12) **[R]**:
-
-- `ap_up_retry` 1 on 3 fresh loads: first starts 15 of 15, repeat starts 15 of 15, an open BSS after a stop 0 of 30. `ap_up_retries` rose 3 times in all; each `started again` line was followed by exactly one `BSS started`, with no double start.
-- An open access point with `ifconfig wlan0 down` and `up` 20 of 20, the counter unchanged. Destroy and unload right after an up: no hang.
-- `ap_up_retry` 0 (default), section 1.5: first starts 5 of 5, repeat 5 of 5. With 0, 5 of 5 first starts passed, so the Pi 4 run shows no lost start that the retry then repaired; with 1 the retry fired 3 times in 15 first starts, and each time the BSS started once.
-- Not run: the Zero 2 W, a client, the retry against a client's `hostapd` join.
+**Board probe [U]**: [hostap-test-plan.md](hostap-test-plan.md), section 12, "Lost up after a fresh load".
 
 ## 2. Stations
 
@@ -192,9 +217,9 @@ Context: the event dispatch task of `cywfm_events.c`, its own thread; the poll t
 9. Open network or static WEP (`F_WPA` clear and authmode not 802.1X): `ieee80211_node_authorize(ni)` (`node.c` 232), as `hostap_auth_open()` does for authmode other than 802.1X **[S]**. WPA: the node stays unauthorised until `MLME_AUTHORIZE`.
 10. `ieee80211_node_join(ni, reassoc ? IEEE80211_FC0_SUBTYPE_REASSOC_RESP : IEEE80211_FC0_SUBTYPE_ASSOC_RESP)` (`node.c` 2780-2860): AID from the bitmap (`ni_associd = aid | 0xc000`, `iv_sta_assoc++`), `node_join_11g`, `ieee80211_node_setuptxparms()`, `ieee80211_ratectl_node_init()`, the response through `ic_send_mgmt` (swallowed), `ieee80211_notify_node_join()` → `RTM_IEEE80211_JOIN` (`REJOIN` for a reassociation) **[S]**. With all AIDs taken it sends the response with `IEEE80211_STATUS_TOOMANY` and leaves the node (2798-2800): the hook kicks the station in the firmware.
 
-**What a join logs.** Two lines, `station joined: aid, stations, security, authorised or waiting` and `join request: rates, element bytes, elements`. Each stays under 126 characters.
+**What a join logs (compiled for `mmcbr` and `sdiob` on the Pi 4 in `0.22.2-t78`, not run).** Two lines, `station joined: aid, stations, security, authorised or waiting` and `join request: rates, element bytes, elements`. Before the split it was one line of up to about 170 characters.
 
-The arm64 kernel buffers `printf()` output in `PRINTF_BUFR_SIZE` 128 bytes (`sys/arm64/conf/std.arm64` 56) and hands out each full buffer at once (`putbuf()` flushes at 2 bytes left or at a newline, `sys/kern/subr_prf.c` 454-475 of releng/15.1). A longer line leaves in pieces, and another thread's line can come between them **[S]**. Measured on the Zero 2 W as access point: 0 of 24 join lines cut. The AID and the station count are at most 2007, so the longest join line is 98 characters and the longest request line 106.
+The arm64 kernel buffers `printf()` output in `PRINTF_BUFR_SIZE` 128 bytes (`sys/arm64/conf/std.arm64` 56) and hands out each full buffer at once (`putbuf()` flushes at 2 bytes left or at a newline, `sys/kern/subr_prf.c` 454-475 of releng/15.1). A longer line leaves in pieces, and another thread's line can come between them **[S]**. Measured: in run ap6 the `hostapd unauthorised a station` line came right after `...waiting for h` in 14 of 14 join lines read, the rest of the join line on a line of its own (zero-ap6-runs.txt). Each line now stays under 126 characters; the AID and the station count are at most 2007, so the longest join line is 98 characters and the longest request line 106.
 
 Not done: `ieee80211_deliver_l2uf()` (the 802.11F layer-2 update frame for bridges) is `static` (`nm`: `t`) **[S]**; a bridge learns the station from its first frame instead. The AID net80211 gives is its own, not the firmware's: `ifconfig wlan0 list sta` shows net80211's **[U]** whether they ever agree.
 
@@ -208,7 +233,7 @@ Not done: `ieee80211_deliver_l2uf()` (the 802.11F layer-2 update frame for bridg
 
 ### 2.4 Authorisation
 
-**`UNAUTHORIZE` at every join.** `hostapd`'s 802.1X state machine enters `DISCONNECTED` for each new station and closes the port there (`setPortUnauthorized()`, `eapol_auth_sm.c` 234 of releng/15.1), which reaches the driver as `MLME_UNAUTHORIZE` (`ieee802_1x_set_authorized()` → `hostapd_set_authorized()`, `ieee802_1x.c` 123; `bsd_set_sta_authorized()`, `driver_bsd.c` 1147-1149) **[S]**. Run ap6 logged it after every WPA2 join. It is expected and says nothing, so `cywfm: ap: hostapd unauthorised a station` is logged only with `hw.cywfm.debug` 1; `authorised` is still logged. Not compiled.
+**`UNAUTHORIZE` at every join.** `hostapd`'s 802.1X state machine enters `DISCONNECTED` for each new station and closes the port there (`setPortUnauthorized()`, `eapol_auth_sm.c` 234 of releng/15.1), which reaches the driver as `MLME_UNAUTHORIZE` (`ieee802_1x_set_authorized()` → `hostapd_set_authorized()`, `ieee802_1x.c` 123; `bsd_set_sta_authorized()`, `driver_bsd.c` 1147-1149) **[S]**. Run ap6 logged it after every WPA2 join (zero-ap6-runs.txt). It is expected and says nothing, so `cywfm: ap: hostapd unauthorised a station` is logged only with `hw.cywfm.debug` 1; `authorised` is still logged. Not compiled.
 
 `MLME_AUTHORIZE`/`UNAUTHORIZE` change only `IEEE80211_NODE_AUTH` and `ni_inact_reload` (`node.c` 232-256, `ioctl.c` 1466-1486); no driver method is called **[S]**. The data path reads the flag (section 4). If the WPA2-PSK board test shows that the firmware wants `SET_SCB_AUTHORIZE` (121) ([hostap-firmware.md](hostap-firmware.md), section 5, **[U]**), the wrapper of `wlanN`'s ioctl handler (the mechanism of `cywfmKeysIoctl()`, run on the Zero 2 W for the 802.11w group key, [net80211-design.md](net80211-design.md) section 9 **[R]**) lets `ieee80211_ioctl()` run first and, on success of an `IEEE80211_IOC_MLME` set with `im_op` `AUTHORIZE` or `UNAUTHORIZE`, queues 121 or 122 for `im_macaddr`. No privilege check of its own: net80211's has passed.
 
@@ -262,7 +287,7 @@ See [hostap-net80211-hostapd.md](hostap-net80211-hostapd.md): every request with
 | --- | --- | --- |
 | `cywfm_wlan.c` | `cywfmWlAttach()` | `IEEE80211_C_HOSTAP`; after `ieee80211_ifattach()` keep `ic_send_mgmt`, set `cywfmWlSendMgmt`; `cywfmApAttach()`, `cywfmApStaAttach()` (detach likewise) |
 | `cywfm_wlan.c` | `cywfmWlVapCreate()` | accept hostap, refuse other addresses, clear `FEXT_INACT` (1.2) |
-| `cywfm_wlan.c` | `cywfmWlNewState()` | hostap: `cywfmIfSetRunning(sc, RUN, false)`, `cywfmApNewState()`; station: unchanged |
+| `cywfm_wlan.c` | `cywfmWlNewState()` | hostap: `cywfmIfSetRunning(sc, RUN, false)`, `cywfmApNewState()`; station: as today |
 | `cywfm_wlan.c` | `cywfmWlTransmit()` | `cywfmApTxAdmit()` for a hostap vap |
 | `cywfm_datapath.c` | `cywfmDataInput()` | hostap vap: `cywfmApInput()` after the header checks |
 | `cywfm_event.h`, `cywfm_event.c` | defines, `cywfmEventName()` | `AUTH_IND` 4, `ASSOC_IND` 8, `REASSOC_IND` 10, `MIC_ERROR` 17, `AP_STARTED` 64, `DFS_AP_STOP` 65, `DFS_AP_RESUME` 66 |
@@ -274,13 +299,13 @@ See [hostap-net80211-hostapd.md](hostap-net80211-hostapd.md): every request with
 
 ### 6.3 Order, each step ending with a build on a board (15.1, 0 warnings) and the host tests at 100 % of the new file
 
-**Open network.** (1) `cywfm_wlap.c` with tests: element walk against crafted and malformed blobs, pass rules, settings for open, channel rule. (2) Event numbers, names, table, mask; AP events only logged. (3) Caps, vap create, newstate branch, BSS start and stop, `ic_send_mgmt` hook that only swallows. Checkpoint: `ifconfig wlan0 create wlandev cywfm0 wlanmode hostap ssid NET46 channel 6 up`, beacon seen from the second board. (4) Join and leave from events, kick queue. (5) Data path. Board test of 7.
+**Open network.** (1) `cywfm_wlap.c` with tests: element walk against crafted and malformed blobs, pass rules, settings for open, channel rule. (2) Event numbers, names, table, mask; AP events only logged. (3) Caps, vap create, newstate branch, BSS start and stop, `ic_send_mgmt` hook that only swallows. Checkpoint: `ifconfig wlan0 create wlandev cywfm0 wlanmode hostap ssid T46 channel 6 up`, beacon seen from the second board. (4) Join and leave from events, kick queue. (5) Data path. Board test of 7.
 
 **WPA2-PSK.** (1) `cywfmWlApConfig()` from `iv_rsn_ie` (WPA2-PSK CCMP only; `wme_bss_disable` per the security file), group key after each start. (2) Authorisation path (only if needed), `WPAIE` read back. (3) Several clients, leave, module reload in AP mode. Build, board test with `hostapd`.
 
 **WEP.** (1) WEP settings, `SET_AUTH` from authmode, keys after `UP`. (2) Build; the WEP test of [net80211-design.md](net80211-design.md), section 8, between two boards (one AP, one client).
 
-**WPA-PSK with TKIP and WPA/WPA2 mixed.** Compiled for `mmcbr` on 15.1 with 0 warnings. Run ([hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10):
+**WPA-PSK with TKIP and WPA/WPA2 mixed.** Compiled for `mmcbr` on 15.1 with 0 warnings. Run on 2026-11-30 ([hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10):
 
 - TKIP only and mixed with TKIP started a BSS. No client joined, and no scan showed a real beacon of the TKIP network.
 - Mixed with CCMP in both elements joined 1 of 1.

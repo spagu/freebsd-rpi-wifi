@@ -32,8 +32,7 @@
 #   -D            hostapd -d or wpa_supplicant -dd into /tmp too (they name
 #                 the network: keep them out of the repository); the hostapd
 #                 log is of this run only: truncated at the start, and named
-#                 /tmp/cywfm-hostap-<tag>-hostapd.log when -g gives a tag;
-#                 -D -D: hostapd -dd, which logs "WPA IE in AssocReq"
+#                 /tmp/cywfm-hostap-<tag>-hostapd.log when -g gives a tag
 #   -y            remove an existing wlan0: the board loses its Wi-Fi link,
 #                 so run from the serial console
 #   -X scenario   a counted exercise instead of the watch (ap: kick, starts,
@@ -75,7 +74,7 @@ set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 usage() {
-	echo "usage: $0 ap|sta|home [-m module [-k]] [-c country] [-s ssid] [-S open|wep|wpa] [-f file | -W variant] [-A open|shared] [-C channel] [-a addr/len] [-p peer] [-t s] [-j n] [-d] [-x n] [-D [-D]] [-y] [-X scenario [-n n]] [-H] [-N] [-w s] [-P pct] [-g tag [-G s]]" >&2
+	echo "usage: $0 ap|sta|home [-m module [-k]] [-c country] [-s ssid] [-S open|wep|wpa] [-f file | -W variant] [-A open|shared] [-C channel] [-a addr/len] [-p peer] [-t s] [-j n] [-d] [-x n] [-D] [-y] [-X scenario [-n n]] [-H] [-N] [-w s] [-P pct] [-g tag [-G s]]" >&2
 	[ -z "${kfile:-}" ] || rm -f "$kfile"
 	exit 64
 }
@@ -92,7 +91,7 @@ while getopts "m:kc:s:S:f:A:C:a:p:t:j:dx:DyX:n:HNW:g:G:w:P:" opt; do
 	s) ssid=$OPTARG ;; S) sec=$OPTARG ;; f) file=$OPTARG ;;
 	A) auth=$OPTARG ;; C) chan=$OPTARG ;; a) addr=$OPTARG ;;
 	p) peer=$OPTARG ;; t) secs=$OPTARG ;; j) joins=$OPTARG ;;
-	d) dhcp=1 ;; x) evdump=$OPTARG ;; D) debug=$((debug + 1)) ;; y) yes=1 ;;
+	d) dhcp=1 ;; x) evdump=$OPTARG ;; D) debug=1 ;; y) yes=1 ;;
 	X) scen=$OPTARG ;; n) count=$OPTARG ;; H) hide=1 ;; N) noSta=1 ;;
 	W) variant=$OPTARG ;; g) tag=$OPTARG ;; G) limit=$OPTARG ;;
 	w) hold=$OPTARG ;; P) pingMin=$OPTARG ;;
@@ -195,7 +194,6 @@ restore() {
 . "$HERE/hostap-guard.sh"
 . "$HERE/hostap-conf.sh"
 . "$HERE/hostap-check.sh"
-. "$HERE/hostap-sup.sh"
 
 if [ "$role" = home ]; then roleHome; exit $?; fi
 [ -z "$variant" ] || confWrite || usage

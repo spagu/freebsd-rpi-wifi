@@ -1,8 +1,8 @@
 # Access point mode: DFS channels (part 2)
 
-How the access point of `cywfm` runs on the 5 GHz channels that need radar detection (DFS: 52-64 and 100-144) on the CYW43455 (Pi 4, Pi 5). Wide channels, chanspecs and the channel table are in the first part, [hostap-wide-dfs.md](hostap-wide-dfs.md), which also defines the marks **[L] [O] [H] [S] [R] [U]**. The Zero 2 W has no 5 GHz band and is not concerned. The code was compiled on the Pi 4 (FreeBSD 15.1, 0 errors, 0 warnings) and **has never run on a board**.
+How the access point of `cywfm` runs on the 5 GHz channels that need radar detection (DFS: 52-64 and 100-144) on the CYW43455 (Pi 4, Pi 5). Wide channels, chanspecs and the channel table are in the first part, [hostap-wide-dfs.md](hostap-wide-dfs.md), which also defines the marks **[L] [O] [H] [S] [R] [U]**. The Zero 2 W has no 5 GHz band and is not concerned. Written on 2026-11-29; the code was compiled on the Pi 4 (FreeBSD 15.1, 0 errors, 0 warnings) and **has never run on a board**.
 
-**Decision (project owner).** Regulatory behaviour belongs to the firmware: the chip's firmware and its regulatory data (CLM) are the certified layer, and Linux `brcmfmac` offloads DFS to the firmware in the same way (section 1). The driver adds no prohibition of its own on top of the firmware, has no switch that turns DFS on or off, and forces nothing past it. It only passes the country (`hw.cywfm.country` or `ifconfig wlan0 country`, as before) and follows what the firmware reports.
+**Decision (project owner, 2026-11-29).** Regulatory behaviour belongs to the firmware: the chip's firmware and its regulatory data (CLM) are the certified layer, and Linux `brcmfmac` offloads DFS to the firmware in the same way (section 1). The driver adds no prohibition of its own on top of the firmware, has no switch that turns DFS on or off, and forces nothing past it. It only passes the country (`hw.cywfm.country` or `ifconfig wlan0 country`, as before) and follows what the firmware reports. An earlier version of this file kept DFS refused until board runs; that is replaced.
 
 ## 1. What the sources say about the firmware
 
