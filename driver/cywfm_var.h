@@ -323,6 +323,7 @@ struct cywfmSoftc {
 	bool		func2Enabled;
 	u_int		downloadMs;	/* code and NVRAM written */
 	u_int		verifyMs;	/* read back and compared, 0 if off */
+	bool		ioQuiet;	/* no per-command debug line: image I/O */
 	u_int		htMs;		/* CPU released until HT clock up */
 	u_int		func2Ms;	/* function 2 enabled until ready */
 

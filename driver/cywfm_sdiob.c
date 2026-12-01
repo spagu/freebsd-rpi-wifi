@@ -115,7 +115,7 @@ SYSCTL_STRING(_hw_cywfm, OID_AUTO, start, CTLFLAG_RD, cywfmSdiob.startText,
     "thread, with the last stage when it ended early");
 
 static int
-cywfmSdiobRwDirect(struct cywfmSoftc *sc __unused, bool write, uint8_t func,
+cywfmSdiobRwDirect(struct cywfmSoftc *sc, bool write, uint8_t func,
     uint32_t addr, uint8_t *data)
 {
 	int error;
@@ -128,7 +128,7 @@ cywfmSdiobRwDirect(struct cywfmSoftc *sc __unused, bool write, uint8_t func,
 	else
 		error = SDIO_READ_DIRECT(cywfmSdiob.sdiobDev, func, addr,
 		    data);
-	if (cywfmDebug)
+	if (cywfmDebug && !sc->ioQuiet)
 		printf("cywfm: CMD52 %s fn %u addr %#x data %#x -> error %d\n",
 		    write ? "write" : "read", func, addr, *data, error);
 	return (error);
@@ -190,7 +190,7 @@ cywfmSdiobRwExtended(struct cywfmSoftc *sc, bool write, uint8_t func,
 		if (incrAddr)
 			addr += piece;
 	}
-	if (cywfmDebug || error != 0)
+	if ((cywfmDebug && !sc->ioQuiet) || error != 0)
 		printf("cywfm: CMD53 %s fn %u addr %#x len %zu: error %d\n",
 		    write ? "write" : "read", func, addr, len, error);
 	if (error == 0 && !write)

@@ -241,11 +241,13 @@ cywfmFwDownload(struct cywfmSoftc *sc)
 
 	sc->downloadMs = sc->verifyMs = 0;
 	start = sbinuptime();
+	sc->ioQuiet = true;
 	error = cywfmBpMemRw(sc, true, lay->codeAddr, __DECONST(void *, code),
 	    lay->codeLen);
 	if (error == 0)
 		error = cywfmBpMemRw(sc, true, lay->nvramAddr, sc->nvram,
 		    lay->nvramLen);
+	sc->ioQuiet = false;
 	if (error != 0) {
 		printf("cywfm: download failed (error %d)\n", error);
 		return (error);
@@ -254,17 +256,26 @@ cywfmFwDownload(struct cywfmSoftc *sc)
 	printf("cywfm: firmware %u bytes at %#x, NVRAM %u bytes at %#x, "
 	    "written in %u ms\n", lay->codeLen, lay->codeAddr, lay->nvramLen,
 	    lay->nvramAddr, sc->downloadMs);
+	if (cywfmDebug)
+		printf("cywfm: image of %u bytes written in about %u commands "
+		    "of up to %u bytes; per-command lines are off during the "
+		    "download and the read-back\n", lay->codeLen +
+		    lay->nvramLen, howmany(lay->codeLen, CYWFM_F1_BLOCK_SIZE) +
+		    howmany(lay->nvramLen, CYWFM_F1_BLOCK_SIZE),
+		    (u_int)CYWFM_F1_BLOCK_SIZE);
 
 	if (!cywfmFwVerify) {
 		printf("cywfm: read-back check off (hw.cywfm.fw_verify=0)\n");
 		return (0);
 	}
 	start = sbinuptime();
+	sc->ioQuiet = true;
 	error = cywfmMemVerify(sc, "firmware", lay->codeAddr, code,
 	    lay->codeLen);
 	if (error == 0)
 		error = cywfmMemVerify(sc, "NVRAM", lay->nvramAddr, sc->nvram,
 		    lay->nvramLen);
+	sc->ioQuiet = false;
 	if (error != 0)
 		return (error);
 	sc->verifyMs = cywfmMsSince(start);
