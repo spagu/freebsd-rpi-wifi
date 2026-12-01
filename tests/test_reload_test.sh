@@ -4,9 +4,13 @@
 # Test of the board-defaults part of tools/reload-test.sh (the tunables
 # CYWFM_CARD_INTR, CYWFM_F2_BLOCK and CYWFM_BUS_HS, CYWFM_TCP, CYWFM_GATE,
 # the "state:" line and the "summary:" block) and of the same three
-# tunables in tools/irqfix-test.sh.  No board: kenv, kldload, kldunload,
-# sysctl and iperf3 are stubs that write what they were asked to do to
-# files in a work directory.
+# tunables in tools/irqfix-test.sh.  Both scripts must leave the kenv
+# values of the three as the operator had them (set to the same value, or
+# still unset), also after a failed load; reload-test.sh keeps its
+# temporary files in a mktemp directory that is gone when it ends.  No
+# board: kenv, kldload, kldunload, sysctl and iperf3 are stubs; kenv keeps
+# a small environment in a file (env), so a value read before the run can
+# be compared with the value after it.
 #
 #   sh tests/test_reload_test.sh
 
@@ -43,8 +47,18 @@ stub() {	# stub name body
 	printf '#!/bin/sh\nS=%s\n%s\n' "$S" "$2" > "$bin/$1"
 	chmod +x "$bin/$1"
 }
-stub kenv 'echo "$*" >> $S/kenv'
-stub kldload 'n=$(cat $S/loads 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/loads
+stub kenv '[ "$#" -gt 0 ] || exit 0
+case $1 in
+-u) echo "$*" >> $S/kenv; echo "kenv $*" >> $S/order
+    grep -v "^$2=" $S/env > $S/env.n; mv $S/env.n $S/env ;;
+*=*) echo "$*" >> $S/kenv; echo "kenv $*" >> $S/order
+    grep -v "^${1%%=*}=" $S/env > $S/env.n; mv $S/env.n $S/env
+    echo "$1" >> $S/env ;;
+*) l=$(grep "^$1=" $S/env) || exit 1; echo "${l#*=}" ;;
+esac
+exit 0'
+stub kldload 'echo kldload >> $S/order
+n=$(cat $S/loads 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/loads
 echo "kldload $*" >> $S/calls
 [ "$n" = "$(cat $S/failat 2>/dev/null)" ] && exit 1; exit 0'
 stub kldunload 'echo kldunload >> $S/calls; exit 0'
@@ -59,7 +73,7 @@ hw.cywfm.tx_drop.bus) echo 0 ;;
 hw.cywfm) ;;
 *) echo 7 ;;
 esac'
-stub iperf3 'f=$S/tx; for a in "$@"; do [ "$a" = -R ] && f=$S/rx; done
+stub iperf3 'ls "$TMPDIR" >> $S/tmpnames; f=$S/tx; for a in "$@"; do [ "$a" = -R ] && f=$S/rx; done
 echo "$*" >> $S/iperf
 l=$(head -1 $f 2>/dev/null)
 if [ -z "$l" ]; then echo "iperf3: error - unable to connect to server" >&2; exit 1; fi
@@ -84,7 +98,7 @@ stub shutdown 'echo shutdown >> $S/calls'
 
 # A PATH with the tools the script needs and no iperf3.
 for t in awk sed grep tr sort tee date dirname cat wc head tail rm mv cp \
-    mkdir sleep basename; do
+    mkdir sleep basename mktemp; do
 	p=$(command -v "$t") && ln -s "$p" "$bare/$t"
 done
 for t in kenv kldload kldunload kldstat sysctl ifconfig route ping service \
@@ -93,8 +107,10 @@ for t in kenv kldload kldunload kldstat sysctl ifconfig route ping service \
 done
 
 reset() {
-	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/failat "$S"/iperf "$S"/tx "$S"/rx
-	: > "$S/kenv"; : > "$S/calls"; : > "$S/tx"; : > "$S/rx"
+	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/failat "$S"/iperf "$S"/tx "$S"/rx \
+	    "$S"/order "$S"/tmpnames
+	: > "$S/kenv"; : > "$S/calls"; : > "$S/tx"; : > "$S/rx"; : > "$S/env"
+	: > "$S/order"; : > "$S/tmpnames"
 }
 queue() {	# queue tx|rx "sender receiver" ...  (one line per iperf3 run)
 	q=$1; shift
@@ -115,9 +131,9 @@ reset
 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
 rc=$?
 same "plain run: exit status 0" "$rc" 0
-same "plain run: kenv -u card_intr every cycle" "$(count "$S/kenv" '-u hw.cywfm.card_intr')" 2
-same "plain run: kenv -u f2_block every cycle" "$(count "$S/kenv" '-u hw.cywfm.f2_block')" 2
-same "plain run: kenv -u bus_hs every cycle" "$(count "$S/kenv" '-u hw.cywfm.bus_hs')" 2
+same "plain run: kenv -u card_intr every cycle and at the end" "$(count "$S/kenv" '-u hw.cywfm.card_intr')" 3
+same "plain run: kenv -u f2_block every cycle and at the end" "$(count "$S/kenv" '-u hw.cywfm.f2_block')" 3
+same "plain run: kenv -u bus_hs every cycle and at the end" "$(count "$S/kenv" '-u hw.cywfm.bus_hs')" 3
 hasNot "plain run: no tunable set" "$S/kenv" 'hw.cywfm.card_intr='
 hasNot "plain run: no f2_block value" "$S/kenv" 'hw.cywfm.f2_block='
 hasNot "plain run: no bus_hs value" "$S/kenv" 'hw.cywfm.bus_hs='
@@ -133,25 +149,25 @@ CYWFM_CARD_INTR=0 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "
 has "CARD_INTR=0: tunable set to 0" "$S/kenv" 'hw.cywfm.card_intr=0'
 has "CARD_INTR=0: f2_block removed" "$S/kenv" '-u hw.cywfm.f2_block'
 has "CARD_INTR=0: bus_hs removed" "$S/kenv" '-u hw.cywfm.bus_hs'
-hasNot "CARD_INTR=0: card_intr not removed" "$S/kenv" '-u hw.cywfm.card_intr'
+same "CARD_INTR=0: card_intr removed only by the restore" "$(count "$S/kenv" '-u hw.cywfm.card_intr')" 1
 has "CARD_INTR=0: state line" "$LOG" 'cycle 1: state:'
 has "CARD_INTR=0: summary" "$LOG" 'summary: loads passed 1 of 1'
 reset
 CYWFM_F2_BLOCK=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
 has "F2_BLOCK=1: tunable set to 1" "$S/kenv" 'hw.cywfm.f2_block=1'
 has "F2_BLOCK=1: card_intr removed" "$S/kenv" '-u hw.cywfm.card_intr'
-hasNot "F2_BLOCK=1: f2_block not removed" "$S/kenv" '-u hw.cywfm.f2_block'
+same "F2_BLOCK=1: f2_block removed only by the restore" "$(count "$S/kenv" '-u hw.cywfm.f2_block')" 1
 reset
 CYWFM_BUS_HS=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
 has "BUS_HS=2: tunable set to 2" "$S/kenv" 'hw.cywfm.bus_hs=2'
-hasNot "BUS_HS=2: bus_hs not removed" "$S/kenv" '-u hw.cywfm.bus_hs'
+same "BUS_HS=2: bus_hs removed only by the restore" "$(count "$S/kenv" '-u hw.cywfm.bus_hs')" 1
 reset
 CYWFM_CARD_INTR=0 CYWFM_F2_BLOCK=0 CYWFM_BUS_HS=0 CYWFM_SYNC=0 CYWFM_STAGE=net80211 \
     sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
 has "control: card_intr 0" "$S/kenv" 'hw.cywfm.card_intr=0'
 has "control: f2_block 0" "$S/kenv" 'hw.cywfm.f2_block=0'
 has "control: bus_hs 0" "$S/kenv" 'hw.cywfm.bus_hs=0'
-hasNot "control: nothing removed" "$S/kenv" '-u hw.cywfm.card_intr'
+same "control: removed only by the restore" "$(count "$S/kenv" '-u hw.cywfm.card_intr')" 1
 
 # --- the state line holds every name --------------------------------------
 for n in card_intr f2_block bus_hs card_intr_active card_intrs card_intr_wakes \
@@ -201,7 +217,7 @@ has "gate run: stage net80211 wanted by default" "$LOG" 'cycle 3: stage net80211
 hasNot "gate run: server not in the log" "$LOG" '192.0.2.9'
 same "gate run: state line every cycle" "$(grep -c 'state:' "$LOG")" 3
 has "gate run: three tunables removed (the defaults)" "$S/kenv" '-u hw.cywfm.bus_hs'
-same "gate run: rate files removed" "$(ls /tmp/cywfm-reload-tcp.* 2>/dev/null | wc -l | tr -d ' ')" 0
+same "gate run: no rate file under a name of the old form" "$(ls /tmp/cywfm-reload-tcp.* 2>/dev/null | wc -l | tr -d ' ')" 0
 
 # --- even count: median of the middle two ---------------------------------
 reset
@@ -250,8 +266,89 @@ has "tunables only: no TCP rates" "$LOG" 'summary: tcp tx Mbit/s: no runs'
 # --- the network of rc.conf comes back with the profile defaults -----------
 reset
 CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_BUS_HS=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
-same "restore: bus_hs removed at the end" "$(tail -n 1 "$S/kenv" | grep -c 'hw.cywfm')" 1
+same "restore: kenv is the last thing before the boot module" "$(tail -n 2 "$S/order" | sed -n 1p | cut -c1-4)" kenv
+same "restore: the boot module is loaded last" "$(tail -n 1 "$S/order")" kldload
 has "restore: card_intr removed" "$S/kenv" '-u hw.cywfm.card_intr'
+
+# --- the operator's kenv values are back after the run ---------------------
+lastOf() {	# lastOf file fixed-text: line number of the last match
+	grep -nF -- "$2" "$1" | tail -n 1 | cut -d: -f1
+}
+before() {	# before "what" a b: a < b (both non-empty)
+	if [ -n "$2" ] && [ -n "$3" ] && [ "$2" -lt "$3" ]; then echo "ok   $1"; else
+		echo "FAIL $1 ($2 / $3)"; fails=$((fails + 1)); fi
+}
+presetEnv() {
+	printf '%s\n' 'hw.cywfm.card_intr=1' 'hw.cywfm.f2_block=0' 'hw.cywfm.other=keep' > "$S/env"
+}
+reset
+presetEnv
+CYWFM_CARD_INTR=0 CYWFM_BUS_HS=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "kenv kept: card_intr is 1 again" "$S/env" 'hw.cywfm.card_intr=1'
+hasNot "kenv kept: card_intr 0 of the run is gone" "$S/env" 'hw.cywfm.card_intr=0'
+has "kenv kept: f2_block (removed during the loads) is 0 again" "$S/env" 'hw.cywfm.f2_block=0'
+hasNot "kenv kept: bus_hs of the run is gone" "$S/env" 'hw.cywfm.bus_hs'
+has "kenv kept: other variables untouched" "$S/env" 'hw.cywfm.other=keep'
+has "kenv kept: the loads did use the run's value" "$S/kenv" 'hw.cywfm.card_intr=0'
+has "kenv kept: the loads had f2_block removed" "$S/kenv" '-u hw.cywfm.f2_block'
+reset
+presetEnv
+CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "plain run: preset card_intr back" "$S/env" 'hw.cywfm.card_intr=1'
+has "plain run: preset f2_block back" "$S/env" 'hw.cywfm.f2_block=0'
+hasNot "plain run: bus_hs, unset before, stays unset" "$S/env" 'hw.cywfm.bus_hs'
+reset
+CYWFM_CARD_INTR=0 CYWFM_F2_BLOCK=1 CYWFM_BUS_HS=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "unset before, set by the run: nothing left in kenv" "$(grep -c 'hw.cywfm.\(card_intr\|f2_block\|bus_hs\)' "$S/env")" 0
+reset
+presetEnv
+echo 1 > "$S/failat"
+CYWFM_CARD_INTR=0 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "kldload failure: exit status 1" "$?" 1
+has "kldload failure: card_intr back" "$S/env" 'hw.cywfm.card_intr=1'
+has "kldload failure: f2_block back" "$S/env" 'hw.cywfm.f2_block=0'
+hasNot "kldload failure: bus_hs stays unset" "$S/env" 'hw.cywfm.bus_hs'
+reset
+presetEnv
+CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "network run: card_intr back" "$S/env" 'hw.cywfm.card_intr=1'
+before "network run: kenv restored before the boot module is loaded" \
+    "$(lastOf "$S/order" 'kenv hw.cywfm.card_intr=1')" "$(lastOf "$S/order" kldload)"
+before "network run: bus_hs unset again before the boot module is loaded" \
+    "$(lastOf "$S/order" 'kenv -u hw.cywfm.bus_hs')" "$(lastOf "$S/order" kldload)"
+
+# --- temporary files: a private mktemp directory, gone after the run -------
+tmpd=$WORK/tmp
+mkdir "$tmpd"
+reset
+queue tx "0 10"
+queue rx "0 5"
+TMPDIR=$tmpd CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+name1=$(head -n 1 "$S/tmpnames")
+case $name1 in
+cywfm-reload.??????) echo "ok   temp: a mktemp name in TMPDIR ($name1 has six random characters)" ;;
+*) echo "FAIL temp: name $name1"; fails=$((fails + 1)) ;;
+esac
+same "temp: directory gone after the run" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
+reset
+queue tx "0 10"
+queue rx "0 5"
+TMPDIR=$tmpd CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+name2=$(head -n 1 "$S/tmpnames")
+if [ -n "$name1" ] && [ "$name1" != "$name2" ]; then echo "ok   temp: the name differs from run to run"; else
+	echo "FAIL temp: names $name1 / $name2"; fails=$((fails + 1)); fi
+reset
+queue tx "0 10"
+echo 1 > "$S/failat"
+TMPDIR=$tmpd CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "temp: directory gone after a failed run" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
+reset
+queue tx "0 10"
+queue rx "0 5"
+TMPDIR=$tmpd CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "temp: directory gone after a network run (ping files)" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
+hasNot "temp: the script builds no name from the process id" "$RT" '$$'
+hasNot "temp: no fixed /tmp name for the TCP rates" "$RT" '/tmp/cywfm-reload-tcp'
 
 # --- irqfix-test.sh: the same three tunables ------------------------------
 IQ=$TOOLS/irqfix-test.sh
@@ -270,6 +367,24 @@ CYWFM_F2_BLOCK=1 CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/
 has "irqfix: f2_block with bus_hs" "$S/kenv" 'hw.cywfm.bus_hs=1'
 has "irqfix: card_intr 0" "$S/kenv" 'hw.cywfm.card_intr=0'
 has "irqfix: f2_block 1" "$S/kenv" 'hw.cywfm.f2_block=1'
+reset
+presetEnv
+CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+has "irqfix kept: card_intr is 1 again" "$S/env" 'hw.cywfm.card_intr=1'
+hasNot "irqfix kept: card_intr 0 of the run is gone" "$S/env" 'hw.cywfm.card_intr=0'
+has "irqfix kept: f2_block is 0 again" "$S/env" 'hw.cywfm.f2_block=0'
+hasNot "irqfix kept: bus_hs, unset before, stays unset" "$S/env" 'hw.cywfm.bus_hs'
+has "irqfix kept: other variables untouched" "$S/env" 'hw.cywfm.other=keep'
+reset
+CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_F2_BLOCK=1 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+same "irqfix: tunables set by the run, none before: none left" "$(grep -c 'hw.cywfm.\(card_intr\|f2_block\|bus_hs\)' "$S/env")" 0
+reset
+presetEnv
+echo 1 > "$S/failat"
+CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 2 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+same "irqfix kldload failure: exit status 1" "$?" 1
+has "irqfix kldload failure: card_intr back" "$S/env" 'hw.cywfm.card_intr=1'
+hasNot "irqfix kldload failure: bus_hs stays unset" "$S/env" 'hw.cywfm.bus_hs'
 
 # --- syntax of the scripts --------------------------------------------------
 PATH=$PATHSAVE

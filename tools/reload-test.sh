@@ -44,10 +44,17 @@
 #
 # Board defaults.  CYWFM_CARD_INTR, CYWFM_F2_BLOCK and CYWFM_BUS_HS set
 # hw.cywfm.card_intr, f2_block and bus_hs (loader tunables) before each
-# load.  One that is not given is removed with kenv -u, so a kenv value
-# left by an earlier run cannot hide what the board profile chooses.  A
-# run with none of them tests the profile defaults; all three at 0 is the
-# control.  CYWFM_TCP=<host> runs iperf3 against that host both ways in
+# load.  One that is not given is removed with kenv -u for the script's
+# own loads, so a kenv value left by an earlier run or set in loader.conf
+# cannot hide what the board profile chooses.  A run with none of them
+# tests the profile defaults (on the Pi 4 that means the card interrupt
+# is on); all three at 0 is the control.  The script reads the kenv value
+# of the three (set or unset) before its first load and puts exactly that
+# back before it restores the boot module, also when a cycle fails or the
+# script is interrupted; the values of the operator's loader.conf are
+# there again when it ends.  The temporary files of the run (TCP rates,
+# ping output) are in a private directory made by mktemp(1) under
+# $TMPDIR (default /tmp), removed when the script exits.  CYWFM_TCP=<host> runs iperf3 against that host both ways in
 # every cycle (CYWFM_TCP_SECS seconds each, default 10; needs CYWFM_NET=1
 # and stage net80211).  CYWFM_GATE=1 is the board gate: it needs
 # CYWFM_TCP and iperf3, implies CYWFM_NET=1 and stage net80211, and
@@ -87,7 +94,6 @@ for tunV in CARD_INTR F2_BLOCK BUS_HS; do
 	eval "tunVal=\${CYWFM_$tunV:-}"
 	[ -z "$tunVal" ] || measure=1
 done
-tcpFile=/tmp/cywfm-reload-tcp.$$
 loadsRun=0
 loadsPassed=0
 tcpBad=0
@@ -107,6 +113,21 @@ if [ -n "$tcpHost" ]; then
 		exit 2
 	fi
 fi
+
+# Private work directory (mktemp, not a name that can be guessed), removed
+# on exit; the kenv values of the three tunables go back first if the
+# script stops before netRestore ran.
+work=$(mktemp -d "${TMPDIR:-/tmp}/cywfm-reload.XXXXXX") || exit 1
+tcpFile=$work/tcp
+tunSaved=0
+tunRestored=0
+
+cleanup() {
+	[ "$tunSaved" = 0 ] || [ "$tunRestored" = 1 ] || restoreTunables
+	rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
 
 # One "join-summary:" line per cycle from the syslog (tools/join-summary.sh).
 if [ -r "$(dirname "$0")/join-summary.sh" ]; then
@@ -141,6 +162,31 @@ setTunables() {
 			kenv -u "hw.cywfm.$tunName" 2>/dev/null
 		fi
 	done
+}
+
+# The kenv value of the three tunables as the operator left it (or unset).
+saveTunables() {
+	for tunV in card_intr f2_block bus_hs; do
+		if tunVal=$(kenv "hw.cywfm.$tunV" 2>/dev/null); then
+			eval "tunHad_$tunV=1; tunKeep_$tunV=\$tunVal"
+		else
+			eval "tunHad_$tunV=0"
+		fi
+	done
+	tunSaved=1
+}
+
+# Exactly what saveTunables read: the value back, or unset again.
+restoreTunables() {
+	for tunV in card_intr f2_block bus_hs; do
+		eval "tunHad=\$tunHad_$tunV; tunVal=\$tunKeep_$tunV"
+		if [ "$tunHad" = 1 ]; then
+			kenv "hw.cywfm.$tunV=$tunVal" >/dev/null
+		else
+			kenv -u "hw.cywfm.$tunV" 2>/dev/null
+		fi
+	done
+	tunRestored=1
 }
 
 # One line per cycle: the tunables read back and the counters of the gate.
@@ -200,8 +246,8 @@ netCycle() {
 	gw=$(route -n get default 2>/dev/null | awk '/gateway:/ {print $2}')
 	step "cycle $i: address after $t s: $(ifconfig wlan0 2>/dev/null | grep -c 'inet '), router ${gw:-none}, $(ifconfig wlan0 2>/dev/null | sed -n 's/.*\(channel [0-9]*\).*/\1/p; s/.*\(status: [a-z]*\).*/\1/p' | tr '\n' ' ')"
 	hold=${CYWFM_HOLD:-30}
-	pings=/tmp/cywfm-reload-ping.$$
-	flood=/tmp/cywfm-reload-flood.$$
+	pings=$work/ping
+	flood=$work/flood
 	: > "$pings"
 	: > "$flood"
 	if [ -n "$gw" ]; then
@@ -246,15 +292,14 @@ netCycle() {
 	rm -f "$pings" "$flood"
 }
 
-# The board on the network again (CYWFM_NET=1), else a restart.
+# The operator's kenv values back, then the board on the network again
+# (CYWFM_NET=1), else a restart.
 netRestore() {
+	restoreTunables
 	[ "${CYWFM_NET:-0}" = 1 ] || return 0
 	pkill -f "ping -q -f" 2>/dev/null
 	kenv -u hw.cywfm.unload_reset 2>/dev/null
 	kenv -u hw.cywfm.debug 2>/dev/null
-	for tunV in card_intr f2_block bus_hs; do
-		kenv -u "hw.cywfm.$tunV" 2>/dev/null
-	done
 	kldstat -q -m cywfm || kldload "$module"
 	hasAddress || service netif start wlan0 >/dev/null 2>&1
 	t=0
@@ -278,6 +323,7 @@ fail() {
 }
 
 : > "$log"
+saveTunables
 [ "$measure" = 0 ] || { : > "$tcpFile.tx"; : > "$tcpFile.rx"; }
 if [ "${CYWFM_NET:-0}" = 1 ] && kldstat -q -m cywfm; then
 	# The module of rc.conf (or of an earlier run) goes first.
