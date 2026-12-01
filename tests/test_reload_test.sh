@@ -1,0 +1,282 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Test of the board-defaults part of tools/reload-test.sh (the tunables
+# CYWFM_CARD_INTR, CYWFM_F2_BLOCK and CYWFM_BUS_HS, CYWFM_TCP, CYWFM_GATE,
+# the "state:" line and the "summary:" block) and of the same three
+# tunables in tools/irqfix-test.sh.  No board: kenv, kldload, kldunload,
+# sysctl and iperf3 are stubs that write what they were asked to do to
+# files in a work directory.
+#
+#   sh tests/test_reload_test.sh
+
+set -u
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+TOOLS=$REPO/tools
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+fails=0
+S=$WORK/state
+bin=$WORK/bin
+bare=$WORK/bare
+mkdir "$S" "$bin" "$bare"
+SHELL_BIN=$(command -v sh)
+CYWFM_SYSLOG=$WORK/syslog
+export CYWFM_SYSLOG
+: > "$CYWFM_SYSLOG"
+
+has() {		# has "what" file "fixed text"
+	if grep -qF -- "$3" "$2"; then echo "ok   $1"; else
+		echo "FAIL $1"; fails=$((fails + 1)); fi
+}
+hasNot() {	# hasNot "what" file "fixed text"
+	if grep -qF -- "$3" "$2"; then echo "FAIL $1"; fails=$((fails + 1))
+	else echo "ok   $1"; fi
+}
+same() {	# same "what" got want
+	if [ "$2" = "$3" ]; then echo "ok   $1"; else
+		echo "FAIL $1 (got $2, expected $3)"; fails=$((fails + 1)); fi
+}
+
+stub() {	# stub name body
+	printf '#!/bin/sh\nS=%s\n%s\n' "$S" "$2" > "$bin/$1"
+	chmod +x "$bin/$1"
+}
+stub kenv 'echo "$*" >> $S/kenv'
+stub kldload 'n=$(cat $S/loads 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/loads
+echo "kldload $*" >> $S/calls
+[ "$n" = "$(cat $S/failat 2>/dev/null)" ] && exit 1; exit 0'
+stub kldunload 'echo kldunload >> $S/calls; exit 0'
+stub kldstat 'exit 1'
+stub sysctl 'for a in "$@"; do last=$a; done
+case $last in
+hw.cywfm.stage) echo "${STUBSTAGE:-net80211}" ;;
+hw.cywfm.version) echo 0.1.0-a ;;
+hw.cywfm.card_intr|hw.cywfm.f2_block|hw.cywfm.bus_hs) echo -1 ;;
+hw.cywfm.bus_hs_why) echo "default speed" ;;
+hw.cywfm.tx_drop.bus) echo 0 ;;
+hw.cywfm) ;;
+*) echo 7 ;;
+esac'
+stub iperf3 'f=$S/tx; for a in "$@"; do [ "$a" = -R ] && f=$S/rx; done
+echo "$*" >> $S/iperf
+l=$(head -1 $f 2>/dev/null)
+if [ -z "$l" ]; then echo "iperf3: error - unable to connect to server" >&2; exit 1; fi
+sed 1d $f > $f.n; mv $f.n $f
+set -- $l
+echo "[  5]   0.00-10.00  sec  50 MBytes  $1 Mbits/sec    0   sender"
+echo "[  5]   0.00-10.04  sec  50 MBytes  $2 Mbits/sec        receiver"'
+stub ifconfig 'case "$*" in
+"wlan0") echo "	inet 192.0.2.2 netmask 0xffffff00" ;;
+esac
+exit 0'
+stub route 'echo "   gateway: 192.0.2.1"'
+stub ping 'echo "5 packets transmitted, 5 packets received, 0.0% packet loss"'
+stub service 'exit 0'
+stub sleep 'exit 0'
+stub sync 'exit 0'
+stub pkill 'exit 0'
+stub fsync 'exit 0'
+stub dmesg 'exit 0'
+stub vmstat 'exit 0'
+stub shutdown 'echo shutdown >> $S/calls'
+
+# A PATH with the tools the script needs and no iperf3.
+for t in awk sed grep tr sort tee date dirname cat wc head tail rm mv cp \
+    mkdir sleep basename; do
+	p=$(command -v "$t") && ln -s "$p" "$bare/$t"
+done
+for t in kenv kldload kldunload kldstat sysctl ifconfig route ping service \
+    sleep sync pkill fsync dmesg vmstat shutdown; do
+	ln -sf "$bin/$t" "$bare/$t"
+done
+
+reset() {
+	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/failat "$S"/iperf "$S"/tx "$S"/rx
+	: > "$S/kenv"; : > "$S/calls"; : > "$S/tx"; : > "$S/rx"
+}
+queue() {	# queue tx|rx "sender receiver" ...  (one line per iperf3 run)
+	q=$1; shift
+	for pair in "$@"; do echo "$pair" >> "$S/$q"; done
+}
+count() {	# count file fixed-line
+	grep -cxF -- "$2" "$1"
+}
+
+PATHSAVE=$PATH
+PATH=$bin:$PATH
+RT=$TOOLS/reload-test.sh
+LOG=$WORK/reload.log
+OUT=$WORK/reload.out
+
+# --- no variable set: the three tunables are removed, nothing else new ---
+reset
+CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+rc=$?
+same "plain run: exit status 0" "$rc" 0
+same "plain run: kenv -u card_intr every cycle" "$(count "$S/kenv" '-u hw.cywfm.card_intr')" 2
+same "plain run: kenv -u f2_block every cycle" "$(count "$S/kenv" '-u hw.cywfm.f2_block')" 2
+same "plain run: kenv -u bus_hs every cycle" "$(count "$S/kenv" '-u hw.cywfm.bus_hs')" 2
+hasNot "plain run: no tunable set" "$S/kenv" 'hw.cywfm.card_intr='
+hasNot "plain run: no f2_block value" "$S/kenv" 'hw.cywfm.f2_block='
+hasNot "plain run: no bus_hs value" "$S/kenv" 'hw.cywfm.bus_hs='
+hasNot "plain run: no state line" "$LOG" 'state:'
+hasNot "plain run: no summary" "$LOG" 'summary: loads'
+has "plain run: end line as before" "$LOG" 'done: 2 cycles'
+has "plain run: stage line as before" "$LOG" 'cycle 1: stage net80211 reset_status 7 vendor 7 device 7 chip 7 rev 7'
+same "plain run: no iperf3 call" "$(wc -l < "$S/calls" | tr -d ' ')" 4
+
+# --- each variable set -------------------------------------------------
+reset
+CYWFM_CARD_INTR=0 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "CARD_INTR=0: tunable set to 0" "$S/kenv" 'hw.cywfm.card_intr=0'
+has "CARD_INTR=0: f2_block removed" "$S/kenv" '-u hw.cywfm.f2_block'
+has "CARD_INTR=0: bus_hs removed" "$S/kenv" '-u hw.cywfm.bus_hs'
+hasNot "CARD_INTR=0: card_intr not removed" "$S/kenv" '-u hw.cywfm.card_intr'
+has "CARD_INTR=0: state line" "$LOG" 'cycle 1: state:'
+has "CARD_INTR=0: summary" "$LOG" 'summary: loads passed 1 of 1'
+reset
+CYWFM_F2_BLOCK=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "F2_BLOCK=1: tunable set to 1" "$S/kenv" 'hw.cywfm.f2_block=1'
+has "F2_BLOCK=1: card_intr removed" "$S/kenv" '-u hw.cywfm.card_intr'
+hasNot "F2_BLOCK=1: f2_block not removed" "$S/kenv" '-u hw.cywfm.f2_block'
+reset
+CYWFM_BUS_HS=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "BUS_HS=2: tunable set to 2" "$S/kenv" 'hw.cywfm.bus_hs=2'
+hasNot "BUS_HS=2: bus_hs not removed" "$S/kenv" '-u hw.cywfm.bus_hs'
+reset
+CYWFM_CARD_INTR=0 CYWFM_F2_BLOCK=0 CYWFM_BUS_HS=0 CYWFM_SYNC=0 CYWFM_STAGE=net80211 \
+    sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "control: card_intr 0" "$S/kenv" 'hw.cywfm.card_intr=0'
+has "control: f2_block 0" "$S/kenv" 'hw.cywfm.f2_block=0'
+has "control: bus_hs 0" "$S/kenv" 'hw.cywfm.bus_hs=0'
+hasNot "control: nothing removed" "$S/kenv" '-u hw.cywfm.card_intr'
+
+# --- the state line holds every name --------------------------------------
+for n in card_intr f2_block bus_hs card_intr_active card_intrs card_intr_wakes \
+    f2_block_max f2_block_cmds bus_hs_set bus_hs_why bus_clock_set \
+    bus_hs_fallbacks flow_stops rx_errors ctl_timeouts tx_drop.bus; do
+	has "state line has $n" "$LOG" " $n="
+done
+has "state line: tunable read back" "$LOG" ' card_intr=-1 f2_block=-1 bus_hs=-1 '
+has "state line: a value with a space is joined" "$LOG" ' bus_hs_why=default_speed '
+same "state line: one per cycle" "$(grep -c 'state:' "$LOG")" 1
+
+# --- gate mode refused ---------------------------------------------------
+reset
+PATH=$bin:$PATHSAVE
+rm -f "$WORK/refused.log"
+CYWFM_GATE=1 CYWFM_SYNC=0 sh "$RT" 1 /nonexistent.ko "$WORK/refused.log" > "$OUT" 2>&1
+same "gate without CYWFM_TCP: exit 2" "$?" 2
+has "gate without CYWFM_TCP: says why" "$OUT" 'CYWFM_GATE=1 needs CYWFM_TCP'
+same "gate without CYWFM_TCP: nothing loaded" "$(wc -c < "$S/calls" | tr -d ' ')" 0
+same "gate without CYWFM_TCP: no kenv call" "$(wc -c < "$S/kenv" | tr -d ' ')" 0
+same "gate without CYWFM_TCP: no log" "$(test -e "$WORK/refused.log" && echo yes || echo no)" no
+PATH=$bare
+CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_SYNC=0 "$SHELL_BIN" "$RT" 1 /nonexistent.ko "$WORK/refused.log" > "$OUT" 2>&1
+same "gate without iperf3: exit 2" "$?" 2
+has "gate without iperf3: says why" "$OUT" 'needs iperf3'
+same "gate without iperf3: nothing loaded" "$(wc -c < "$S/calls" | tr -d ' ')" 0
+PATH=$bin:$PATHSAVE
+CYWFM_TCP=192.0.2.9 CYWFM_SYNC=0 sh "$RT" 1 /nonexistent.ko "$WORK/refused.log" > "$OUT" 2>&1
+same "CYWFM_TCP without CYWFM_NET=1: exit 2" "$?" 2
+has "CYWFM_TCP without CYWFM_NET=1: says why" "$OUT" 'needs CYWFM_NET=1'
+same "CYWFM_TCP without CYWFM_NET=1: nothing loaded" "$(wc -c < "$S/calls" | tr -d ' ')" 0
+
+# --- gate run, odd count: median of three ---------------------------------
+reset
+queue tx "99.9 60.0" "99.9 40.0" "99.9 50.0"
+queue rx "99.9 33.3" "99.9 31.1" "99.9 32.2"
+CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "gate run, 3 cycles: exit status 0" "$?" 0
+has "gate run: loads passed" "$LOG" 'summary: loads passed 3 of 3'
+has "gate run: tx median of an odd count, receiver line used" "$LOG" 'summary: tcp tx Mbit/s: runs 3 median 50.00 lowest 40.00 highest 60.00'
+has "gate run: rx median" "$LOG" 'summary: tcp rx Mbit/s: runs 3 median 32.20 lowest 31.10 highest 33.30'
+has "gate run: rate per cycle" "$LOG" 'cycle 2: tcp tx 40.0 Mbit/s'
+same "gate run: iperf3 both ways each cycle" "$(wc -l < "$S/iperf" | tr -d ' ')" 6
+same "gate run: reverse runs" "$(grep -c -- ' -R' "$S/iperf")" 3
+has "gate run: iperf3 asked for Mbit/s" "$S/iperf" '-f m'
+has "gate run: stage net80211 wanted by default" "$LOG" 'cycle 3: stage net80211'
+hasNot "gate run: server not in the log" "$LOG" '192.0.2.9'
+same "gate run: state line every cycle" "$(grep -c 'state:' "$LOG")" 3
+has "gate run: three tunables removed (the defaults)" "$S/kenv" '-u hw.cywfm.bus_hs'
+same "gate run: rate files removed" "$(ls /tmp/cywfm-reload-tcp.* 2>/dev/null | wc -l | tr -d ' ')" 0
+
+# --- even count: median of the middle two ---------------------------------
+reset
+queue tx "0 10" "0 40" "0 20" "0 30"
+queue rx "0 5" "0 15" "0 25" "0 35"
+CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 4 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "even count: tx median 25" "$LOG" 'summary: tcp tx Mbit/s: runs 4 median 25.00 lowest 10.00 highest 40.00'
+has "even count: rx median 20" "$LOG" 'summary: tcp rx Mbit/s: runs 4 median 20.00 lowest 5.00 highest 35.00'
+reset
+queue tx "0 7.5"
+queue rx "0 8.25"
+CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "one run: median is the run" "$LOG" 'summary: tcp tx Mbit/s: runs 1 median 7.50 lowest 7.50 highest 7.50'
+
+# --- a failing cycle is counted --------------------------------------------
+reset
+queue tx "0 10" "0 20" "0 30"
+queue rx "0 5" "0 15"
+CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "no TCP rate in a cycle: exit status 1" "$?" 1
+has "no TCP rate: named" "$LOG" 'cycle 3: tcp rx: no rate'
+has "no TCP rate: the run goes on to the end" "$LOG" 'done: 3 cycles'
+has "no TCP rate: loads passed" "$LOG" 'summary: loads passed 2 of 3'
+has "no TCP rate: rx runs counted" "$LOG" 'summary: tcp rx Mbit/s: runs 2 median 10.00 lowest 5.00 highest 15.00'
+has "no TCP rate: tx runs counted" "$LOG" 'summary: tcp tx Mbit/s: runs 3 median 20.00'
+reset
+queue tx "0 10" "0 20"
+queue rx "0 5" "0 15"
+echo 2 > "$S/failat"
+CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "kldload failure: exit status 1" "$?" 1
+has "kldload failure: named" "$LOG" 'cycle 2: kldload failed'
+has "kldload failure: loads passed of loads run" "$LOG" 'summary: loads passed 1 of 2'
+has "kldload failure: rates of the first cycle kept" "$LOG" 'summary: tcp tx Mbit/s: runs 1 median 10.00'
+reset
+queue tx "0 10"
+queue rx "0 5"
+STUBSTAGE=ram CYWFM_GATE=1 CYWFM_TCP=192.0.2.9 CYWFM_HOLD=2 CYWFM_SYNC=0 sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "wrong stage: exit status 1" "$?" 1
+has "wrong stage: loads passed of loads run" "$LOG" 'summary: loads passed 0 of 1'
+reset
+STUBSTAGE=ram CYWFM_BUS_HS=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "tunables only, wrong stage: no TCP, counted" "$LOG" 'summary: loads passed 0 of 1'
+has "tunables only: no TCP rates" "$LOG" 'summary: tcp tx Mbit/s: no runs'
+
+# --- the network of rc.conf comes back with the profile defaults -----------
+reset
+CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_BUS_HS=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "restore: bus_hs removed at the end" "$(tail -n 1 "$S/kenv" | grep -c 'hw.cywfm')" 1
+has "restore: card_intr removed" "$S/kenv" '-u hw.cywfm.card_intr'
+
+# --- irqfix-test.sh: the same three tunables ------------------------------
+IQ=$TOOLS/irqfix-test.sh
+reset
+CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+has "irqfix: card_intr removed when not given" "$S/kenv" '-u hw.cywfm.card_intr'
+has "irqfix: f2_block removed when not given" "$S/kenv" '-u hw.cywfm.f2_block'
+has "irqfix: bus_hs removed when not given" "$S/kenv" '-u hw.cywfm.bus_hs'
+hasNot "irqfix: none set when not given" "$S/kenv" 'hw.cywfm.f2_block='
+reset
+CYWFM_F2_BLOCK=1 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+has "irqfix: f2_block alone" "$S/kenv" 'hw.cywfm.f2_block=1'
+has "irqfix: bus_hs still removed" "$S/kenv" '-u hw.cywfm.bus_hs'
+reset
+CYWFM_F2_BLOCK=1 CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+has "irqfix: f2_block with bus_hs" "$S/kenv" 'hw.cywfm.bus_hs=1'
+has "irqfix: card_intr 0" "$S/kenv" 'hw.cywfm.card_intr=0'
+has "irqfix: f2_block 1" "$S/kenv" 'hw.cywfm.f2_block=1'
+
+# --- syntax of the scripts --------------------------------------------------
+PATH=$PATHSAVE
+for f in reload-test.sh irqfix-test.sh; do
+	if sh -n "$TOOLS/$f"; then echo "ok   sh -n $f"; else
+		echo "FAIL sh -n $f"; fails=$((fails + 1)); fi
+done
+
+echo
+if [ "$fails" -eq 0 ]; then echo "all passed"; else echo "$fails failed"; exit 1; fi

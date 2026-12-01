@@ -38,6 +38,7 @@ test:
 	sh tests/test_package.sh
 	sh tests/test_join_count.sh
 	sh tests/test_join_summary.sh
+	sh tests/test_reload_test.sh
 	sh tests/test_fw_counters.sh
 
 coverage:

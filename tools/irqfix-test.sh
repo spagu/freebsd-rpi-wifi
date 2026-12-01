@@ -17,7 +17,10 @@
 #   CYWFM_PINS        hw.cywfm.manage_pins  (default 1)
 #   CYWFM_STOP_AFTER  hw.cywfm.stop_after   (default unset)
 #   CYWFM_DEBUG       hw.cywfm.debug        (default 0)
-#   CYWFM_DWELL       seconds the module stays loaded, polling, with the
+#   CYWFM_CARD_INTR   hw.cywfm.card_intr    (default unset: board profile)
+#   CYWFM_F2_BLOCK    hw.cywfm.f2_block     (default unset: board profile)
+#   CYWFM_BUS_HS      hw.cywfm.bus_hs       (default unset: board profile)
+#   CYWFM_DWELL      seconds the module stays loaded, polling, with the
 #                     writer checked every 2 s (default 2)
 #
 # From stage `poll' on (iteration 5) each cycle also records the frame
@@ -483,7 +486,7 @@ while [ "$i" -le "$cycles" ]; do
 	setenv join_down "${CYWFM_JOIN_DOWN:-1}"
 	setenv leave_disassoc "${CYWFM_LEAVE_DISASSOC:-1}"
 	setenv leave_wait_ms "${CYWFM_LEAVE_WAIT_MS:-0}"
-	for v in JOIN_COUNTERS JOIN_WAIT_MS INIT_SET; do
+	for v in JOIN_COUNTERS JOIN_WAIT_MS INIT_SET CARD_INTR F2_BLOCK BUS_HS; do
 		eval "val=\${CYWFM_$v:-}"
 		name=$(echo "$v" | tr 'A-Z' 'a-z')
 		if [ -n "$val" ]; then
