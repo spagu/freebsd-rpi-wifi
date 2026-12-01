@@ -5,7 +5,7 @@
  */
 
 /*
- * Country claimed at attach (T80), with no kernel dependencies
+ * Country claimed at attach, with no kernel dependencies
  * (tests/test_wlcc.c).  cywfm_country.c copies the claim into
  * net80211's ic_regdomain before ieee80211_ifattach().
  *
@@ -15,16 +15,16 @@
  * That request made the first create after a load rewrite the channel
  * table once for US and once more for a `country` argument.  So:
  *
- *  - hw.cywfm.country set (two characters): as before T80, SKU_DEBUG
- *    (net80211 does not limit, the firmware does) and the letters as
- *    typed; no number;
+ *  - hw.cywfm.country set (two characters): as before the country
+ *    claim, SKU_DEBUG (net80211 does not limit, the firmware does) and
+ *    the letters as typed; no number;
  *  - otherwise the firmware's own country, when regdomain.xml of 15.1
  *    has a number for its two letters: SKU_DEBUG, that ISO 3166 number
  *    (the value of net80211's CTRY_*; ifconfig(8) prints the country
  *    from it) and the letters;
  *  - otherwise (world or vendor codes such as XX, X0, 00, a country
  *    regdomain.xml lacks, or no answer): nothing, ic_regdomain stays 0
- *    and ifconfig(8) sends its default as before T80.
+ *    and ifconfig(8) sends its default as before the country claim.
  *
  * location is ' ' (anywhere), the value ieee80211_regdomain_attach()
  * gives an unclaimed regdomain (ieee80211_regdomain.c 70-73).

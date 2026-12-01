@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm, bus "mmcbr": the host side of the SDIO card interrupt (T55,
- * docs/card-interrupt.md).
+ * cywfm, bus "mmcbr": the host side of the SDIO card interrupt
+ * (docs/card-interrupt.md).
  *
  * Stock sdhci(4) never enables the card interrupt: sdhci_init() leaves
  * SDHCI_INT_CARD_INT out of slot->intmask, and sdhci_generic_intr()

@@ -6,7 +6,7 @@
 
 /*
  * cywfm: the firmware's Bluetooth coexistence mode, read once at load
- * (T59, docs/bt-coex.md).  Read only: the module writes no coexistence
+ * (docs/bt-coex.md).  Read only: the module writes no coexistence
  * setting.  The value is the one the NVRAM file gave the firmware
  * ("btc_mode"); hw.cywfm.btc_mode shows it, or -1 when the firmware
  * did not answer.  A failed read never stops the load.

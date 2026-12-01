@@ -5,7 +5,7 @@
  */
 
 /*
- * Monitor vap M4 (T64d): parse and count the 802.11 frames the firmware
+ * Monitor vap M4: parse and count the 802.11 frames the firmware
  * hands over after SET_MONITOR, in either format; see cywfm_monframe.h.
  * Fields are read byte by byte, so neither byte order nor alignment
  * matters.

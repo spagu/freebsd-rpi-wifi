@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: the switch of the bus to high speed, 50 MHz (T56,
- * docs/bus-high-speed.md), on either bus layer.  It runs after stage
+ * cywfm: the switch of the bus to high speed, 50 MHz
+ * (docs/bus-high-speed.md), on either bus layer.  It runs after stage
  * "chipid", so that a backplane read through the data lines can check
  * the new settings against the chip ID register read at default speed:
  *

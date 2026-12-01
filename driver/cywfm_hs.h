@@ -5,7 +5,7 @@
  */
 
 /*
- * High-speed bus (T56, docs/bus-high-speed.md): the card's bus speed
+ * High-speed bus (docs/bus-high-speed.md): the card's bus speed
  * register and the decision whether to switch.  cywfm_hs.c has no
  * kernel dependencies and is compiled into the host tests (tests/);
  * cywfm_hsbus.c runs the switch on either bus layer, and the host side

@@ -5,13 +5,13 @@
  */
 
 /*
- * cywfm: TKIP Michael failures to net80211 (T62b;
- * docs/hostap-firmware-security.md, section 6).
+ * cywfm: TKIP Michael failures to net80211 (docs/hostap-firmware-security.md,
+ * section 6).
  *
  * The firmware checks the Michael MIC itself and reports a failure with
  * event MIC_ERROR (17); cywfmEventMic() (cywfm_event.c, host tested)
  * turns it into the source and destination net80211 wants.  Here the
- * event goes to the vap of its interface (slot, by bsscfg: T54) and on
+ * event goes to the vap of its interface (slot, by bsscfg: multi-vap) and on
  * to ieee80211_notify_michael_failure(), which counts it in the vap's
  * is_rx_tkipmic and sends RTM_IEEE80211_MICHAEL on the routing socket.
  * wpa_supplicant (station) and hostapd (access point) take it from

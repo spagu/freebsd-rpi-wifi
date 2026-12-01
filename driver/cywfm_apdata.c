@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: access point mode, the data path of a hostap vap (T46, T47;
- * docs/hostap-net80211.md, sections 4.1 and 4.2).
+ * cywfm: access point mode, the data path of a hostap vap
+ * (docs/hostap-net80211.md, sections 4.1 and 4.2).
  *
  * The firmware hands up 802.3 frames with the station as source and
  * takes 802.3 frames whose destination picks the station; group frames

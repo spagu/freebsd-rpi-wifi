@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: multicast filter of the firmware (iteration 10b, T19b).
+ * cywfm: multicast filter of the firmware (iteration 10b).
  *
  * net80211 calls ic_update_mcast from its task (it may sleep) whenever
  * an interface of the com joins or leaves a group.  cywfmMcastUpdate()

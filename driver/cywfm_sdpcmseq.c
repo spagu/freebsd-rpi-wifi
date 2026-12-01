@@ -129,7 +129,7 @@ seqStep(struct cywfmSdpcmSeq *t)
  * Note the sequence number of a received frame and say how it stands to
  * the ones before it.  The firmware numbers frames when it queues them
  * and lets a control frame pass queued data frames (seen on the Pi Zero
- * 2 W: number 203 before 200 to 202, docs/boards.md, T36).  Such a frame
+ * 2 W: number 203 before 200 to 202, docs/boards.md).  Such a frame
  * is held as early; the numbers before it then arrive in order and the
  * held one is stepped over.  The first frame ahead of its turn is held
  * whatever its channel; while one is held, only a control frame is held

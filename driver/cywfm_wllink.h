@@ -27,7 +27,7 @@
  *   by hand (ignored here).  The firmware applies its regulatory
  *   tables (CLM) to it, so it is the effective limit.
  *
- * Frame counters ("counters" variable, T43c): the flat form of
+ * Frame counters ("counters" variable): the flat form of
  *   versions 6, 7, 8 and 10 (wl_cnt_ver_six_t to wl_cnt_ver_ten_t):
  *   16-bit version at 0, 16-bit length of the whole structure at 2
  *   (740, 744, 804 or 848 bytes), then 32-bit counters from offset 4

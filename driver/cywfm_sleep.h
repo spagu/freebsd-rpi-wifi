@@ -5,7 +5,7 @@
  */
 
 /*
- * Bus sleep (T58, docs/bus-sleep.md) with no kernel dependencies: the
+ * Bus sleep (docs/bus-sleep.md) with no kernel dependencies: the
  * registers of the chip's save/restore engine, the test whether a chip
  * has it (cywfm_srcap.c) and the state machine that decides when the
  * poll thread lets the chip sleep and when it wakes it (cywfm_sleep.c).

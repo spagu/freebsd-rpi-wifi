@@ -6,15 +6,15 @@
 
 /*
  * cywfm: access point mode, the firmware side of a BSS start and stop
- * (T46-T48; docs/hostap-net80211.md, section 1.4;
+ * (docs/hostap-net80211.md, section 1.4;
  * docs/hostap-firmware.md, sections 2 and 3;
  * docs/hostap-firmware-security.md, sections 1 and 3).
  *
  * cywfmApSnapshot() copies the vap under the com lock: SSID, channel
- * and width (T53, cywfm_widechan.c),
- * flags, beacon interval and DTIM, hostapd's RSN element (T47) and WPA
- * element (T62, WPA-PSK and WPA/WPA2 mixed, compiled, never run), the
- * group and WEP keys, the WEP authentication mode (T48).
+ * and width (cywfm_widechan.c),
+ * flags, beacon interval and DTIM, hostapd's RSN element and WPA
+ * element (WPA-PSK and WPA/WPA2 mixed, compiled, never run), the
+ * group and WEP keys, the WEP authentication mode.
  * cywfmApPlan() turns the copy into the ordered steps of
  * cywfmWlApConfig() and logs in one line why a start is refused before
  * any command.  cywfmApRun() sends the steps with the lock dropped, one
@@ -89,7 +89,7 @@ cywfmApSnapshot(struct ieee80211vap *vap, struct cywfmApBssStart *st)
 		return (false);
 	}
 	/*
-	 * T54: also beside a station, whose channel the start takes: with
+	 * Also beside a station, whose channel the start takes: with
 	 * no channel, net80211's restarts (ENETRESET) would scan.
 	 */
 	if (vap->iv_des_chan == IEEE80211_CHAN_ANYC ||
@@ -100,8 +100,8 @@ cywfmApSnapshot(struct ieee80211vap *vap, struct cywfmApBssStart *st)
 	}
 	b->ssidLen = MIN(ni->ni_esslen, CYWFM_WL_SSID_MAX);
 	memcpy(b->ssid, ni->ni_essid, b->ssidLen);
-	cywfmWideApChan(ic, &b->ch, &st->wide);	/* T53: width, centre */
-	cywfmApIfSnap(vap, st);		/* T54: beside a station */
+	cywfmWideApChan(ic, &b->ch, &st->wide);	/* width, centre */
+	cywfmApIfSnap(vap, st);		/* beside a station */
 	b->hidden = (vap->iv_flags & IEEE80211_F_HIDESSID) != 0;
 	b->isolate = (vap->iv_flags & IEEE80211_F_NOBRIDGE) != 0;
 	b->bintval = ic->ic_bintval;
@@ -109,20 +109,20 @@ cywfmApSnapshot(struct ieee80211vap *vap, struct cywfmApBssStart *st)
 	b->privacy = (vap->iv_flags & IEEE80211_F_PRIVACY) != 0;
 	b->wpa1 = (vap->iv_flags & IEEE80211_F_WPA1) != 0;
 	b->wpa2 = (vap->iv_flags & IEEE80211_F_WPA2) != 0;
-	/* T47: the security hostapd wants is only in this element. */
+	/* The security hostapd wants is only in this element. */
 	if (vap->iv_rsn_ie != NULL) {
 		b->rsnIeLen = 2 + (size_t)vap->iv_rsn_ie[1];
 		memcpy(st->rsnIe, vap->iv_rsn_ie, b->rsnIeLen);
 		b->rsnIe = st->rsnIe;
 	}
-	/* T62: WPA-PSK and WPA/WPA2 mixed, net80211's split of APPIE. */
+	/* WPA-PSK and WPA/WPA2 mixed, net80211's split of APPIE. */
 	if (vap->iv_wpa_ie != NULL) {
 		b->wpaIeLen = 2 + (size_t)vap->iv_wpa_ie[1];
 		memcpy(st->wpaIe, vap->iv_wpa_ie, b->wpaIeLen);
 		b->wpaIe = st->wpaIe;
 	}
 	cywfmKeysGroupCopy(vap, false, &st->keys);
-	/* T48: WEP authentication from ifconfig's or hostapd's authmode. */
+	/* WEP authentication from ifconfig's or hostapd's authmode. */
 	b->auth = ni->ni_authmode == IEEE80211_AUTH_SHARED ?
 	    CYWFM_WL_AUTH_SHARED : ni->ni_authmode == IEEE80211_AUTH_AUTO ?
 	    CYWFM_WL_AUTH_AUTO : CYWFM_WL_AUTH_OPEN;
@@ -131,7 +131,7 @@ cywfmApSnapshot(struct ieee80211vap *vap, struct cywfmApBssStart *st)
 	b->secVars = cywfmApSecVars != 0;
 	b->bssidBcast = cywfmApBssidBcast != 0;
 	b->wmeOffAlways = cywfmApWmeOffAlways != 0;
-	b->secondary = st->slot == CYWFM_IF_SECOND;	/* T54 */
+	b->secondary = st->slot == CYWFM_IF_SECOND;	/* multi-vap */
 	return (true);
 }
 
@@ -151,7 +151,7 @@ cywfmApSaveRead(struct cywfmSoftc *sc, struct cywfmApBssStart *st)
 	uint32_t v;
 	size_t i, len;
 
-	/* On the interface of the start; mfp per BSS (T54). */
+	/* On the interface of the start; mfp per BSS. */
 	for (i = 0; i < nitems(names); i++)
 		*vals[i] = cywfmVarGetIntIf(sc, st->ifIdx, i == 3 ? st->bssCfg :
 		    CYWFM_WLIF_PLAIN, names[i], &v) == 0 ? (int64_t)v :
@@ -184,7 +184,7 @@ cywfmApPlan(struct cywfmApBssStart *st)
 	if (cywfmApRegulatory >= 0 &&
 	    st->saved.regulatory != CYWFM_WL_AP_UNKNOWN)
 		b->regulatory = cywfmApRegulatory;
-	/* Without it the firmware has nothing to send with (T48). */
+	/* Without it the firmware has nothing to send with. */
 	if (cywfmWlSecOf(b->privacy, b->wpa1, b->wpa2) == CYWFM_WL_SEC_WEP &&
 	    (b->wepTxKey >= CYWFM_WL_WEP_NKEY ||
 	    st->keys.len[b->wepTxKey] == 0)) {
@@ -206,8 +206,8 @@ cywfmApPlan(struct cywfmApBssStart *st)
 		/*
 		 * hostapd brings the vap up before it sets the SSID, and
 		 * sets privacy and the WPA/RSN flags before it delivers the
-		 * element: expected waits, not failures (T74).  Each line
-		 * stays under the 128 bytes of PRINTF_BUFR_SIZE (T78), or
+		 * element: expected waits, not failures.  Each line
+		 * stays under the 128 bytes of PRINTF_BUFR_SIZE, or
 		 * another line can cut it.
 		 */
 		st->waitIe = true;

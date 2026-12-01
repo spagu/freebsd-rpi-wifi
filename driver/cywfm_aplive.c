@@ -9,16 +9,15 @@
  * takes live (docs/hostap-net80211.md 1.2 and 1.4; the decision is
  * cywfmWlApLive(), host tests tests/test_wlaplive.c).
  *
- * `ifconfig wlan0 hidessid` sets IEEE80211_F_HIDESSID and answers
- * ERESTART (net80211 ieee80211_ioctl.c, ieee80211_ioctl_set80211(),
- * IEEE80211_IOC_HIDESSID); ieee80211_ioctl_set80211() hands that to
- * iv_reset while the interface is up and running, and the default,
- * ENETRESET, runs ieee80211_init(): the BSS stops and starts again and
- * the station is gone for about 10 s (measured on the Zero 2 W,
- * 2026-11-30, 0.21.20-t73).  With hw.cywfm.ap_hide_live set,
- * cywfmApReset() answers 0 for that request on a vap in RUN whose BSS
- * runs, and a task sends closednet for it.  Every other request, state
- * or a switch that is off gets what the default iv_reset returned.
+ * `ifconfig wlan0 hidessid` sets IEEE80211_F_HIDESSID and answers ERESTART
+ * (net80211 ieee80211_ioctl.c, ieee80211_ioctl_set80211(),
+ * IEEE80211_IOC_HIDESSID); ieee80211_ioctl_set80211() hands that to iv_reset
+ * while the interface is up and running, and the default, ENETRESET, runs
+ * ieee80211_init(): the BSS stops and starts again and the station is gone for
+ * about 10 s (measured on the Zero 2 W).  With hw.cywfm.ap_hide_live set,
+ * cywfmApReset() answers 0 for that request on a vap in RUN whose BSS runs, and
+ * a task sends closednet for it.  Every other request, state or a switch that
+ * is off gets what the default iv_reset returned.
  *
  * Call context, read in the 15.1 sources (sys/net80211/
  * ieee80211_ioctl.c 3565-3580, ieee80211_ioctl() 3665-3669): a process

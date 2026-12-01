@@ -6,8 +6,8 @@
 
 /*
  * cywfm: before the plan of every access point start, what the firmware
- * lists and marks for its 5 GHz channel (T53, docs/hostap-dfs.md; split
- * from cywfm_apdfs.c in the T53 review).
+ * lists and marks for its 5 GHz channel (docs/hostap-dfs.md; split
+ * from cywfm_apdfs.c in the wide channels review).
  *
  * - The 5 GHz channels must be the firmware's: while net80211's table
  *   holds the module's fixed fallback list (GET_VALID_CHANNELS not

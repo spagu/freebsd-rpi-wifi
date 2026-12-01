@@ -5,8 +5,7 @@
  */
 
 /*
- * cywfm: the group and static WEP keys of a vap, sent again in one go
- * (T40, T47, T48).
+ * cywfm: the group and static WEP keys of a vap, sent again in one go.
  *
  * A station join with WEP (cywfm_assoc.c) and every access point BSS
  * start (cywfm_ap.c) send the vap's keys after UP: net80211 may name
@@ -18,12 +17,12 @@
  * no address, the primary flag on the WEP transmit key and on every
  * group key, as the key task does for one key (cywfm_keys.c).
  * cywfmKeysGroupQueue() hands the same entries to the key task instead,
- * for the second send after an access point start (T46b).
+ * for the second send after an access point start.
  *
  * Key bytes never reach the log; callers clear their copy with
  * explicit_bzero().
  *
- * T62: a TKIP group key of hostapd (WPA-PSK, WPA/WPA2 mixed) is copied
+ * A TKIP group key of hostapd (WPA-PSK, WPA/WPA2 mixed) is copied
  * with its MIC keys and sent unswapped (an access point's order,
  * cywfm_wlkey.h).  Compiled, never run.
  */
@@ -51,11 +50,10 @@
 #define	CYWFM_GKEY_TKIP_LEN	32	/* TKIP: key, then both MIC keys */
 
 /*
- * Copy the keys of the four group slots of vap, com lock held: WEP
- * keys of 13 bytes at most, and unless wepOnly the AES-CCM and TKIP
- * group keys (T62: TKIP with its MIC keys, 32 bytes of wk_key, as
- * cywfmKeyQueue() takes them); the transmit key index and the vap's
- * role too.
+ * Copy the keys of the four group slots of vap, com lock held: WEP keys of 13
+ * bytes at most, and unless wepOnly the AES-CCM and TKIP group keys (WPA-PSK
+ * access point: TKIP with its MIC keys, 32 bytes of wk_key, as cywfmKeyQueue()
+ * takes them); the transmit key index and the vap's role too.
  */
 void
 cywfmKeysGroupCopy(struct ieee80211vap *vap, bool wepOnly,
@@ -118,7 +116,7 @@ cywfmKeysGroupSend(struct cywfmSoftc *sc, const struct cywfmGroupKeys *g,
 	return (cywfmKeysGroupSendIf(sc, 0, CYWFM_WLIF_PLAIN, g, who));
 }
 
-/* cywfmKeysGroupSend() on firmware interface ifIdx for bsscfg bss (T54). */
+/* cywfmKeysGroupSend() on firmware interface ifIdx for bsscfg bss. */
 int
 cywfmKeysGroupSendIf(struct cywfmSoftc *sc, uint8_t ifIdx, int bss,
     const struct cywfmGroupKeys *g, const char *who)
@@ -174,7 +172,7 @@ cywfmKeysGroupQueue(struct ieee80211vap *vap,
 /*
  * After the steps of an access point start (cywfm_ap.c): the group keys
  * again, com lock taken for the copy into g, then queued to the key
- * task (T46b): a key hostapd sets later is queued behind them, so an
+ * task: a key hostapd sets later is queued behind them, so an
  * older copy cannot go out over it.  A key hostapd set after the
  * snapshot went out through the key task somewhere between the steps,
  * so it may be gone; twice is harmless.  net80211's task, com lock not

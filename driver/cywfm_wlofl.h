@@ -5,7 +5,7 @@
  */
 
 /*
- * Offloads of a running station (T61, docs/fw-offloads.md sections
+ * Offloads of a running station (docs/fw-offloads.md sections
  * 2-4): the firmware variables of ARP and neighbour discovery offload,
  * the packet filter and the keep-alive, as plans of variable writes,
  * with no kernel dependencies (tests/test_wlofl.c).  The kernel glue
@@ -114,7 +114,7 @@ enum cywfmWlResult cywfmWlKeepAlive(uint8_t *buf, size_t bufSize,
 	    size_t *outLen);
 uint32_t cywfmWlKeepAliveMs(int tunable);
 
-/* Why the station offloads may run or not (T61b); GO: they may. */
+/* Why the station offloads may run or not; GO: they may. */
 enum cywfmWlOflGate {
 	CYWFM_WL_OFL_G_GO = 0,
 	CYWFM_WL_OFL_G_NOT_RUN,	/* no station vap in RUN */

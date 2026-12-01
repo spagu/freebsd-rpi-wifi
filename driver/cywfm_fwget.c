@@ -14,9 +14,9 @@
  *                longer than the summary holds goes to the log whole
  *                (the word list of "cap" is about 300 bytes)
  *   name/x       as name, and the whole answer in hex in the log, 16
- *                bytes per line with the offset (T43b: "counters")
+ *                bytes per line with the offset ("counters")
  *   name:hex     write up to 64 bytes to the variable; the firmware's
- *                refusal is logged with its status (T42 probes)
+ *                refusal is logged with its status
  *   name+hex     read the variable with input bytes after its name
  *                ("sta_info" + a station's address), answer in hex
  *   number[/len][+hex]  a get command with an answer of len bytes
@@ -25,16 +25,16 @@
  * A variable read starts with a buffer of 448 bytes (896 for "counters",
  * so that its read is not refused first and counted); while the firmware
  * answers "buffer too short" (errno 55) it is read again with a buffer
- * twice as long, up to 8192 bytes (T43d: "counters" needs more than one
+ * twice as long, up to 8192 bytes ("counters" needs more than one
  * transfer).  The answer is the whole buffer, zeros after the value.
  *
- * The command form sends only the get commands of cywfmFwProbeGetCmd()
- * and refuses every other number with EPERM; a text it cannot parse
- * gets EINVAL.  "@n" at the end (T54) reads or writes the variable of
- * bsscfg n with the "bsscfg:" prefix on interface 0, or sends the
- * command to firmware interface n; interface_create and
- * interface_remove are refused with EPERM in every form.  The access point tests (docs/hostap-test-plan.md) read
- * through it what the firmware does not report by events.
+ * The command form sends only the get commands of cywfmFwProbeGetCmd() and
+ * refuses every other number with EPERM; a text it cannot parse gets EINVAL.
+ * "@n" at the end reads or writes the variable of bsscfg n with the "bsscfg:"
+ * prefix on interface 0, or sends the command to firmware interface n;
+ * interface_create and interface_remove are refused with EPERM in every form.
+ * The access point tests (docs/hostap-test-plan.md) read through it what the
+ * firmware does not report by events.
  */
 
 #include <sys/param.h>
@@ -197,7 +197,7 @@ cywfmSysctlFwGet(SYSCTL_HANDLER_ARGS)
 		return (res == CYWFM_FWPROBE_NOT_GET ||
 		    res == CYWFM_FWPROBE_REFUSED ? EPERM : EINVAL);
 	}
-	/* No control channel lock before attach, after unload (T29i). */
+	/* No control channel lock before attach, after unload. */
 	error = cywfmLifeEnter();
 	if (error != 0)
 		return (error);

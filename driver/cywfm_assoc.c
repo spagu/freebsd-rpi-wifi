@@ -5,26 +5,24 @@
  */
 
 /*
- * cywfm: association run by the firmware (iteration 10, T19; replaces
+ * cywfm: association run by the firmware (iteration 10; replaces
  * the hw.cywfm.join sysctl of iteration 8).
  *
- * net80211 picks the network (wpa_supplicant's MLME_ASSOC, or its own
- * choice after `ifconfig wlan0 ssid ...`) and moves the vap to AUTH.
- * cywfmAssocNewState(), called from iv_newstate, then sends the join:
- * DOWN, infrastructure mode, authentication type, key
- * management and ciphers, power save (hw.cywfm.pm, default 0: off),
- * the firmware's own roaming off (hw.cywfm.roam_off, default 1: a roam
- * would need a new handshake from wpa_supplicant), the RSN or WPA
- * element of wpa_supplicant for a WPA network, UP, then the "join" variable with SSID, BSSID and the
- * channel of the scan entry (SET_SSID when the firmware refuses it).
- * hw.cywfm.join_down=0 (T20b) drops the DOWN, the infrastructure mode
- * and the UP from every join but the first one after attach, as
- * brcmfmac's connect path does not take the interface down; the rest
- * is set with the radio up.  The infrastructure mode is the one
- * setting the firmware accepts only with the interface down, so it
- * stays together with DOWN and UP, once.  Default 1: DOWN and UP
- * before each join, as before.
- * Two joins are at least 1 s apart: closer ones wedged the firmware in
+ * net80211 picks the network (wpa_supplicant's MLME_ASSOC, or its own choice
+ * after `ifconfig wlan0 ssid ...`) and moves the vap to AUTH.
+ * cywfmAssocNewState(), called from iv_newstate, then sends the join: DOWN,
+ * infrastructure mode, authentication type, key management and ciphers, power
+ * save (hw.cywfm.pm, default 0: off), the firmware's own roaming off
+ * (hw.cywfm.roam_off, default 1: a roam would need a new handshake from
+ * wpa_supplicant), the RSN or WPA element of wpa_supplicant for a WPA network,
+ * UP, then the "join" variable with SSID, BSSID and the channel of the scan
+ * entry (SET_SSID when the firmware refuses it). hw.cywfm.join_down=0 drops the
+ * DOWN, the infrastructure mode and the UP from every join but the first one
+ * after attach, as brcmfmac's connect path does not take the interface down;
+ * the rest is set with the radio up.  The infrastructure mode is the one
+ * setting the firmware accepts only with the interface down, so it stays
+ * together with DOWN and UP, once.  Default 1: DOWN and UP before each join, as
+ * before. Two joins are at least 1 s apart: closer ones wedged the firmware in
  * other drivers.  Leaving AUTH, ASSOC or RUN for anything but RUN sends
  * DISASSOC.
  *
@@ -44,7 +42,7 @@
  * join that has not reached RUN after CYWFM_JOIN_TIMEOUT_MS moves back
  * to SCAN too, as does a join the firmware refused.
  *
- * Static WEP (T40): wsec 1, wpa_auth 0, an empty element (an open join
+ * Static WEP: wsec 1, wpa_auth 0, an empty element (an open join
  * too: it clears the element of an earlier WPA join); the authentication
  * type follows `ifconfig wlan0 authmode` (wpa_supplicant's auth_alg):
  * open system, shared key, or automatic.  After UP and before the join
@@ -172,7 +170,7 @@ static sbintime_t cywfmJoinLast;	/* uptime of the last join */
 static volatile u_int cywfmJoinRefused;	/* the firmware said no */
 static bool cywfmInfraSet;		/* DOWN, infra, UP done since attach */
 /*
- * T78: the "wpaie" of the last join, for the check of the request
+ * The "wpaie" of the last join, for the check of the request
  * after the association.  The join writes it before its "join" command,
  * the event task reads it after the association event that command
  * brings; no lock, like cywfmJoinLast: a join overlapping the check can
@@ -269,7 +267,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 		return (EINVAL);
 	}
 	/*
-	 * T42: the AKM and the 802.11w bits of wpa_supplicant's RSN
+	 * The AKM and the 802.11w bits of wpa_supplicant's RSN
 	 * element.  An SAE element is refused here, not by the firmware.
 	 * With hw.cywfm.mfp=0 wpa_auth stays as before and no "mfp" goes
 	 * out, so a WPA2 join sends what it sent before.
@@ -295,7 +293,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	cywfmJoinDiagBefore(sc);
 	/*
 	 * DOWN, infrastructure mode and UP: see the header comment; beside
-	 * an access point (T54) never, and PM 0, roam_off 1, the access
+	 * an access point never, and PM 0, roam_off 1, the access
 	 * point stopped first on another channel (cywfm_apfollow.c).
 	 */
 	memset(&rin, 0, sizeof(rin));
@@ -380,7 +378,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	if (cywfmMfp != 0)
 		printf("cywfm: join: wpa_auth 0x%x, mfp %u\n", sec.wpaAuth,
 		    mfp);
-	/* T20b: what each join sent; the SSID and BSSID stay out. */
+	/* What each join sent; the SSID and BSSID stay out. */
 	printf("cywfm: join sent: chanspec 0x%04x, ssid length %zu, "
 	    "element length %zu, join_down %d at %ju ms\n",
 	    cywfmWlChanspec(r->join.chan, r->join.band), r->join.ssidLen,
@@ -399,7 +397,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
  * (interface destroyed, module unloaded, wpa_supplicant ended):
  * hw.cywfm.leave_wait_ms holds the caller that long after the command,
  * hw.cywfm.leave_disassoc=0 sends none, so that the access point keeps
- * the station (T43b: joins right after a load).  Every leave is logged
+ * the station (joins right after a load).  Every leave is logged
  * with its time.
  */
 static void
@@ -589,7 +587,7 @@ cywfmAssocFailed(struct ieee80211vap *vap, const struct cywfmEvent *ev)
 }
 
 /*
- * T78: the RSN or WPA element of the request the firmware sent against
+ * The RSN or WPA element of the request the firmware sent against
  * the one the join gave it.  wpa_supplicant puts the given one into
  * message 2 of 4 and never sees the request's (driver_bsd.c), so an
  * access point that compares the two (hostapd) refuses the handshake
@@ -815,7 +813,7 @@ cywfmAssocAttach(struct cywfmSoftc *sc)
 	cywfmInfraSet = false;
 }
 
-/* T43c: hw.cywfm.init_set set the infrastructure mode at start. */
+/* hw.cywfm.init_set set the infrastructure mode at start. */
 void
 cywfmAssocInfraDone(void)
 {

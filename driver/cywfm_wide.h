@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: access point channels wider than 20 MHz (T53, kernel only;
+ * cywfm: access point channels wider than 20 MHz (kernel only;
  * docs/hostap-wide-dfs.md, "wide x" below).
  *
  *   cywfm_wide.c      hw.cywfm.ap_wide, the firmware reads at attach and
@@ -17,7 +17,7 @@
  *
  * With hw.cywfm.ap_wide 0 (the default) nothing here reads from the
  * firmware or changes the com, the table or a vap: the module behaves
- * as 0.18.1, 20 MHz channels only.
+ * as without it, 20 MHz channels only.
  */
 
 #ifndef _CYWFM_WIDE_H_

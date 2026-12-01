@@ -169,8 +169,8 @@ cywfmMmcbrDown(struct cywfmSoftc *sc)
 		 * A chip that keeps its power would go on running the
 		 * firmware without a host; the next load then gets no
 		 * answer to CMD5, and only a restart of the board helps
-		 * (Pi 5, 0.17.1-t30).  Halt its CPU, log the chip state
-		 * and reset what hw.cywfm.unload_reset says (T45).
+		 * (Pi 5).  Halt its CPU, log the chip state
+		 * and reset what hw.cywfm.unload_reset says.
 		 */
 		if ((cywfmKeepPower || !cywfmManagePins ||
 		    sc->boardInfo->fwPins) && sc->cpuOps != NULL &&

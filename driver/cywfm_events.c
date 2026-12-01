@@ -157,7 +157,7 @@ cywfmEvStart(struct cywfmSoftc *sc)
 	mtx_lock(&sc->evMtx);
 	sc->evHead = sc->evCount = 0;
 	sc->evOpen = true;
-	sc->evIfOn = false;		/* until a second interface (T54) */
+	sc->evIfOn = false;		/* until a second interface */
 	mtx_unlock(&sc->evMtx);
 	cywfmFcGuardStart(sc);		/* its recovery runs on this queue */
 	return (0);

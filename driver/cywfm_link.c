@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: link statistics of the station (iteration 11, T20).
+ * cywfm: link statistics of the station (iteration 11).
  *
  * net80211 asks for the signal, the noise floor and the transmit rate
  * of the access point in places that hold its locks (ifconfig,

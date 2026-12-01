@@ -16,7 +16,7 @@
  * not in state RUN is dropped and counted, and so is a packet other
  * than EAPOL before the pairwise key is in the chip (cywfm_ifnet.c).
  * A hostap vap applies the per-station rules of cywfm_apdata.c instead
- * of that port (T46).
+ * of that port.
  *
  * Transmit: after the control slot, up to CYWFM_TX_BOUND packets per
  * poll leave the queue, each only while the gate is open: the chip has
@@ -26,9 +26,9 @@
  * buffer behind the frame headers and freed before the transfer, so a
  * failed transfer loses the packet but no mbuf.  Every packet goes out
  * at priority 0 (best effort) on the firmware interface its queue
- * belongs to (T54: 0, the primary, in a single-interface run).
+ * belongs to (0, the primary, in a single-interface run).
  *
- * T54 (docs/multi-vap.md section 3.3 item 6): a received packet goes to
+ * Multi-vap (docs/multi-vap.md section 3.3 item 6): a received packet goes to
  * the interface entry of its BCDC interface index (sc->ifMap,
  * cywfm_ifstate.c); one on an interface the driver has not is dropped
  * (rx_drop.no_if).  The index of a received packet, and of a sent one,
@@ -39,7 +39,7 @@
  * credit comes back in the header of the next frame.  Packets held by
  * the flow control mask wait the whole interval (hw.cywfm.poll_ms).
  *
- * Monitor probe M3 (T64c, cywfm_mon.c): while hw.cywfm.mon_set has
+ * Monitor probe M3 (cywfm_mon.c): while hw.cywfm.mon_set has
  * sent a value other than 0, cywfmMonRx() looks at each payload first
  * and drops the ones that are not 802.3 for this station; unarmed (and
  * always with hw.cywfm.mon_probe 0) it returns false at once.  The 802.3
@@ -148,13 +148,13 @@ cywfmDataInput(struct cywfmSoftc *sc, const uint8_t *buf, size_t len)
 	bool portOpen;
 	int slot;
 
-	/* Monitor probe M3 (T64c): only while armed, see cywfm_mon.c. */
+	/* Monitor probe M3: only while armed, see cywfm_mon.c. */
 	if (cywfmMonRx(sc, buf, len))
 		return;
 	NET_EPOCH_ENTER(et);
 	res = cywfmDataRxPacket(buf, len, &off, &pktLen, &ifIdx);
 	if (res != CYWFM_DATA_OK) {
-		/* Counted on the primary, as before T54. */
+		/* Counted on the primary, as before multi-vap. */
 		vap = cywfmIfRunningSlot(sc, CYWFM_IF_PRIMARY, &portOpen);
 		ifp = vap != NULL ? vap->iv_ifp : NULL;
 		cywfmDataRxDone(&sc->dataStats, 0, cywfmDataRxDrop(res));
@@ -185,7 +185,7 @@ cywfmDataInput(struct cywfmSoftc *sc, const uint8_t *buf, size_t len)
 		goto out;
 	}
 	/*
-	 * T64d: a monitor vap takes 802.11 frames (cywfm_monvap.c), never
+	 * A monitor vap takes 802.11 frames (cywfm_monvap.c), never
 	 * Ethernet input; what the hook left here is 802.3 for this station.
 	 */
 	if (vap->iv_opmode == IEEE80211_M_MONITOR)

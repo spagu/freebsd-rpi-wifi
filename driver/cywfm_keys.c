@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: keys in the chip (iteration 10, T19).
+ * cywfm: keys in the chip (iteration 10).
  *
  * wpa_supplicant runs the WPA2 handshake and hands the keys to
  * net80211, which calls iv_key_set and iv_key_delete.  The firmware
@@ -21,7 +21,7 @@
  * Once the pairwise key is in the chip, the receive path passes all
  * packets up, not only EAPOL (cywfm_ifnet.c).
  *
- * Static WEP keys (T40; `ifconfig wlan0 wepkey`, or wpa_supplicant
+ * Static WEP keys (`ifconfig wlan0 wepkey`, or wpa_supplicant
  * with key_mgmt=NONE) sit in the four group slots of the vap and take
  * the same path as a group key: index of the slot, no address, the
  * primary flag on the transmit key (iv_def_txkey).  net80211 may set
@@ -32,9 +32,9 @@
  * Key bytes are never logged; debug output names the kind of key, its
  * index and its cipher.  Queue entries are cleared once sent.
  *
- * Not compiled and not run on a board for WEP (T40).
+ * Not compiled and not run on a board for WEP.
  *
- * 802.11w (T42, hw.cywfm.mfp=1, read at load; not run on a board): the
+ * 802.11w (hw.cywfm.mfp=1, read at load; not run on a board): the
  * chip is said to do BIP-CMAC-128 too, so wpa_supplicant negotiates
  * management frame protection.  It installs the IGTK at index 4 or 5,
  * which net80211 of FreeBSD 15 refuses (IEEE80211_WEP_NKID is 4) and
@@ -44,19 +44,19 @@
  * queues them like any other key; everything else goes on to
  * ieee80211_ioctl().  docs/net80211-design.md, section 9.
  *
- * Access point (T47, docs/hostap-net80211.md section 2.4): the same
+ * Access point (docs/hostap-net80211.md section 2.4): the same
  * wrapper is on every hostap vap.  hostapd's pairwise key carries the
  * station's address (wk_macaddr) and takes the path above; its group
  * key is a group slot.  MLME_AUTHORIZE and UNAUTHORIZE call no driver
  * method in net80211, so after ieee80211_ioctl() has taken one the
  * wrapper hands it to cywfmApAuthorize() (cywfm_apkick.c).  The IGTK
- * interception above stays with station vaps.  Since T79 every vap has
+ * interception above stays with station vaps.  Every vap has
  * the wrapper: a `country` request waits there for the country task
  * (docs/hostap-net80211.md 1.2).  An access point on the
- * second interface (T54) sends its keys as "bsscfg:wsec_key" on its own
+ * second interface sends its keys as "bsscfg:wsec_key" on its own
  * interface, with its own key gate and port (cywfmIfTarget()).
  *
- * TKIP (T62): a station's two MIC keys are swapped into the firmware's
+ * TKIP: a station's two MIC keys are swapped into the firmware's
  * order, an access point's go in as hostapd gave them (cywfm_wlkey.h).
  * Compiled for the access point, never run; the station's TKIP path has
  * never met a TKIP network either.
@@ -105,7 +105,7 @@ struct cywfmKeyOp {
 	u_int		index;
 	enum cywfmWlAlgo algo;
 	u_int		slot;		/* interface entry: port and gate */
-	uint8_t		ifIdx;		/* firmware interface (T54) */
+	uint8_t		ifIdx;		/* firmware interface */
 	int		bss;		/* bsscfg prefix, or CYWFM_WLIF_PLAIN */
 };
 
@@ -151,8 +151,8 @@ cywfmKeyPut(struct ieee80211vap *vap, u_int index, enum cywfmWlAlgo algo,
 	int bss;
 
 	/*
-	 * T54: "bsscfg:wsec_key" on the vap's own interface beside slot 0;
-	 * the second interface gone: dropped, success for net80211.
+	 * Multi-vap: "bsscfg:wsec_key" on the vap's own interface beside slot
+	 * 0; the second interface gone: dropped, success for net80211.
 	 */
 	if (!cywfmIfTarget(sc, vap, &slot, &ifIdx, &bss)) {
 		printf("cywfm: key: index %u of a removed interface dropped\n",
@@ -166,7 +166,7 @@ cywfmKeyPut(struct ieee80211vap *vap, u_int index, enum cywfmWlAlgo algo,
 		return (0);
 	}
 	op = &cywfmKeyQ[(cywfmKeyHead + cywfmKeyCount) % CYWFM_KEYQ_LEN];
-	/* T62: hostapd's TKIP MIC halves go in as given (cywfm_wlkey.h). */
+	/* Hostapd's TKIP MIC halves go in as given (cywfm_wlkey.h). */
 	if (cywfmWlKey(op->buf, sizeof(op->buf), index, algo, key,
 	    keyLen, peer, primary, vap->iv_opmode == IEEE80211_M_HOSTAP,
 	    &op->len) != CYWFM_WL_OK) {
@@ -330,15 +330,14 @@ cywfmKeyApMlme(const struct ieee80211req *ireq)
 }
 
 /*
- * The ioctl handler of every wlanN (T79; before: with hw.cywfm.mfp=1 or
- * in hostap mode only).  No lock is held here (ieee80211_ioctl.c
- * 3665-3670), so it may sleep: after a `country` request it waits for
- * the country task (cywfm_country.c), so the request returns to
- * userland with net80211's channel table in its final form.  The
- * ifioctl reference holds the ifnet, not the vap: a destroy or an
- * unload during that wait may free the vap, so the wait comes last and
- * nothing reads the vap after it (review of T80).  The drain uses only
- * the country task, and data is the ioctl's own copy.
+ * The ioctl handler of every wlanN (every vap; before: with hw.cywfm.mfp=1 or
+ * in hostap mode only).  No lock is held here (ieee80211_ioctl.c 3665-3670), so
+ * it may sleep: after a `country` request it waits for the country task
+ * (cywfm_country.c), so the request returns to userland with net80211's channel
+ * table in its final form.  The ifioctl reference holds the ifnet, not the vap:
+ * a destroy or an unload during that wait may free the vap, so the wait comes
+ * last and nothing reads the vap after it (review of the country claim).  The
+ * drain uses only the country task, and data is the ioctl's own copy.
  */
 static int
 cywfmKeysIoctl(if_t ifp, u_long cmd, caddr_t data)

@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: SDIO card interrupt, the part common to both bus layers (T55,
- * docs/card-interrupt.md).
+ * cywfm: SDIO card interrupt, the part common to both bus layers
+ * (docs/card-interrupt.md).
  *
  * With hw.cywfm.card_intr on the chip's in-band interrupt wakes the poll
  * thread; it does nothing else.  The poll thread stays the only one that
@@ -183,7 +183,7 @@ cywfmCardIntrSleep(struct cywfmSoftc *sc, int wait)
 /*
  * Poll thread, sc->pollMtx held: the chip signalled, either before the
  * thread's last wait ended (the round now due comes from a card
- * interrupt) or since then (one is pending).  Bus sleep (T58b) counts
+ * interrupt) or since then (one is pending).  Bus sleep counts
  * this as work, so a sleeping chip is woken at once instead of at the
  * next periodic look.  Always false with hw.cywfm.card_intr 0: nothing
  * sets either flag then.

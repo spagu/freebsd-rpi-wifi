@@ -39,22 +39,21 @@
  *
  * Receive dispatch runs in the poll thread with no lock held; it takes
  * sc->pollMtx only to hand a control answer to the waiting caller, and
- * sc->evMtx, a leaf lock never held with another, only to queue an
- * event (cywfm_events.c).  The card interrupt (cywfm_cardintr.c) takes
- * sc->pollMtx inside the controller's slot lock, so the poll thread
- * takes the slot lock only with no lock held.  sc->txMtx (cywfm_ifnet.c) is a leaf lock
- * too: the poll thread takes it to move a packet out of the transmit
- * queue, also with sc->pollMtx held, and nothing is taken under it.
- * cywfmRecMtx (cywfm_recover.c) is a leaf lock as well: it guards the
- * recovery state (armed, noted, running, cancel, restarts, the fault
- * text), it is never held together with another lock and never across a
- * thread start, cywfmStop(), cywfmStart() or a notification, and it lives
- * as long as the module image, like cywfmLifeSx.  The poll thread takes it
- * only inside cywfmRecoverRequest(), with no other lock held, after the
- * last round and before it clears sc->pollTd.
- * Above all of them, the sysctl handlers hold the lifetime gate
- * (cywfmLifeSx in cywfm.c, T29i) shared, so that these locks exist while
- * they use them; this thread never takes the gate.
+ * sc->evMtx, a leaf lock never held with another, only to queue an event
+ * (cywfm_events.c).  The card interrupt (cywfm_cardintr.c) takes sc->pollMtx
+ * inside the controller's slot lock, so the poll thread takes the slot lock
+ * only with no lock held.  sc->txMtx (cywfm_ifnet.c) is a leaf lock too: the
+ * poll thread takes it to move a packet out of the transmit queue, also with
+ * sc->pollMtx held, and nothing is taken under it. cywfmRecMtx
+ * (cywfm_recover.c) is a leaf lock as well: it guards the recovery state
+ * (armed, noted, running, cancel, restarts, the fault text), it is never held
+ * together with another lock and never across a thread start, cywfmStop(),
+ * cywfmStart() or a notification, and it lives as long as the module image,
+ * like cywfmLifeSx.  The poll thread takes it only inside
+ * cywfmRecoverRequest(), with no other lock held, after the last round and
+ * before it clears sc->pollTd. Above all of them, the sysctl handlers hold the
+ * lifetime gate (cywfmLifeSx in cywfm.c) shared, so that these locks exist
+ * while they use them; this thread never takes the gate.
  *
  * Firmware commands come from other threads (load, sysctl) through
  * cywfmCtlCall(), which fills the control slot and wakes this thread.
@@ -251,7 +250,7 @@ cywfmPollThread(void *arg)
 	while (!sc->pollStop) {
 		mtx_unlock(&sc->pollMtx);
 		start = sbinuptime();
-		/* Bus sleep (T58): wake first, or leave a sleeping chip be. */
+		/* Bus sleep: wake first, or leave a sleeping chip be. */
 		error = cywfmBusSleepBefore(sc);
 		if (error == 0) {
 			error = cywfmPollOnce(sc);
@@ -260,7 +259,7 @@ cywfmPollThread(void *arg)
 			error = 0;
 		sc->pollUs = (u_int)sbttous(sbinuptime() - start);
 		sc->polls++;
-		cywfmCardIntrRearm(sc);		/* no lock held, T55 */
+		cywfmCardIntrRearm(sc);		/* no lock held */
 		fcStallMs = cywfmFcGuardPoll(sc);	/* no lock held */
 		in.pollError = error;
 		in.stuck = cywfmRequestStuck(sc);
@@ -335,7 +334,7 @@ cywfmPollStart(struct cywfmSoftc *sc)
 	/* The bus layer says why not, if not. */
 	if (!sc->bus->pollAllowed(sc))
 		return (EOPNOTSUPP);
-	cywfmBusSleepSetUp(sc);		/* T58; nothing without bus_sleep */
+	cywfmBusSleepSetUp(sc);		/* nothing without bus_sleep */
 	sc->txSeq = 0;
 	sc->txWaits = 0;
 	sc->txWindow = CYWFM_TX_WINDOW_INIT;
@@ -385,7 +384,7 @@ cywfmPollStop(struct cywfmSoftc *sc)
 	while (sc->ctlBusy)
 		(void)msleep(&sc->ctlBusy, &sc->pollMtx, 0, "cywfmpc", 0);
 	mtx_unlock(&sc->pollMtx);
-	cywfmCardIntrStop(sc);		/* the thread is gone, T55 */
+	cywfmCardIntrStop(sc);		/* the thread is gone */
 	/*
 	 * After its wakeup the thread still runs the few instructions up
 	 * to kthread_exit() in this module; give them a tick before the

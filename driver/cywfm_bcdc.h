@@ -52,7 +52,7 @@
  * bytes, as Linux brcmfmac (BRCMF_DCMD_MAXLEN).  A command goes out cut
  * to CYWFM_BCDC_TX_MAX bytes, header included, as brcmfmac sends it
  * (BRCMF_TX_IOCTL_MAX_MSG_SIZE, 1518): the length field still announces
- * the whole buffer, and the firmware answers with all of it (T43d).
+ * the whole buffer, and the firmware answers with all of it.
  */
 #define	CYWFM_BCDC_MSG_MAX	8192
 #define	CYWFM_BCDC_TX_MAX	1518
@@ -79,7 +79,7 @@
 #define	CYWFM_BCDC_CMD_SET_DTIMPRD	78	/* DTIM period, beacons */
 #define	CYWFM_BCDC_CMD_SET_PM		86	/* power save, 0: off */
 #define	CYWFM_BCDC_CMD_GET_MONITOR	107	/* monitor state, 0: off */
-#define	CYWFM_BCDC_CMD_SET_MONITOR	108	/* only cywfm_mon.c (T64c) */
+#define	CYWFM_BCDC_CMD_SET_MONITOR	108	/* only cywfm_mon.c */
 #define	CYWFM_BCDC_CMD_SET_AP		118	/* 1: access point */
 #define	CYWFM_BCDC_CMD_SET_SCB_AUTHORIZE 121	/* 6-byte address */
 #define	CYWFM_BCDC_CMD_SET_SCB_DEAUTHORIZE 122	/* 6-byte address */

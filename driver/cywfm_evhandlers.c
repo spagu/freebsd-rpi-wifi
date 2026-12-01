@@ -12,21 +12,21 @@
  * (cywfm_scan.c); join results, link changes and disconnects are logged
  * and drive the vap state (cywfm_assoc.c).
  *
- * Access point (T46, docs/hostap-firmware.md section 4): the entries
+ * Access point (docs/hostap-firmware.md section 4): the entries
  * marked ap are enabled only while a BSS runs (cywfmEventMaskAp() on
  * top of the station mask, from cywfm_ap.c); with a hostap vap the
  * join, link and leave events go to cywfm_apsta.c instead of the
  * station state machine.  Without a hostap vap the mask and the
  * handling are those of station mode.
  *
- * Second interface (T54, docs/multi-vap.md section 1.2): the IF event
+ * Second interface (docs/multi-vap.md section 1.2): the IF event
  * (54) is in the table but enters the mask only once a second
  * interface was asked for (sc->evIfOn), so that the mask of a
  * single-interface run stays as it was; it is decoded and logged.
  * Every other event goes by its bsscfg (cywfmEvSlot()): the second
  * interface's to the access point code (step 5).
  *
- * TKIP Michael failures (T62b): MIC_ERROR is in the station mask, so it
+ * TKIP Michael failures: MIC_ERROR is in the station mask, so it
  * arrives in both roles, and goes to net80211 for the vap of its slot
  * (cywfm_mic.c).
  */
@@ -51,12 +51,12 @@
 #include "cywfm_var.h"
 #include "cywfm_wlif.h"
 
-#define	CYWFM_EV_TYPES	256	/* event types logged once each (T54) */
+#define	CYWFM_EV_TYPES	256	/* event types logged once each */
 
 /* Event types logged once; event task only; cleared by cywfmInit(). */
 static uint32_t cywfmEvSeen[CYWFM_EV_TYPES / 32];
 
-/* A handler; slot: the interface the event's bsscfg belongs to (T54). */
+/* A handler; slot: the interface the event's bsscfg belongs to. */
 typedef void cywfmEvHandler(struct cywfmSoftc *, const struct cywfmEvQEntry *,
     int);
 
@@ -65,7 +65,7 @@ static cywfmEvHandler cywfmEvAssoc, cywfmEvAp, cywfmEvScanResult,
 
 /*
  * Events the driver handles; ap: only in the mask while a BSS runs;
- * iface: only once a second interface was asked for (T54).
+ * iface: only once a second interface was asked for.
  */
 static const struct {
 	uint32_t	type;
@@ -85,7 +85,7 @@ static const struct {
 	{ CYWFM_E_ROAM, cywfmEvAssoc },
 	{ CYWFM_E_ESCAN_RESULT, cywfmEvScanResult },
 	{ CYWFM_E_SCAN_COMPLETE, cywfmEvScanDone },
-	{ CYWFM_E_MIC_ERROR, cywfmMicEvent },	/* T62b, both roles */
+	{ CYWFM_E_MIC_ERROR, cywfmMicEvent },	/* TKIP MIC, both roles */
 	{ CYWFM_E_AUTH_IND, cywfmEvAp, true },
 	{ CYWFM_E_ASSOC_IND, cywfmEvAp, true },
 	{ CYWFM_E_REASSOC_IND, cywfmEvAp, true },
@@ -93,7 +93,7 @@ static const struct {
 	{ CYWFM_E_AP_STARTED, cywfmEvAp, true },
 	{ CYWFM_E_DFS_AP_STOP, cywfmEvAp, true },
 	{ CYWFM_E_DFS_AP_RESUME, cywfmEvAp, true },
-	{ CYWFM_E_CSA_COMPLETE_IND, cywfmEvAp, true },	/* T53 */
+	{ CYWFM_E_CSA_COMPLETE_IND, cywfmEvAp, true },	/* channel switch */
 	{ CYWFM_E_IF, cywfmEvIf, false, true },
 };
 
@@ -121,7 +121,7 @@ cywfmEvAp(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e,
 
 /*
  * Join results, link changes, disconnects: logged, then to the vap; for
- * a hostap vap, or the second interface's bsscfg (T54), to the access
+ * a hostap vap, or the second interface's bsscfg, to the access
  * point code, which logs them itself.
  */
 static void
@@ -151,7 +151,7 @@ cywfmEvScanResult(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e,
 }
 
 /*
- * A firmware interface was added, removed or changed (T54): decoded and
+ * A firmware interface was added, removed or changed: decoded and
  * logged with every field, for the first board run (probe B1), then
  * handed to a creation or removal that waits for it (cywfm_ifacefw.c).
  */
@@ -177,12 +177,12 @@ cywfmEvIf(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e,
 }
 
 /*
- * The slot an event belongs to, by its bsscfg (T54, docs/multi-vap.md
- * 1.3, as Linux routes by bsscfgidx): the second interface's bsscfg goes
- * to the access point code; -1 drops it, with a log line: a bsscfg
- * other than 0 while a second interface is being created and not mapped
- * yet, or that of a second interface already removed.  Everything else, the IF event and every event of a
- * single-interface run included, belongs to slot 0 as before T54.
+ * The slot an event belongs to, by its bsscfg (docs/multi-vap.md 1.3, as Linux
+ * routes by bsscfgidx): the second interface's bsscfg goes to the access point
+ * code; -1 drops it, with a log line: a bsscfg other than 0 while a second
+ * interface is being created and not mapped yet, or that of a second interface
+ * already removed.  Everything else, the IF event and every event of a
+ * single-interface run included, belongs to slot 0 as before multi-vap.
  */
 static int
 cywfmEvSlot(struct cywfmSoftc *sc, const struct cywfmEvent *ev)
@@ -217,7 +217,7 @@ cywfmEvScanDone(struct cywfmSoftc *sc __unused,
 }
 
 /*
- * T54 step 0 (docs/multi-vap.md section 5): log once per event type the
+ * multi-vap step 0 (docs/multi-vap.md section 5): log once per event type the
  * first event whose interface or BSS configuration index is not 0;
  * nothing is routed by them yet.  Event task only.
  */
@@ -271,7 +271,7 @@ cywfmEvDispatch(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e)
  * Enable exactly the station events of the table, and with ap those of
  * the access point too (cywfmEventMaskAp(), cywfm_ap.c at a BSS start;
  * the station mask again at the stop), and the IF event once
- * sc->evIfOn is set (T54).  The mask the firmware had is read first and
+ * sc->evIfOn is set.  The mask the firmware had is read first and
  * logged by the number of events it enabled.
  */
 int

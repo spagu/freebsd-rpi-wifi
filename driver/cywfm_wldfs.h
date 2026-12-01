@@ -67,7 +67,7 @@ struct cywfmWlDfsStatus {
 enum cywfmWlResult cywfmWlDfsStatus(const uint8_t *buf, size_t len,
 	    struct cywfmWlDfsStatus *st);
 
-/* The fwState of one "dfs_status" read (T53 review): answered, the
+/* The fwState of one "dfs_status" read (wide channels review): answered, the
  * answer's state, CYWFM_WL_DFS_UNKNOWN for one over 6; not answered,
  * CYWFM_WL_DFS_NONE only when the firmware said it does not know the
  * variable (unsupported), else CYWFM_WL_DFS_UNREAD, as for an answer

@@ -5,7 +5,7 @@
  */
 
 /*
- * Access point mode (T46 open, T47 WPA2-PSK with CCMP, T48 static WEP)
+ * Access point mode (open, WPA2-PSK with CCMP, static WEP)
  * with no kernel dependencies, compiled into the kernel module and into
  * the host tests (tests/test_wlap.c).  Two headers, four sources:
  *
@@ -99,7 +99,7 @@ enum cywfmWlApEv {
 	CYWFM_WL_AP_EV_BSS_UP,		/* candidate BSS confirmation: log */
 	CYWFM_WL_AP_EV_BSS_DOWN,	/* start refused, link or radar down */
 	CYWFM_WL_AP_EV_LOG		/* DFS resume: log only (MIC failure:
-					   cywfm_mic.c since T62b) */
+					   cywfm_mic.c with Michael failures) */
 };
 
 /* Which event fields mean success for ASSOC_IND and REASSOC_IND. */
@@ -159,8 +159,8 @@ struct cywfmWlApChan {
  * wide lists the chanspec; every 20 MHz channel of it below 256 and not
  * marked CYWFM_WL_WIDE_NOAP in wide.  The firmware's list decides, the
  * driver has no range rule of its own: radar (DFS) channels are
- * admitted, the firmware runs their availability check (T53,
- * docs/hostap-dfs.md).
+ * admitted, the firmware runs their availability check
+ * (docs/hostap-dfs.md).
  * CYWFM_WL_OK; CYWFM_WL_BAD_CHAN (0, unknown, other band, no 5 GHz,
  * ctl not inside the width, a sub-channel over 255);
  * CYWFM_WL_UNSUPPORTED for 2.4 GHz wider than 20 MHz, a width the

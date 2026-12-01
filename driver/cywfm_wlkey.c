@@ -215,7 +215,7 @@ cywfmWlAkmSae(unsigned akm)
 
 /*
  * The first AKM and the capabilities of an RSN element, with the
- * offset of the capabilities (T78: compared with the element of an
+ * offset of the capabilities (compared with the element of an
  * association request, cywfm_wlreqie.c).  The element may end after
  * any whole field, those left out take the defaults of 802.11-2020
  * 9.4.2.24; a field cut in the middle is an error.  The PMKID list and

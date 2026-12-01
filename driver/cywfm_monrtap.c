@@ -5,7 +5,7 @@
  */
 
 /*
- * Monitor vap M4 (T64d): the receive (and transmit) radiotap header of
+ * Monitor vap M4: the receive (and transmit) radiotap header of
  * the com, as bytes in little-endian order (radiotap.org):
  *
  *   0  version 0       1  pad          2-3  length 16

@@ -6,7 +6,7 @@
 
 /*
  * A station and an access point on one chip: the driver's decisions
- * (T54 steps 4-5).  Contract and the net80211 facts they rest on in
+ * (multi-vap steps 4-5).  Contract and the net80211 facts they rest on in
  * cywfm_wlmvap.h.  No kernel dependencies: tested on the host.
  */
 

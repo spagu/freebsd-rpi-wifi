@@ -48,7 +48,7 @@
 /*
  * A control frame may be longer: an answer of up to 8192 bytes
  * (CYWFM_BCDC_MSG_MAX) after both headers and the BCDC header, with one
- * 512-byte block left for them and for padding (T43d).  It is read in
+ * 512-byte block left for them and for padding.  It is read in
  * transfers of one block, as every frame.
  */
 #define	CYWFM_SDPCM_CTL_MAX_FRAME	(8192 + 512)

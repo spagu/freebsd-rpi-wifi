@@ -6,19 +6,19 @@
 
 /*
  * cywfm: named variables and 32-bit commands over the control channel
- * (iteration 6; split from cywfm_ctl.c in T54).
+ * (iteration 6; split from cywfm_ctl.c for multi-vap).
  *
  * Named variables go through the get and set commands; the firmware's
  * error code comes back as an errno (EOPNOTSUPP for a name it does not
  * know) and in the log with its number.  Every function here may sleep
  * and is called with no lock held.
  *
- * The *If forms (T54, docs/multi-vap.md section 1.3) name the firmware
+ * The *If forms (docs/multi-vap.md section 1.3) name the firmware
  * interface the command goes to and, for a variable, the bsscfg: a
  * bsscfg index of 0 to 15 sends the "bsscfg:" prefix (cywfm_wlif.c),
  * CYWFM_WLIF_PLAIN the plain name.  The plain forms are the *If forms
  * with interface 0 and the plain name, the bytes of every command
- * before T54.
+ * before multi-vap.
  */
 
 #include <sys/param.h>
@@ -147,7 +147,7 @@ cywfmVarGetInt(struct cywfmSoftc *sc, const char *name, uint32_t *val)
 	return (cywfmVarGetIntIf(sc, 0, CYWFM_WLIF_PLAIN, name, val));
 }
 
-/* cywfmVarGetInt() on firmware interface ifIdx for bsscfg bss (T54). */
+/* cywfmVarGetInt() on firmware interface ifIdx for bsscfg bss. */
 int
 cywfmVarGetIntIf(struct cywfmSoftc *sc, uint8_t ifIdx, int bss,
     const char *name, uint32_t *val)
@@ -175,7 +175,7 @@ cywfmVarSetInt(struct cywfmSoftc *sc, const char *name, uint32_t val)
 	return (cywfmVarSetIntIf(sc, 0, CYWFM_WLIF_PLAIN, name, val));
 }
 
-/* cywfmVarSetInt() on firmware interface ifIdx for bsscfg bss (T54). */
+/* cywfmVarSetInt() on firmware interface ifIdx for bsscfg bss. */
 int
 cywfmVarSetIntIf(struct cywfmSoftc *sc, uint8_t ifIdx, int bss,
     const char *name, uint32_t val)
@@ -197,7 +197,7 @@ cywfmCmdSetInt(struct cywfmSoftc *sc, uint32_t cmd, uint32_t val)
 	return (cywfmCmdSetIntIf(sc, 0, cmd, val));
 }
 
-/* cywfmCmdSetInt() on firmware interface ifIdx (T54). */
+/* cywfmCmdSetInt() on firmware interface ifIdx. */
 int
 cywfmCmdSetIntIf(struct cywfmSoftc *sc, uint8_t ifIdx, uint32_t cmd,
     uint32_t val)

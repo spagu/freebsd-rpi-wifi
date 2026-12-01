@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: access point mode, a station joins (T46;
- * docs/hostap-net80211.md, section 2.1; docs/hostap-firmware.md,
+ * cywfm: access point mode, a station joins
+ * (docs/hostap-net80211.md, section 2.1; docs/hostap-firmware.md,
  * section 4).
  *
  * ASSOC_IND or REASSOC_IND the firmware accepted becomes a net80211
@@ -21,12 +21,11 @@
  * is counted with the refused joins; net80211 sent its refusal, which
  * the ic_send_mgmt hook turned into command 201 (cywfm_apkick.c).
  *
- * Context: the event task, vap held.  The com lock is held from the BSS
- * check through the node change, the post-join check and the stale
- * path, so a stop's node reclaim comes wholly before or after a join
- * (T46b); it is dropped only for cywfmApKickNow(), which sleeps.
- * Nothing under it sleeps (cywfm_apsta.c).  Compiled, never run on a
- * board.
+ * Context: the event task, vap held.  The com lock is held from the BSS check
+ * through the node change, the post-join check and the stale path, so a stop's
+ * node reclaim comes wholly before or after a join; it is dropped only for
+ * cywfmApKickNow(), which sleeps.  Nothing under it sleeps (cywfm_apsta.c).
+ * Compiled, never run on a board.
  */
 
 #include <sys/param.h>
@@ -147,8 +146,7 @@ cywfmApJoinStale(struct ieee80211vap *vap, struct ieee80211_node *ni)
  * The join lines: what the node got, then what the request carried.
  * Two lines, each under the 128 bytes of PRINTF_BUFR_SIZE (arm64
  * std.arm64): kernel printf() hands a longer line out in pieces, and
- * another printf() came between them in 14 of 14 join lines of run ap6
- * (T78).
+ * another printf() came between them in 14 of 14 join lines of run ap6.
  */
 static void
 cywfmApJoinLog(struct ieee80211vap *vap, struct ieee80211_node *ni,

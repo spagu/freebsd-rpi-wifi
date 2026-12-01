@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: SDIO card interrupt (T55), the kernel-independent part, so that
+ * cywfm: SDIO card interrupt, the kernel-independent part, so that
  * it can be tested on the host.  Specification: docs/card-interrupt.md.
  *
  * The chip asks for attention by pulling DAT1 low (in-band interrupt)
@@ -53,7 +53,7 @@
 
 /* What hw.cywfm.card_intr gets at the start of polling. */
 enum cywfmIntrMode {
-	CYWFM_INTR_OFF = 0,	/* tunable 0: poll only, as before T55 */
+	CYWFM_INTR_OFF = 0,	/* tunable 0: poll only */
 	CYWFM_INTR_NO_ROUTE,	/* the bus layer has no card interrupt */
 	CYWFM_INTR_ON		/* try: card and host enables */
 };

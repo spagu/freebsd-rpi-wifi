@@ -6,7 +6,7 @@
 
 /*
  * cywfm: the driver's vap, shared by cywfm_wlan.c (create, delete) and
- * cywfm_wlstate.c (the iv_newstate wrapper; T54 step 4).  Kernel only.
+ * cywfm_wlstate.c (the iv_newstate wrapper; multi-vap step 4).  Kernel only.
  */
 
 #ifndef _CYWFM_WLVAP_H_
@@ -24,7 +24,7 @@ struct cywfmVap {
 			    enum ieee80211_state, int);
 	int		(*reset)(struct ieee80211vap *, u_long);
 					/* net80211's iv_reset, AP vap only */
-	u_int		slot;		/* interface entry (T54) */
+	u_int		slot;		/* interface entry */
 	bool		parked;		/* markwaiting() absorbed (step 4) */
 	bool		startDue;	/* AP: INIT -> RUN seen (step 5) */
 	uint8_t		addr[IEEE80211_ADDR_LEN];	/* address at create */

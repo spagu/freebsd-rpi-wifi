@@ -16,7 +16,7 @@
  * RSN element uses the OUI 00-0f-ac, the WPA element 00-50-f2; cipher
  * type 2 is TKIP and 4 CCMP, AKM type 2 PSK, in both.
  *
- * TKIP (T62) is deprecated since 802.11-2012: it is taken only from a
+ * TKIP is deprecated since 802.11-2012: it is taken only from a
  * WPA element or from the RSN element of a mixed WPA/WPA2 network,
  * that is when hostapd.conf asks for WPA (wpa=1 or wpa=3); a WPA2-only
  * network stays CCMP only.  Compiled, never run on a board.
@@ -44,12 +44,12 @@ static const uint8_t cywfmWlApWpaOui[3] = { 0x00, 0x50, 0xf2 };
 /* What one element may name. */
 struct cywfmWlApRule {
 	const uint8_t	*oui;
-	bool		tkip;		/* TKIP admitted (T62) */
+	bool		tkip;		/* TKIP admitted */
 	uint32_t	defGroup;	/* wsec bit of an absent group suite */
 	uint32_t	defPair;	/* ... of an absent pairwise list */
 };
 
-/* What one element names (T73 added the pairwise bits). */
+/* What one element names (including the pairwise bits). */
 struct cywfmWlApElem {
 	uint32_t	wsec;		/* group and pairwise bits */
 	uint32_t	group;		/* the group cipher's bit */
@@ -178,7 +178,7 @@ cywfmWlApRsn(const uint8_t *ie, size_t len, bool tkip,
 	return (cywfmWlApBody(ie + 2, ie + 2 + ie[1], &r, e));
 }
 
-/* hostapd's WPA element (T62): TKIP is WPA 1.0's default cipher. */
+/* hostapd's WPA element: TKIP is WPA 1.0's default cipher. */
 static enum cywfmWlResult
 cywfmWlApWpa(const uint8_t *ie, size_t len, struct cywfmWlApElem *e)
 {
@@ -221,7 +221,7 @@ cywfmWlApPairOk(const struct cywfmWlApElem *wpa,
 	    (wpa->wsec | rsn->wsec) == wpa->pair);
 }
 
-/* WPA-PSK and WPA/WPA2 mixed, *sec set up for WPA or WPA2 (T62). */
+/* WPA-PSK and WPA/WPA2 mixed, *sec set up for WPA or WPA2. */
 static enum cywfmWlResult
 cywfmWlApWpaSec(const struct cywfmWlApBss *bss, struct cywfmWlApSec *sec)
 {
@@ -243,7 +243,7 @@ cywfmWlApWpaSec(const struct cywfmWlApBss *bss, struct cywfmWlApSec *sec)
 		/* One group key for both elements. */
 		if (mixed && wpa.group != rsn.group)
 			return (CYWFM_WL_UNSUPPORTED);
-		/* T73: the firmware cannot list two different pairwise lists. */
+		/* The firmware cannot list two different pairwise lists. */
 		if (mixed && !cywfmWlApPairOk(&wpa, &rsn))
 			return (CYWFM_WL_PAIR_DIFF);
 		sec->wmeBssDisable = bss->wmeOffAlways ||

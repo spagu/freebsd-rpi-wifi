@@ -93,7 +93,7 @@ cywfmIrqRead4(device_t dev, struct sdhci_slot *slot, bus_size_t off)
 		shown = cywfmIrqFilterStatus(val, slot->intmask);
 		if (shown != val)
 			atomic_add_int(&cywfmIrqHidden, 1);
-		val = cywfmCardHostStatus(dev, slot, shown);	/* T55 */
+		val = cywfmCardHostStatus(dev, slot, shown);
 	}
 	atomic_subtract_int(&cywfmIrqInFlight, 1);
 	return (val);

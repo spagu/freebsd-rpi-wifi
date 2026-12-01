@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: access point mode, firmware commands for one station (T46,
- * T47; docs/hostap-net80211.md, sections 1.3, 2.3 and 2.4): removal
+ * cywfm: access point mode, firmware commands for one station
+ * (docs/hostap-net80211.md, sections 1.3, 2.3 and 2.4): removal
  * (201) and, behind hw.cywfm.ap_scb_authorize, authorisation (121, 122).
  *
  * net80211 removes a station by sending it a deauthentication or a
@@ -130,7 +130,7 @@ cywfmApKick(const uint8_t *addr, uint16_t reason)
  * hostapd closes the port of every station that joins (its 802.1X
  * state machine starts in DISCONNECTED, eapol_auth_sm.c), so the
  * unauthorised line comes with every join: logged with hw.cywfm.debug
- * only (T78).
+ * only.
  */
 void
 cywfmApAuthorize(const uint8_t *addr, bool on)
@@ -160,7 +160,7 @@ cywfmApCmdSend(struct cywfmSoftc *sc, const struct cywfmApCmd *c)
 		    &len);
 	else
 		res = cywfmWlApScbAddr(buf, sizeof(buf), c->addr, &len);
-	/* T54: on the access point's interface, 0 when it is alone. */
+	/* On the access point's interface, 0 when it is alone. */
 	error = res != CYWFM_WL_OK ? EINVAL : cywfmCtlCallIf(sc, cywfmApLocIf(),
 	    c->cmd, true, buf, len, len, NULL, 0, NULL, &status);
 	if (c->cmd == CYWFM_BCDC_CMD_SCB_DEAUTH_REASON)

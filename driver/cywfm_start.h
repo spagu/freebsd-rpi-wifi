@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: the start thread of bus "sdiob" (T29d) and the lifetime of the
- * softc's locks (T29i), their decisions without kernel dependencies, so
+ * cywfm: the start thread of bus "sdiob" and the lifetime of the
+ * softc's locks, their decisions without kernel dependencies, so
  * that they can be tested on the host.
  *
  * On "sdiob" the attach returns at once and the chip bring-up
@@ -18,9 +18,9 @@
  * time keeps the module loaded (EBUSY) instead of unloading code it
  * runs.  hw.cywfm.start reports the thread's state.  A thread inside
  * the firmware file read (firmware_get(), which a kldunload's kernel
- * linker lock blocks) gets a shorter wait (T29j).
+ * linker lock blocks) gets a shorter wait.
  *
- * The lifetime of the softc's locks (T29i), on both buses: they exist
+ * The lifetime of the softc's locks, on both buses: they exist
  * from cywfmInit() to the end of cywfmStop().  Entry points from outside
  * the bring-up (sysctl handlers) pass a gate that refuses them with
  * ENXIO in any other state, and from the start of cywfmStop() on; the

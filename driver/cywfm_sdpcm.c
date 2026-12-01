@@ -137,7 +137,7 @@ cywfmSdpcmBuild(uint8_t *buf, size_t bufSize, uint8_t seq, uint8_t chan,
  * a block size, a frame longer than one block in whole blocks.  The
  * padding follows the frame; the length in the header stays the real
  * one.  Receive uses whole words too (block size 0): a read that ends
- * inside a word returned wrong last bytes on the machine (T19).
+ * inside a word returned wrong last bytes on the machine.
  */
 size_t
 cywfmSdpcmXferLen(size_t frameLen, size_t blockSize)

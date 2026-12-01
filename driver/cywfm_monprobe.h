@@ -5,7 +5,7 @@
  */
 
 /*
- * Monitor probe M3 (T64c, docs/monitor-mode.md): the rules of the
+ * Monitor probe M3 (docs/monitor-mode.md): the rules of the
  * hw.cywfm.mon_set control and the classes of data channel frames it
  * counts while command 108 (SET_MONITOR) may be on.  Kernel-independent,
  * so the host tests reach it (tests/test_monprobe.c); the sysctls, the

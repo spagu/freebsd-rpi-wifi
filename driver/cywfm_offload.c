@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: when the station offloads run (T61, docs/fw-offloads.md).
+ * cywfm: when the station offloads run (docs/fw-offloads.md).
  *
  * Four loader tunables, all 0 by default, and then the module sends
  * nothing new: arp_offload, nd_offload, pkt_filter (0 or 1) and
@@ -20,9 +20,9 @@
  *   - again after a second while an IPv6 address of the vap is still
  *     tentative (duplicate address detection), up to ten times,
  *   - at an access point's BSS start and at the end of its stop
- *     (cywfmOffloadAp(), T61b), and
+ *     (cywfmOffloadAp()), and
  *   - when net80211 switches the promiscuous mode (ic_update_promisc,
- *     cywfmOffloadPromisc(), T61b).
+ *     cywfmOffloadPromisc()).
  * The gate cywfmWlOflGateOf() (cywfm_wlofl.c) says whether the offloads
  * may run: a station in RUN, no access point start in hand, the
  * interface not promiscuous.  Then the task collects the vap's
@@ -30,7 +30,7 @@
  * cywfmOflApply() (cywfm_offloadfw.c); otherwise it hands "nothing",
  * which switches off whatever was on.
  *
- * One owner of arp_ol, arpoe and ndoe at a time (T61b): between an
+ * One owner of arp_ol, arpoe and ndoe at a time: between an
  * access point's start and the end of its stop they belong to the
  * access point plans (cywfm_wlapcfg.c: set to 0 at the start, the values
  * read before the first start written back at the stop); otherwise to

@@ -31,7 +31,7 @@
  * Every sdio_if call sleeps in CAM, and a command that never returns
  * would stall whoever sent it.  So the attach only sets up the softc and
  * returns; the bring-up (cywfmStart()) always runs in a start thread of
- * its own (T29d, cywfm_start.h), after a kldload as well as when the
+ * its own (cywfm_start.h), after a kldload as well as when the
  * kernel attaches the card it found at boot from taskqueue_thread, which
  * has no root file system for the firmware files yet: the thread waits
  * for the root mount first.  hw.cywfm.start shows the thread's state,
@@ -40,7 +40,7 @@
  * and waits for it at most CYWFM_SDIOB_DETACH_MS; a thread still inside
  * a command after that keeps the module loaded (EBUSY).  A thread
  * inside the firmware file read gets CYWFM_SDIOB_DETACH_FILES_MS from
- * the start of the detach (T29j): a kldunload runs the detach with the
+ * the start of the detach: a kldunload runs the detach with the
  * kernel linker lock held (kern/kern_linker.c, 15.0: asserted at line
  * 695, held through module_unload() at 746), and firmware(9) needs that
  * lock to look for a file it has not registered yet
@@ -48,10 +48,10 @@
  * detach gives up.  Outside a kldunload (devctl detach) the read ends
  * and the wait goes on as before.
  *
- * Run on the Raspberry Pi 5 (T29b, docs/boards.md): attach from
+ * Run on the Raspberry Pi 5 (docs/boards.md): attach from
  * kldload, stages identified and chipid, detach, with the bring-up still
  * inside the attach.  The stages after chipid are not confirmed on this
- * route.  The start thread on kldload (T29d) is compiled, not run.
+ * route.  The start thread on kldload is compiled, not run.
  */
 
 #include <sys/param.h>

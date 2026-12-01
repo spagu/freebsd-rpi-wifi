@@ -6,7 +6,7 @@
 
 /*
  * cywfm: access point mode, firmware station events to net80211 nodes
- * (T46; docs/hostap-net80211.md, sections 2.1 and 2.2;
+ * (docs/hostap-net80211.md, sections 2.1 and 2.2;
  * docs/hostap-firmware.md, section 4).
  *
  * hostap_input() and hostap_recv_mgmt() never run: the firmware answers
@@ -93,7 +93,7 @@ cywfmApBssRuns(struct ieee80211vap *vap)
  * A station gone (design 2.2); nothing when net80211 removed it.  The
  * com lock is held from the check to the leave: a stop clears cywfmApUp
  * with the lock dropped and net80211 reclaims the nodes with it held,
- * so a leave either ends before that or sees no BSS (T46b).
+ * so a leave either ends before that or sees no BSS.
  */
 static void
 cywfmApLeave(struct ieee80211vap *vap, const struct cywfmEvent *ev)
@@ -137,7 +137,7 @@ cywfmApBssDown(struct ieee80211vap *vap, const struct cywfmEvent *ev)
 	(void)cywfmApGen(&up);
 	/*
 	 * No BSS yet: a failed SET_SSID, a radar stop or a channel move
-	 * during a start's steps belongs to that start (T53 review).
+	 * during a start's steps belongs to that start (wide channels review).
 	 */
 	if (!up && ((ev->type != CYWFM_E_SET_SSID &&
 	    ev->type != CYWFM_E_DFS_AP_STOP &&
@@ -152,7 +152,7 @@ cywfmApBssDown(struct ieee80211vap *vap, const struct cywfmEvent *ev)
 }
 
 /*
- * T54: an access point on the second interface takes only the events of
+ * An access point on the second interface takes only the events of
  * its own bsscfg (cywfm_evhandlers.c routes by bsscfg); one of another
  * bsscfg is logged and dropped.  Alone it takes every event, as before.
  */

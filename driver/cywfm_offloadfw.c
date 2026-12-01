@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: the station offloads in the firmware (T61, docs/fw-offloads.md).
+ * cywfm: the station offloads in the firmware (docs/fw-offloads.md).
  * cywfmOflApply() compares what is wanted with what the firmware was
  * told and sends the plans of cywfm_wlofl.c that close the gap: on,
  * the address table again, or off.  A plan stops at the first refused

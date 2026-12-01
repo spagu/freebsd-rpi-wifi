@@ -29,8 +29,8 @@
  *   cywfm_firmware.c  firmware files through firmware(9), packed NVRAM
  *   cywfm_download.c  firmware download, CPU start, HT clock, function 2
  *   cywfm_poll.c      poll thread: interrupt status, mailbox; lock order
- *   cywfm_sleepbus.c  bus sleep: hooks of the poll thread (T58)
- *   cywfm_srsetup.c   save/restore engine: probe and set-up (T58)
+ *   cywfm_sleepbus.c  bus sleep: hooks of the poll thread
+ *   cywfm_srsetup.c   save/restore engine: probe and set-up
  *   cywfm_frame.c     frames on function 2: receive, dispatch, the
  *                     control slot
  *   cywfm_ctl.c       synchronous firmware commands
@@ -43,7 +43,7 @@
  *   cywfm_assoc.c     association run by the firmware, events to states
  *   cywfm_keys.c      WPA keys into the chip
  *   cywfm_keygroup.c  group and WEP keys sent again (WEP join, BSS start)
- *   cywfm_ap.c        access point: BSS start and stop (T46-T48)
+ *   cywfm_ap.c        access point: BSS start and stop
  *   cywfm_apsta.c     access point: firmware station events to nodes
  *   cywfm_apkick.c    access point: station removal and authorisation
  *                     commands, the ic_send_mgmt hook
@@ -51,8 +51,8 @@
  *                     rules
  *   cywfm_ifnet.c     transmit queues between net80211 and the poll
  *                     thread, data path statistics
- *   cywfm_ifstate.c   interface entries: vap, RUN, port, key gate (T54)
- *   cywfm_iface.c     a second interface: rules, creation, removal (T54)
+ *   cywfm_ifstate.c   interface entries: vap, RUN, port, key gate
+ *   cywfm_iface.c     a second interface: rules, creation, removal
  *   cywfm_ifacefw.c   a second interface: firmware requests, IF event
  *   cywfm_ifacerule.c a second interface: vap combinations, address
  *   cywfm_wlstate.c   iv_newstate wrapper: net80211's parking absorbed
@@ -65,9 +65,9 @@
  *   cywfm_irqfix.c    status filter for the shared SDHCI interrupt
  *
  * Kernel-independent helpers: cywfm_sdio.[ch], cywfm_cccr.c,
- * cywfm_wlif.[ch] (second firmware interface, T54), cywfm_wlmvap.[ch]
- * (station beside an access point: decisions, T54),
- * cywfm_chip.[ch], cywfm_sleep.[ch] and cywfm_srcap.c (bus sleep, T58),
+ * cywfm_wlif.[ch] (second firmware interface), cywfm_wlmvap.[ch]
+ * (station beside an access point: decisions),
+ * cywfm_chip.[ch], cywfm_sleep.[ch] and cywfm_srcap.c (bus sleep),
  * cywfm_erom.[ch], cywfm_fw.[ch], cywfm_irq.[ch],
  * cywfm_sdpcm.[ch], cywfm_bcdc.[ch], cywfm_event.[ch],
  * cywfm_data.[ch], cywfm_wlscan.[ch], cywfm_wlkey.[ch] and the access
@@ -101,7 +101,7 @@
 #define	CYWFM_FUNC_NAME_LEN	8	/* "input", "alt3", ... */
 #define	CYWFM_XFER_MAX		512	/* largest CMD53 byte-mode transfer */
 /*
- * Largest CMD53 block-mode transfer (T57b, cywfm_ioblock.c): 64 blocks
+ * Largest CMD53 block-mode transfer (cywfm_ioblock.c): 64 blocks
  * of 512 bytes, a whole aggregate of 32 KB (CYWFM_GLOM_MAX_SUPER).
  */
 #define	CYWFM_BLOCK_XFER_MAX	32768
@@ -109,7 +109,7 @@
 #define	CYWFM_MAX_GUARDS	2	/* other sdhci_bcm controllers held */
 #define	CYWFM_BOARD_LEN		64	/* board name from the device tree */
 /*
- * Control slot (T43d): a command goes out in up to CYWFM_BCDC_TX_MAX
+ * Control slot: a command goes out in up to CYWFM_BCDC_TX_MAX
  * bytes, an answer's buffer comes back in up to CYWFM_BCDC_MSG_MAX;
  * both cross the bus in transfers of one block (cywfm_frame.c).
  */
@@ -127,8 +127,8 @@
 #define	CYWFM_EV_DATA_MAX	CYWFM_SDPCM_MAX_FRAME
 #define	CYWFM_TXQ_MAX		128	/* packets waiting for the chip */
 /*
- * Firmware interfaces the driver keeps (T54, docs/multi-vap.md section
- * 3.1); entry 0 is the primary interface, the only one before T54.
+ * Firmware interfaces the driver keeps (docs/multi-vap.md section
+ * 3.1); entry 0 is the primary interface, the only one before multi-vap.
  */
 #define	CYWFM_IF_MAX		2
 #define	CYWFM_IF_PRIMARY	0
@@ -180,7 +180,7 @@ struct cywfmBusOps {
 	void		(*hold)(struct cywfmSoftc *sc, bool on);
 	bool		(*stuck)(struct cywfmSoftc *sc);	/* optional */
 	bool		(*pollAllowed)(struct cywfmSoftc *sc);
-	/* SDIO card interrupt at the host, on or off; optional (T55). */
+	/* SDIO card interrupt at the host, on or off; optional. */
 	int		(*cardIntr)(struct cywfmSoftc *sc, bool on);
 	/* Optional; without it the block size is written to the card. */
 	int		(*setBlockSize)(struct cywfmSoftc *sc, uint8_t func,
@@ -191,7 +191,7 @@ struct cywfmBusOps {
 			    uint8_t func, uint32_t addr, bool incrAddr,
 			    void *buf, size_t len);
 	/*
-	 * Optional (T57b): CMD53 in block mode, blocks of the function's
+	 * Optional: CMD53 in block mode, blocks of the function's
 	 * block size, to a fixed address (a FIFO).  Without it every
 	 * CMD53 runs in byte mode.
 	 */
@@ -206,11 +206,11 @@ struct cywfmGroupKeys {
 	size_t		len[CYWFM_WL_WEP_NKEY];		/* 0: no key */
 	enum cywfmWlAlgo algo[CYWFM_WL_WEP_NKEY];
 	u_int		tx;		/* WEP transmit key, iv_def_txkey */
-	bool		ap;		/* a hostap vap's: TKIP as given (T62) */
+	bool		ap;		/* a hostap vap's: TKIP as given */
 };
 
 /*
- * One firmware interface and its vap (T54; cywfm_ifnet.c,
+ * One firmware interface and its vap (cywfm_ifnet.c,
  * cywfm_eapol.c).  Under sc->txMtx, a leaf lock: vap and ifp,
  * ifRunning, portOpen, the key gate, txQ and the held EAPOL frame.
  */
@@ -249,17 +249,17 @@ struct cywfmSoftc {
 	 * the caller so that a request that completes late (after the wait
 	 * gave up) still writes into valid memory.
 	 *
-	 * Aligned to its own size (T63): the controller of the Pi boards
+	 * Aligned to its own size: the controller of the Pi boards
 	 * (sdhci_bcm) moves each 512-byte piece by DMA, one DMA run per
 	 * physical segment.  A buffer that crosses a page takes two runs
 	 * and a second DMA interrupt per piece, and one that is not on a
 	 * cache line goes through busdma bounce pages.  Where the softc
-	 * fields put it decided both; in 0.21.0-t61 it crossed a page, and
+	 * fields put it decided both; once it crossed a page, and
 	 * transmit from the board fell by about 11% (docs/boards.md, R1c).
 	 */
 	uint32_t	reqBuf[CYWFM_XFER_MAX / sizeof(uint32_t)]
 			    __aligned(CYWFM_XFER_MAX);
-	/* The same for block-mode transfers (cywfm_ioblock.c, T57b). */
+	/* The same for block-mode transfers (cywfm_ioblock.c). */
 	uint32_t	reqBlockBuf[CYWFM_BLOCK_XFER_MAX / sizeof(uint32_t)]
 			    __aligned(CYWFM_XFER_MAX);
 	/*
@@ -399,7 +399,7 @@ struct cywfmSoftc {
 	struct mtx	evMtx;		/* the queue; a leaf lock */
 	struct taskqueue *evTq;		/* NULL when no task thread */
 	bool		evOpen;		/* events may be queued */
-	bool		evIfOn;		/* IF events in the mask (T54) */
+	bool		evIfOn;		/* IF events in the mask */
 	struct task	evTask;
 	struct cywfmEvQEntry evQ[CYWFM_EV_QLEN];
 	u_int		evHead;		/* oldest entry */
@@ -524,7 +524,7 @@ void	cywfmIrqFixInstall(void);
 void	cywfmIrqFixRemove(void);
 bool	cywfmIrqFixIsActive(void);
 
-/* cywfm_cardhost.c: card interrupt at the SDHCI host (T55) */
+/* cywfm_cardhost.c: card interrupt at the SDHCI host */
 struct sdhci_slot;
 int	cywfmCardHostIntr(struct cywfmSoftc *sc, bool on);
 uint32_t cywfmCardHostStatus(device_t dev, struct sdhci_slot *slot,
@@ -558,7 +558,7 @@ int	cywfmMmcbrRwExtended(struct cywfmSoftc *sc, bool write, uint8_t func,
 int	cywfmBusSetUp(struct cywfmSoftc *sc, u_int width, u_int clock);
 void	cywfmBusRestore(struct cywfmSoftc *sc);
 
-/* cywfm_ioblock.c: block-mode CMD53 on function 2 (T57b) */
+/* cywfm_ioblock.c: block-mode CMD53 on function 2 */
 int	cywfmMmcbrRwBlocks(struct cywfmSoftc *sc, bool write, uint8_t func,
 	    uint32_t addr, void *buf, u_int blocks);
 void	cywfmMmcbrBlockSetUp(struct cywfmSoftc *sc);
@@ -605,7 +605,7 @@ extern const struct cywfmCpuOps cywfmCm3Ops;
 void	cywfmBoardDetect(struct cywfmSoftc *sc);
 int	cywfmFirmwareLoad(struct cywfmSoftc *sc);
 void	cywfmFirmwareRelease(struct cywfmSoftc *sc);
-bool	cywfmFirmwareReading(void);	/* T29j, any thread */
+bool	cywfmFirmwareReading(void);	/* any thread */
 
 /* cywfm_download.c */
 int	cywfmFwDownload(struct cywfmSoftc *sc);
@@ -627,14 +627,14 @@ int	cywfmTrapRead(struct cywfmSoftc *sc, struct cywfmTrapRec *tr);
 int	cywfmPollStart(struct cywfmSoftc *sc);
 void	cywfmPollStop(struct cywfmSoftc *sc);
 
-/* cywfm_cardintr.c: card interrupt wakes the poll thread (T55) */
+/* cywfm_cardintr.c: card interrupt wakes the poll thread */
 void	cywfmCardIntrStart(struct cywfmSoftc *sc);
 void	cywfmCardIntrStop(struct cywfmSoftc *sc);
 void	cywfmCardIntrSignal(struct cywfmSoftc *sc);
 void	cywfmCardIntrRearm(struct cywfmSoftc *sc);
 void	cywfmCardIntrSleep(struct cywfmSoftc *sc, int wait);
-bool	cywfmCardIntrDue(struct cywfmSoftc *sc);	/* bus sleep, T58b */
-/* cywfm_sleepbus.c: bus sleep (T58), hooks of the poll thread */
+bool	cywfmCardIntrDue(struct cywfmSoftc *sc);	/* bus sleep */
+/* cywfm_sleepbus.c: bus sleep, hooks of the poll thread */
 void	cywfmBusSleepSetUp(struct cywfmSoftc *sc);
 bool	cywfmSrSetUp(struct cywfmSoftc *sc);	/* cywfm_srsetup.c */
 int	cywfmBusSleepBefore(struct cywfmSoftc *sc);
@@ -726,16 +726,16 @@ void	cywfmLinkAttach(struct ieee80211com *ic);
 void	cywfmLinkDetach(struct cywfmSoftc *sc);
 void	cywfmLinkNewState(struct ieee80211vap *vap, int nstate);
 
-/* cywfm_offload.c (T61) */
+/* cywfm_offload.c */
 void	cywfmOffloadAttach(struct cywfmSoftc *sc);
 void	cywfmOffloadDetach(struct cywfmSoftc *sc);
 void	cywfmOffloadNewState(struct ieee80211vap *vap, int nstate);
-void	cywfmOffloadAp(bool up);			/* T61b */
-void	cywfmOffloadPromisc(struct ieee80211com *ic);	/* T61b */
+void	cywfmOffloadAp(bool up);			/* station offloads */
+void	cywfmOffloadPromisc(struct ieee80211com *ic);	/* station offloads */
 
 /* cywfm_country.c */
 void	cywfmCountryInit(struct cywfmSoftc *sc);
-void	cywfmCountryClaim(struct ieee80211com *ic);	/* T80 */
+void	cywfmCountryClaim(struct ieee80211com *ic);	/* country claim */
 void	cywfmCountryAttach(struct ieee80211com *ic);
 void	cywfmCountryDrain(void);
 int8_t	cywfmCountryRegPower(uint16_t freq);
@@ -790,7 +790,7 @@ bool	cywfmApDfsGateFree(void);	/* cywfm_apdfsprep.c */
 void	cywfmApStopNow(struct cywfmSoftc *sc);
 u_int	cywfmApGen(bool *up);
 
-/* cywfm_apif.c: where the access point's BSS runs (T54) */
+/* cywfm_apif.c: where the access point's BSS runs */
 struct cywfmApLoc {
 	u_int		slot;		/* interface entry */
 	uint8_t		ifIdx;		/* firmware interface */
@@ -808,7 +808,7 @@ uint8_t	cywfmApLocIf(void);
 void	cywfmApLocAttach(void);
 void	cywfmApLocDetach(void);
 
-/* cywfm_apfollow.c: the access point beside a station (T54 step 4) */
+/* cywfm_apfollow.c: the access point beside a station (multi-vap step 4) */
 bool	cywfmApFollowAbsorb(void);
 void	cywfmApFollowQueue(struct cywfmSoftc *sc);
 void	cywfmApFollowLeft(struct cywfmSoftc *sc);
@@ -893,7 +893,7 @@ void	cywfmIfTxGateClose(struct cywfmSoftc *sc, u_int slot);
 bool	cywfmIfTxGatePassed(struct cywfmSoftc *sc, u_int slot);
 void	cywfmIfTxGateOpen(struct cywfmSoftc *sc, u_int slot);
 
-/* cywfm_iface.c: a second interface (T54), from ic_vap_create/delete */
+/* cywfm_iface.c: a second interface, from ic_vap_create/delete */
 void	cywfmIfaceAttach(struct cywfmSoftc *sc);
 void	cywfmIfaceDetach(struct cywfmSoftc *sc);
 bool	cywfmIfaceReserve(struct cywfmSoftc *sc);
@@ -939,14 +939,14 @@ void	cywfmFcGuardStart(struct cywfmSoftc *sc);
 void	cywfmFcGuardDrain(struct cywfmSoftc *sc);
 unsigned int cywfmFcGuardPoll(struct cywfmSoftc *sc);
 
-/* cywfm_mon.c: monitor probe M3 (T64c), off unless hw.cywfm.mon_probe=1 */
+/* cywfm_mon.c: monitor probe M3, off unless hw.cywfm.mon_probe=1 */
 void	cywfmMonInit(void);
 void	cywfmMonRadio(struct cywfmSoftc *sc, bool up);
 void	cywfmMonStop(struct cywfmSoftc *sc);
 bool	cywfmMonRx(struct cywfmSoftc *sc, const uint8_t *buf, size_t len);
 void	cywfmMonSetFor(struct cywfmSoftc *sc, int val, const char *why);
 
-/* cywfm_monvap.c: monitor vap M4 (T64d), off unless hw.cywfm.monitor */
+/* cywfm_monvap.c: monitor vap M4, off unless hw.cywfm.monitor */
 int	cywfmMonVapMode(void);
 void	cywfmMonVapCaps(struct ieee80211com *ic);
 void	cywfmMonVapAttach(struct ieee80211com *ic);

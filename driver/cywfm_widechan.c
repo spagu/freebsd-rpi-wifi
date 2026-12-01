@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: wide channels in net80211 (T53; docs/hostap-wide-dfs.md,
+ * cywfm: wide channels in net80211 (docs/hostap-wide-dfs.md,
  * sections 3-5).
  *
  * cywfmWideBands() and cywfmWideFilter() shape the channel table of
@@ -16,7 +16,7 @@
  * IEEE80211_CHAN_NOHOSTAP, so `ifconfig wlan0 channel` refuses it on a
  * hostap vap; station mode never looks at that flag.
  *
- * cywfmWideVapSta() keeps a station vap as in 0.18.1 (wide 4): no HT or
+ * cywfmWideVapSta() keeps a station vap as without ap_wide (wide 4): no HT or
  * VHT flags at create, and again at every state change, since
  * IEEE80211_IOC_HTCONF and VHTCONF set them without a capability check.
  *
@@ -208,7 +208,7 @@ cywfmWideApCheck(struct cywfmSoftc *sc, uint8_t ifIdx, uint16_t sent)
 	uint32_t now;
 
 	cywfmWideApCs = sent;
-	/* On the access point's interface (T54); interface 0 alone. */
+	/* On the access point's interface; interface 0 alone. */
 	if (cywfmVarGetIntIf(sc, ifIdx, CYWFM_WLIF_PLAIN, "chanspec",
 	    &now) != 0) {
 		printf("cywfm: ap: chanspec 0x%04x sent, not read back\n",
