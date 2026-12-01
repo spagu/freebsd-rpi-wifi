@@ -67,7 +67,8 @@ The softc is static, but `cywfmInit()` creates its mutexes and the end of `cywfm
 Run them as root on the board, with the serial console attached; one agent or person per board.
 
 - `tools/reload-test.sh`: loads and unloads the module N times and logs every step to a file flushed before the next step, so the log names the last step if the board stops. The environment variables at the top of the script (`CYWFM_STAGE`, `CYWFM_SCAN`, `CYWFM_NET`, `CYWFM_HOLD`) pick how far each cycle goes.
-- `tools/irqfix-test.sh`: the same loop for the shared interrupt fix.
+  `CYWFM_CARD_INTR`, `CYWFM_F2_BLOCK` and `CYWFM_BUS_HS` set the loader tunable of that name before each load and remove it with `kenv -u` when not given, so a run with none of them tests the board profile's defaults and all three at 0 is the control. `CYWFM_TCP=<host>` runs `iperf3` both ways in each cycle (with `CYWFM_NET=1`). `CYWFM_GATE=1` is the board gate: it refuses to start without `CYWFM_TCP` and `iperf3`, wants stage `net80211`, and ends with loads passed of loads run and the median, lowest and highest TCP rate per direction. Each cycle then logs one `state:` line with the tunables read back and the card interrupt, block mode, bus speed, flow control and bus error counters. `tests/test_reload_test.sh` covers it with stub commands.
+- `tools/irqfix-test.sh`: the same loop for the shared interrupt fix; it takes the same three variables.
 - `tools/self-test.sh`: one run of the module as a Markdown report for an issue (`sh tools/self-test.sh -m driver/cywfm.ko > test.md`).
 - `tools/board-report.sh`: what a board profile needs, read from the device tree.
 

@@ -42,10 +42,29 @@
 # docs/development.md; tools/join-count.sh -l counts them).  Written,
 # host-tested, not run on a board.
 #
+# Board defaults.  CYWFM_CARD_INTR, CYWFM_F2_BLOCK and CYWFM_BUS_HS set
+# hw.cywfm.card_intr, f2_block and bus_hs (loader tunables) before each
+# load.  One that is not given is removed with kenv -u, so a kenv value
+# left by an earlier run cannot hide what the board profile chooses.  A
+# run with none of them tests the profile defaults; all three at 0 is the
+# control.  CYWFM_TCP=<host> runs iperf3 against that host both ways in
+# every cycle (CYWFM_TCP_SECS seconds each, default 10; needs CYWFM_NET=1
+# and stage net80211).  CYWFM_GATE=1 is the board gate: it needs
+# CYWFM_TCP and iperf3, implies CYWFM_NET=1 and stage net80211, and
+# refuses to start otherwise (exit 2, before the first load).  When any
+# of these is given, each cycle logs one "state:" line (the tunables read
+# back, card interrupt, block mode, bus speed, flow control stops and bus
+# error counters) and the run ends with a "summary:" block: loads passed
+# of loads run, and the TCP rate per direction (tx: the board sends, rx:
+# it receives) as median, lowest and highest in Mbit/s.  A run without
+# them logs what it logged before.
+#
 # usage: [CYWFM_SYNC=0] [CYWFM_DEBUG=0] [CYWFM_STAGE=s] [CYWFM_STOP_AFTER=s]
 #        [CYWFM_SCAN=1 [CYWFM_COUNTRY=XX]]
 #        [CYWFM_NET=1 [CYWFM_HOLD=s] [CYWFM_PINGS=n [CYWFM_PRELOAD=n]]
 #        [CYWFM_UNLOAD_RESET=n] [CYWFM_FW_VARS="a b"]]
+#        [CYWFM_CARD_INTR=n] [CYWFM_F2_BLOCK=n] [CYWFM_BUS_HS=n]
+#        [CYWFM_TCP=host [CYWFM_TCP_SECS=s]] [CYWFM_GATE=1]
 #        reload-test.sh [cycles] [module] [log]
 
 cycles=${1:-10}
@@ -53,6 +72,39 @@ module=${2:-$(cd "$(dirname "$0")/.." && pwd)/driver/cywfm.ko}
 log=${3:-/root/cywfm-reload.log}
 want=${CYWFM_STAGE:-chipid}
 fwVars=${CYWFM_FW_VARS:-isup mpc pm chanspec bcmerror counters/x}
+gate=${CYWFM_GATE:-0}
+tcpHost=${CYWFM_TCP:-}
+if [ "$gate" = 1 ]; then
+	CYWFM_NET=1
+	want=${CYWFM_STAGE:-net80211}
+fi
+measure=0
+[ "$gate" != 1 ] || measure=1
+[ -z "$tcpHost" ] || measure=1
+for tunV in CARD_INTR F2_BLOCK BUS_HS; do
+	eval "tunVal=\${CYWFM_$tunV:-}"
+	[ -z "$tunVal" ] || measure=1
+done
+tcpFile=/tmp/cywfm-reload-tcp.$$
+loadsRun=0
+loadsPassed=0
+tcpBad=0
+
+# Refusals come before the log is touched and before the first load.
+if [ "$gate" = 1 ] && [ -z "$tcpHost" ]; then
+	echo "reload-test: CYWFM_GATE=1 needs CYWFM_TCP=<iperf3 server>" >&2
+	exit 2
+fi
+if [ -n "$tcpHost" ]; then
+	if ! command -v iperf3 >/dev/null 2>&1; then
+		echo "reload-test: CYWFM_TCP needs iperf3 (not found)" >&2
+		exit 2
+	fi
+	if [ "${CYWFM_NET:-0}" != 1 ]; then
+		echo "reload-test: CYWFM_TCP needs CYWFM_NET=1" >&2
+		exit 2
+	fi
+fi
 
 # One "join-summary:" line per cycle from the syslog (tools/join-summary.sh).
 if [ -r "$(dirname "$0")/join-summary.sh" ]; then
@@ -74,6 +126,55 @@ maskMac() {
 
 hasAddress() {
 	ifconfig wlan0 2>/dev/null | grep -q "inet "
+}
+
+# The three performance tunables: set when given, else removed.
+setTunables() {
+	for tunV in CARD_INTR F2_BLOCK BUS_HS; do
+		eval "tunVal=\${CYWFM_$tunV:-}"
+		tunName=$(echo "$tunV" | tr 'A-Z' 'a-z')
+		if [ -n "$tunVal" ]; then
+			kenv "hw.cywfm.$tunName=$tunVal" >/dev/null
+		else
+			kenv -u "hw.cywfm.$tunName" 2>/dev/null
+		fi
+	done
+}
+
+# One line per cycle: the tunables read back and the counters of the gate.
+stateLine() {
+	stateOut=
+	for n in card_intr f2_block bus_hs card_intr_active card_intrs \
+	    card_intr_wakes f2_block_max f2_block_cmds bus_hs_set bus_hs_why \
+	    bus_clock_set bus_hs_fallbacks flow_stops rx_errors ctl_timeouts \
+	    tx_drop.bus; do
+		stateVal=$(sysctl -n "hw.cywfm.$n" 2>/dev/null | tr ' ' _)
+		stateOut="$stateOut $n=${stateVal:--}"
+	done
+	step "cycle $i: state:$stateOut"
+}
+
+# iperf3 one way ($1: tx, the board sends, or rx, it receives; $2: flag).
+tcpRun() {
+	tcpOut=$(iperf3 -c "$tcpHost" -t "${CYWFM_TCP_SECS:-10}" -f m $2 2>&1)
+	tcpRate=$(echo "$tcpOut" | awk '/receiver/ { for (k = 1; k <= NF; k++) if ($k == "Mbits/sec") r = $(k - 1) } END { print r }')
+	if [ -n "$tcpRate" ]; then
+		step "cycle $i: tcp $1 $tcpRate Mbit/s"
+		echo "$tcpRate" >> "$tcpFile.$1"
+	else
+		step "cycle $i: tcp $1: no rate"
+		tcpBad=1
+	fi
+}
+
+# Loads passed of loads run and the TCP rate per direction; removes the files.
+summary() {
+	[ "$measure" = 1 ] || return 0
+	step "summary: loads passed $loadsPassed of $loadsRun"
+	for d in tx rx; do
+		step "summary: tcp $d Mbit/s: $(sort -n "$tcpFile.$d" | awk '{ a[NR] = $1 } END { if (NR == 0) { print "no runs"; exit } m = (NR % 2) ? a[(NR + 1) / 2] : (a[NR / 2] + a[NR / 2 + 1]) / 2; printf "runs %d median %.2f lowest %.2f highest %.2f\n", NR, m, a[1], a[NR] }')"
+	done
+	rm -f "$tcpFile.tx" "$tcpFile.rx"
 }
 
 # Chip state and firmware variables of a silent cycle ($1: when).
@@ -134,6 +235,10 @@ netCycle() {
 	[ -z "$gw" ] || wait "$pingPid"
 	step "cycle $i: silent $silent; pings: $(grep 'packets transmitted' "$pings"); flood: $(grep 'packets transmitted' "$flood")"
 	step "cycle $i: counters: $(sysctl hw.cywfm | grep -E '\.(fc_mask|flow_stops|flow_starts|rx_packets|tx_packets|tx_queued|rx_errors|ctl_timeouts|mailbox|queue_full): ' | sed 's/hw.cywfm.//' | tr '\n' ' ')"
+	if [ -n "$tcpHost" ]; then
+		tcpRun tx ""
+		tcpRun rx -R
+	fi
 	service netif stop wlan0 >/dev/null 2>&1
 	ifconfig wlan0 destroy 2>/dev/null
 	rm -f "$pings" "$flood"
@@ -145,6 +250,9 @@ netRestore() {
 	pkill -f "ping -q -f" 2>/dev/null
 	kenv -u hw.cywfm.unload_reset 2>/dev/null
 	kenv -u hw.cywfm.debug 2>/dev/null
+	for tunV in card_intr f2_block bus_hs; do
+		kenv -u "hw.cywfm.$tunV" 2>/dev/null
+	done
 	kldstat -q -m cywfm || kldload "$module"
 	hasAddress || service netif start wlan0 >/dev/null 2>&1
 	t=0
@@ -162,11 +270,13 @@ netRestore() {
 
 fail() {
 	step "$*"
+	summary
 	netRestore
 	exit 1
 }
 
 : > "$log"
+[ "$measure" = 0 ] || { : > "$tcpFile.tx"; : > "$tcpFile.rx"; }
 if [ "${CYWFM_NET:-0}" = 1 ] && kldstat -q -m cywfm; then
 	# The module of rc.conf (or of an earlier run) goes first.
 	step "start: module loaded, $(sysctl -n hw.cywfm.version), uptime $(sysctl -n kern.boottime | sed 's/.*} //')"
@@ -186,6 +296,9 @@ while [ "$i" -le "$cycles" ]; do
 	fi
 	[ -z "${CYWFM_UNLOAD_RESET:-}" ] ||
 	    kenv hw.cywfm.unload_reset="$CYWFM_UNLOAD_RESET" >/dev/null
+	setTunables
+	tcpBad=0
+	loadsRun=$((loadsRun + 1))
 	lines=$(joinSyslogMark)
 	kldload "$module" || fail "cycle $i: kldload failed"
 	stage=$(sysctl -n hw.cywfm.stage)
@@ -200,6 +313,7 @@ while [ "$i" -le "$cycles" ]; do
 		ifconfig wlan0 destroy
 	fi
 	[ "${CYWFM_NET:-0}" != 1 ] || [ "$stage" != net80211 ] || netCycle
+	[ "$measure" = 0 ] || stateLine
 	sleep 1
 	step "cycle $i: kldunload"
 	kldunload cywfm || fail "cycle $i: kldunload failed"
@@ -215,8 +329,15 @@ while [ "$i" -le "$cycles" ]; do
 	fi
 	step "cycle $i: $(joinSummary "$lines")"
 	[ "$stage" = "$want" ] || fail "cycle $i: stopped, stage was $stage"
+	[ "$tcpBad" = 1 ] || loadsPassed=$((loadsPassed + 1))
 	sleep 1
 	i=$((i + 1))
 done
 step "done: $cycles cycles"
+summary
 netRestore
+restoreRc=$?
+if [ "$measure" = 1 ] && [ "$loadsPassed" -ne "$loadsRun" ]; then
+	exit 1
+fi
+exit $restoreRc
