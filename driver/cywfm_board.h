@@ -12,8 +12,9 @@
  * the host tests (tests/).
  *
  * A board is found by the first "compatible" string of the device tree
- * root.  A board that is not listed gets the Raspberry Pi 4 profile,
- * which is what the module did before it knew boards.
+ * root.  A board that is not listed gets the last entry: the hardware
+ * fields of the Raspberry Pi 4 profile, which is what the module did
+ * before it knew boards, and no tuning default.
  *
  *   Raspberry Pi 4 Model B   the stock boot routes the Arasan controller
  *                            to GPIO 48-53, where nothing is connected:
@@ -43,6 +44,12 @@
  *                            so only the kernel's SDIO bus (bus
  *                            "sdiob") is offered.
  *
+ * Three fields (cardIntrOn, f2BlockOn, busHsOn) say which performance
+ * switches the board turns on when hw.cywfm.card_intr, f2_block or
+ * bus_hs is left at -1 (CYWFM_TUNE_BOARD).  Turning one off for a board
+ * is one line in cywfmBoards[].  cywfmBoardTune() resolves a tunable.
+ * Today only the Pi 4 entry sets one, cardIntrOn.
+ *
  * sharedIrq says that the Wi-Fi controller shares its interrupt line
  * with the SD card's controller (BCM2711): there the module must not
  * poll without the status filter of cywfm_irqfix.c.
@@ -59,6 +66,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #endif
+
+/* Value of a tunable that leaves the choice to the board profile. */
+#define	CYWFM_TUNE_BOARD	(-1)
 
 /* A firmware choice of one board for one chip number and revision set. */
 struct cywfmBoardFw {
@@ -92,10 +102,15 @@ struct cywfmBoard {
 	 */
 	uint64_t	gioBase;	/* physical address of GIO bank 0 */
 	int		gioWlOnPin;
+	/* What -1 (CYWFM_TUNE_BOARD) of each switch means on this board. */
+	bool		cardIntrOn;	/* hw.cywfm.card_intr -1 means on */
+	bool		f2BlockOn;	/* hw.cywfm.f2_block -1 means on */
+	bool		busHsOn;	/* hw.cywfm.bus_hs -1 means on */
 };
 
 const struct cywfmBoard *cywfmBoardFind(const char *compatible);
 const char *cywfmBoardByProduct(const char *product);
+bool	cywfmBoardTune(int tunable, bool boardOn);
 const struct cywfmBoardFw *cywfmBoardFwFind(const struct cywfmBoard *board,
 	    uint16_t chipId, uint8_t rev);
 

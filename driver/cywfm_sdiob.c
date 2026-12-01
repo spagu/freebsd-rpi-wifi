@@ -166,7 +166,8 @@ cywfmSdiobRwExtended(struct cywfmSoftc *sc, bool write, uint8_t func,
 	size_t done, piece, pieceMax;
 	int error;
 
-	if (func >= CYWFM_SDIOB_FUNCS || addr > CYWFM_SDIO_MAX_ADDR)
+	if (func >= CYWFM_SDIOB_FUNCS || addr > CYWFM_SDIO_MAX_ADDR ||
+	    len == 0 || len > CYWFM_XFER_MAX)
 		return (EINVAL);
 	pieceMax = cywfmSdiobPiece(func);
 	if (pieceMax == 0) {
@@ -331,12 +332,16 @@ cywfmSdiobPollAllowed(struct cywfmSoftc *sc)
  * code reports each of them instead of acting as if it ran:
  *   cardIntr  hw.cywfm.card_intr=1 logs "bus sdiob has none, polling
  *             only" (cywfm_cardintr.c)
+ *   boardTune false: a tunable left at -1 is off here, whatever the
+ *             board profile says (cywfmBoardTune()); an explicit 1 acts
+ *             as before
  *   rwBlocks  cywfmRwBlocks() returns EOPNOTSUPP; block mode on this
  *             route is the kernel's choice (cywfmSdiobPiece())
  */
 const struct cywfmBusOps cywfmSdiobOps = {
 	.name = "sdiob",
 	.warm = true,
+	.boardTune = false,
 	.load = NULL,
 	.unload = NULL,
 	.up = cywfmSdiobUp,

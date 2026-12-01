@@ -88,10 +88,10 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `ap2_stop_on_move` | 1 | second interface: 1 stops the access point's BSS before a station join on another channel; *live*; never run |
 | `ap2_sta_override` | 1 | second interface: 1 sends `SET_PM` 0 and `roam_off` 1 with every station join; *live*; never run |
 | `ap2_mpc_stop` | 1 | second interface: 1 sends `mpc` 1 at the stop of the access point's BSS; *live*; never run |
-| `bus_hs` | 0 | high-speed bus: 1 switches card and controller to high-speed timing in a stage `speed` |
+| `bus_hs` | -1 | high-speed bus: -1 the board profile decides (off on every board), 0 off, any other value on: switches card and controller to high-speed timing in a stage `speed` |
 | `glom_rx` | 0 | aggregated receive frames: 1 takes aggregates of up to 32 frames |
-| `f2_block` | 0 | function 2 CMD53 in block mode (`mmcbr`): 1 uses block-mode transfers; read at load |
-| `card_intr` | 0 | card interrupt: 1 lets the chip's interrupt wake the poll thread; `mmcbr` only |
+| `f2_block` | -1 | function 2 CMD53 in block mode (`mmcbr`): -1 the board profile decides (off on every board), 0 off, any other value on; read at load |
+| `card_intr` | -1 | card interrupt: -1 the board profile decides (on for the Raspberry Pi 4 Model B on `mmcbr`, off elsewhere), 0 off, any other value on: the chip's interrupt wakes the poll thread; `mmcbr` only |
 | `bus_sleep` | 0 | bus sleep: 1 lets the chip sleep when the bus is idle |
 | `bus_sleep_idle_ms` | 50 | bus sleep: idle time before a sleep, 0 to 10000 ms |
 | `bus_sleep_check_ms` | 100 | bus sleep: how often a sleeping chip is woken to look, 1 to 10000 ms |
@@ -220,13 +220,13 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `ap2_mpc_stop`: 1 sends `mpc` 1 as Linux does. 0 leaves the `mpc` 0 of the start.
 
-- `bus_hs`: Run on the Zero 2 W at 50 MHz, on the Pi 4 at 41.67 MHz and on the Pi 5 at 50 MHz, where no 5 GHz join was possible. The stage `speed` follows `chipid` and checks the switch with chip ID reads on the data lines; a failed check goes back to the clock of `bus_clock` and is counted. 0 reads and writes nothing and adds no stage. [bus-high-speed.md](bus-high-speed.md).
+- `bus_hs`: Run on the Zero 2 W at 50 MHz, on the Pi 4 at 41.67 MHz and on the Pi 5 at 50 MHz, where no 5 GHz join was possible. The stage `speed` follows `chipid` and checks the switch with chip ID reads on the data lines; a failed check goes back to the clock of `bus_clock` and is counted. -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source), which turns it on for no board, and on `sdiob` it is always off; an explicit -1 used to mean on. 0, and -1 where the profile has it off, read and write nothing and add no stage. [bus-high-speed.md](bus-high-speed.md).
 
 - `glom_rx`: Run on the Pi 4, the Zero 2 W and the Pi 5; no lost or repeated number in 2 loads on the Pi 4. 1 sets `bus:txglom` to 1. 0 keeps `bus:txglom` 0 and drops frames on the aggregate channel. [glom.md](glom.md).
 
-- `f2_block`: Run on the Pi 4, the Zero 2 W and the Pi 5. 1, when the card's capability register has the multi-block bit, moves the whole 512-byte blocks of a function 2 transfer longer than one block in one block-mode CMD53 of up to 64 blocks and the rest in byte mode. 0 keeps every CMD53 in byte mode of at most 512 bytes. `mmcbr` only; on `sdiob` see `sdiob_block`. [glom.md](glom.md), section 4.
+- `f2_block`: Run on the Pi 4, the Zero 2 W and the Pi 5. 1, when the card's capability register has the multi-block bit, moves the whole 512-byte blocks of a function 2 transfer longer than one block in one block-mode CMD53 of up to 64 blocks and the rest in byte mode. 0 keeps every CMD53 in byte mode of at most 512 bytes. -1 takes the board profile, which turns it on for no board, so it is off; an explicit -1 used to mean on. `mmcbr` only; on `sdiob` see `sdiob_block`. [glom.md](glom.md), section 4.
 
-- `card_intr`: Run on the Pi 4 and the Zero 2 W. `poll_ms` stays the fallback interval. `mmcbr` only, on the `sdhci_bcm` controller and only with `irq_fix` active. Otherwise the module says so and polls: `needs the status filter` with `irq_fix` 0, or `controller X has no status filter on this bus layer` on another controller such as the Pi 5's `sdhci_acpi`. With `bus_sleep` 1 as well, an interrupt wakes a sleeping chip at once (run on the Pi 4). [card-interrupt.md](card-interrupt.md).
+- `card_intr`: -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source). The only profile that turns it on is the Raspberry Pi 4 Model B (device tree name `raspberrypi,4-model-b`) on `mmcbr`; on every other board -1 is off, and on `sdiob` it is always off. `hw.cywfm.card_intr=0` in `loader.conf` turns it off on the Pi 4. An explicit -1 used to mean on. 0 is off and any other value is on. Run on the Pi 4 and the Zero 2 W with 1. The Pi 4 default is host-tested and compiled for `mmcbr` and `sdiob` on FreeBSD 15.1, and has not been loaded on a board with this module. With the interrupt on, `poll_ms` is the fallback interval: the poll thread sleeps up to `poll_ms` and an interrupt wakes it earlier. On the Pi 4 with `irq_fix` 0 nothing changes: polling is refused before the card interrupt is considered. `mmcbr` only, on the `sdhci_bcm` controller and only with `irq_fix` active. Otherwise the module says so and polls: `needs the status filter` with `irq_fix` 0, or `controller X has no status filter on this bus layer` on another controller such as the Pi 5's `sdhci_acpi`. With `bus_sleep` 1 as well, an interrupt wakes a sleeping chip at once (run on the Pi 4). [card-interrupt.md](card-interrupt.md).
 
 - `bus_sleep`: Run on the Pi 4 and the Pi 5; the Zero 2 W chip has no engine and stays awake. 1 sets up the chip's save/restore engine. 0 keeps the HT clock forced. [bus-sleep.md](bus-sleep.md).
 
@@ -462,6 +462,8 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Poll and frames: `rx_glom` counts aggregated frames and dropped ones.
 
+  `rx_errors` counts frames refused or not read. The log lines of a refused receive header and of a mailbox word (`mailbox`) are printed at most 8 times per load each, without limit with `debug` 1; the counter keeps counting.
+
   `rx_bad_seq` counts frames not in the order of their sequence numbers: the next four together.
 
   `rx_seq_early`: came ahead of its turn, nothing lost. The firmware lets a control frame pass queued data frames or an aggregate.
@@ -478,11 +480,11 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Commands: `ctl_fw_errors` counts commands refused by the firmware, except scan requests answered busy. A `fw_get=counters` read no longer raises it (read in the source; a first read of 448 bytes raised it by one per read).
 
-  `ctl_dropped`: answered no request.
+  `ctl_dropped`: answered no request. The log line of a dropped control frame is printed at most 8 times per load, without limit with `debug` 1; the counter keeps counting.
 
   `ctl_if_mismatch`: answers on another firmware interface than their command. The first four are logged.
 
-- Events: `ev_dropped` counts frames dropped because the queue was full.
+- Events: `ev_dropped` counts frames dropped because the queue was full. `ev_bad` counts refused event frames; the log line of a refused event frame is printed at most 8 times per load, without limit with `debug` 1, and the counter keeps counting.
 
 - Scan, `scans`: `scans` counts escan requests sent to the firmware, one per `ic_scan_curchan` that finds no scan running (`driver/cywfm_scan.c`, `cywfmScanCurchan()`, read in source), not scans a user asked for. It rises by +4 or +5 per `ifconfig up scan` (measured).
 
@@ -528,7 +530,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   `ap_up_retries` counts interface-ups net80211 dropped because the vap was not in INIT and the driver started again, with the line `is up but net80211 dropped its start`. It stays 0 with `ap_up_retry` 0 ([hostap-net80211.md](hostap-net80211.md) section 1.6).
 
-- Access point, wide and DFS channels (never run): `chanspecs` gives counts of the firmware's last `chanspecs` list per width, skipped entries, and 5 GHz channels marked radar and not for an access point; `not read` with `ap_wide` 0. `ap_chanspec` is the chanspec sent at the last BSS start; the one read back is in the log. `ap_dfs_state` is `none`, `cac` (data gate closed, waiting for the firmware), `service`, or `stopped`, which is kept until the next start. `ap_dfs_stops` counts BSS stops on a radar channel; the reason is in the log.
+- Access point, wide and DFS channels (never run): `chanspecs` gives counts of the firmware's last `chanspecs` list per width, skipped entries (among them a chanspec with a control channel above 255, or 2.4 GHz at 80 or 160 MHz, which is refused), and 5 GHz channels marked radar and not for an access point; `not read` with `ap_wide` 0. `ap_chanspec` is the chanspec sent at the last BSS start; the one read back is in the log. `ap_dfs_state` is `none`, `cac` (data gate closed, waiting for the firmware), `service`, or `stopped`, which is kept until the next start. `ap_dfs_stops` counts BSS stops on a radar channel; the reason is in the log.
 
 - Station join: No status 6 event has occurred since the fix.
 

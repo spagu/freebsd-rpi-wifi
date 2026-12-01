@@ -44,7 +44,7 @@ done
 shift $((OPTIND - 1))
 [ $# -eq 0 ] || usage
 
-# Boards with a profile; the Pi 4 is the table's last entry, without a name.
+# Boards with a profile, read from the board table when it is at hand.
 known="raspberrypi,4-model-b"
 if [ -r "$BOARDS" ]; then
 	known="$known $(sed -n 's/^[[:space:]]*\.compatible = "\(raspberrypi,[^"]*\)".*/\1/p' \

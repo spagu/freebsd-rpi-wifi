@@ -447,7 +447,11 @@ that offers it, with the group key in slot 4 or 5, also over a rekey.
 A network that requires protected management frames was not tried.
 .It Va bus_hs
 High-speed bus, 50 MHz on the Zero 2 W and at most 41.67 MHz on the Pi 4.
-Default 0.
+Default \-1: the board profile decides.
+0 is off, any other value is on.
+No profile turns it on, so \-1 is off on every board.
+An explicit \-1 used to mean on and now means
+.Dq by the profile .
 Run on the Zero 2 W (14 loads and TCP in both directions at 50 MHz without a
 bus error), on the Pi 4 (41.67 MHz, 34 loads, TCP on both bands) and, in part,
 on the Pi 5 (50 MHz, 12 loads and 10 reload cycles without a bus error; the
@@ -459,14 +463,44 @@ Run on the Pi 4, the Zero 2 W and the Pi 5; two loads on the Pi 4 with the
 current frame order tracker counted no lost or repeated number.
 .It Va f2_block
 Block-mode CMD53 for function 2, on the classic MMC stack only.
-Default 0.
+Default \-1: the board profile decides.
+0 is off, any other value is on.
+No profile turns it on, so \-1 is off on every board.
+An explicit \-1 used to mean on and now means
+.Dq by the profile .
 .It Va card_intr
 Wake the poll thread by the chip's interrupt.
-Default 0.
+Default \-1: the board profile decides.
+0 is off, any other value is on.
+The only profile that turns it on is the Raspberry Pi 4 Model B
+(device tree name
+.Li raspberrypi,4-model-b )
+on the classic MMC stack, so \-1 is on there and off on every other board.
+On the kernel's SDIO bus \-1 is always off.
+To turn it off on the Pi 4, set
+.Li hw.cywfm.card_intr=0
+in
+.Xr loader.conf 5 .
+With the interrupt on, the poll thread sleeps up to
+.Va poll_ms
+and an interrupt wakes it earlier, so there
+.Va poll_ms
+is the fallback interval.
+On the Pi 4 with
+.Va irq_fix
+at 0 nothing changes: polling is refused before the card interrupt is
+considered.
+An explicit \-1 used to mean on and now means
+.Dq by the profile .
 Classic MMC stack with
 .Va irq_fix
 active only.
-Run on the Pi 4 and the Zero 2 W.
+Run on the Pi 4 and the Zero 2 W with
+.Va card_intr
+set to 1.
+The Pi 4 default is host-tested and compiled for both bus layers on
+.Fx 15.1 ,
+and has not been loaded on a board with this module.
 .It Va bus_sleep , bus_sleep_idle_ms , bus_sleep_check_ms
 Let the chip sleep when the bus is idle.
 Defaults 0, 50 and 100.
@@ -672,6 +706,12 @@ SoC reset status at load, whether the interrupt filter runs, and the status
 reads in which it hid bits.
 .It Va hw.cywfm.polls , hw.cywfm.rx_* , hw.cywfm.ev_*
 Poll thread, receive path and event counters.
+.Va rx_errors ,
+.Va ev_bad
+and
+.Va ctl_dropped
+keep counting while their log lines are limited, see
+.Sx DIAGNOSTICS .
 .It Va hw.cywfm.join_unsolicited
 Authentication or association events with status 6
 .Pq unsolicited
@@ -1005,6 +1045,13 @@ The read-back after the download did not match the file.
 The firmware did not start or did not answer on function 2.
 .It "cywfm: the firmware reports a halt (trap)"
 The firmware stopped.
+.It "cywfm: chip common, 802.11 or SDIO core missing"
+.It "cywfm: chip common, 802.11 or SDIO core has no register or wrapper region"
+.It "cywfm: no CPU the module can start: needs a Cortex-R4, or a Cortex-M3 with a memory core"
+.It "cywfm: CPU or memory core has no register or wrapper region"
+The chip's core table lacks a core the module needs, or lists the chip
+common, 802.11, SDIO, CPU or memory core with no register or wrapper region.
+The module refuses to start with that one message.
 .It "cywfm: polling stopped after N failed polls"
 The poll thread gave up after repeated bus errors.
 .It "cywfm: flow control stall: mask 0xN for N ms with N packets queued, ...; re-joining (stall N)"
@@ -1026,6 +1073,26 @@ The module touched nothing and loads as with 0.
 A read-back after a write of the power line showed another bit changed.
 The line is put back high if it reads low, and the load stops.
 .El
+.Pp
+A mailbox word
+.Pq Dq cywfm: mailbox 0xN ,
+a refused receive header
+.Pq Dq cywfm: rx: header ... refused ,
+a refused event frame
+.Pq Dq cywfm: event frame of N bytes refused
+and a dropped control frame
+.Pq Dq cywfm: control frame of N bytes dropped
+or
+.Dq cywfm: control answer dropped: ...\&
+are each logged at most 8 times per load, without limit with
+.Va hw.cywfm.debug
+at 1.
+The counters
+.Va rx_errors ,
+.Va ev_bad
+and
+.Va ctl_dropped
+keep counting.
 .Pp
 A stage that fails is logged with its error number where the code has one.
 Join results and link changes are logged.

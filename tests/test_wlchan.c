@@ -101,6 +101,12 @@ testDecode(void)
 	/* 160 MHz around 50 (36-64), sideband 7: primary 64. */
 	CHECK(cywfmWlChanspecChan(0xef32, &chan, &band) == CYWFM_WL_OK &&
 	    chan == 64);
+	/* Control channel above 255, 2.4 GHz at 80 and 160 MHz: refused. */
+	CHECK(cywfmWlChanspecChan(0xefff, &chan, &band) == CYWFM_WL_BAD_CHAN);
+	CHECK(cywfmWlChanspecChan(0xe3ff, &chan, &band) == CYWFM_WL_BAD_CHAN);
+	CHECK(cywfmWlChanspecChan(0x200a, &chan, &band) == CYWFM_WL_BAD_CHAN);
+	CHECK(cywfmWlChanspecChan(0x2a32, &chan, &band) == CYWFM_WL_BAD_CHAN);
+	CHECK(cywfmWlChanspecChan(0x2832, &chan, &band) == CYWFM_WL_BAD_CHAN);
 	/* Sideband beyond the width, or below channel 1. */
 	CHECK(cywfmWlChanspecChan(0xd226, &chan, &band) == CYWFM_WL_BAD_CHAN);
 	CHECK(cywfmWlChanspecChan(0xd802, &chan, &band) == CYWFM_WL_BAD_CHAN);

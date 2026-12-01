@@ -37,7 +37,7 @@
 /* Why the bus goes to high speed or not. */
 enum cywfmHsWhy {
 	CYWFM_HS_GO = 0,	/* switch */
-	CYWFM_HS_OFF,		/* hw.cywfm.bus_hs is 0 */
+	CYWFM_HS_OFF,		/* off by the tunable or the profile */
 	CYWFM_HS_BUS_KERNEL,	/* bus left as the kernel set it */
 	CYWFM_HS_HOST_NO_HS,	/* host does not offer high speed */
 	CYWFM_HS_HOST_SLOW,	/* host cannot go above 25 MHz */
@@ -49,7 +49,7 @@ enum cywfmHsWhy {
 
 /* What the decision looks at. */
 struct cywfmHsInput {
-	bool		enabled;	/* hw.cywfm.bus_hs */
+	bool		enabled;	/* tunable or board profile */
 	bool		busOurs;	/* the module set width and clock */
 	bool		hostHs;		/* host has MMC_CAP_HSPEED */
 	uint32_t	hostMax;	/* host's highest clock, Hz */

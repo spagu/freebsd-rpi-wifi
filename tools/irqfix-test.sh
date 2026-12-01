@@ -17,8 +17,20 @@
 #   CYWFM_PINS        hw.cywfm.manage_pins  (default 1)
 #   CYWFM_STOP_AFTER  hw.cywfm.stop_after   (default unset)
 #   CYWFM_DEBUG       hw.cywfm.debug        (default 0)
+#   CYWFM_CARD_INTR   hw.cywfm.card_intr    (default unset: board profile)
+#   CYWFM_F2_BLOCK    hw.cywfm.f2_block     (default unset: board profile)
+#   CYWFM_BUS_HS      hw.cywfm.bus_hs       (default unset: board profile)
 #   CYWFM_DWELL       seconds the module stays loaded, polling, with the
 #                     writer checked every 2 s (default 2)
+#
+# CYWFM_CARD_INTR, CYWFM_F2_BLOCK and CYWFM_BUS_HS that are not given are
+# removed with kenv -u for the script's loads, so the board profile
+# decides.  On the Pi 4 a run without CYWFM_CARD_INTR therefore exercises
+# the card interrupt (the profile default); CYWFM_CARD_INTR=0 is the old
+# behaviour.  The script reads the kenv value of the three (set or unset)
+# before its first load and puts exactly that back when it exits, also
+# after a failed load, a stalled writer or an interrupt, so a value the
+# operator set in loader.conf is there again afterwards.
 #
 # From stage `poll' on (iteration 5) each cycle also records the frame
 # counters of the poll thread, and from iteration 6 on the firmware
@@ -134,7 +146,8 @@
 # tools/join-count.sh -l counts them).  Written, host-tested, not run on
 # a board.
 #
-# usage: irqfix-test.sh [cycles] [module] [writer file]
+# usage: [CYWFM_CARD_INTR=n] [CYWFM_F2_BLOCK=n] [CYWFM_BUS_HS=n] ...
+#        irqfix-test.sh [cycles] [module] [writer file]
 
 cycles=${1:-30}
 module=${2:-/tmp/cywfm.ko}
@@ -459,12 +472,42 @@ setenv() {
 	kenv "hw.cywfm.$1=$2" >/dev/null
 }
 
+# The kenv value of card_intr, f2_block and bus_hs as the operator left it
+# (or unset), and exactly that put back.
+saveTunables() {
+	for tunV in card_intr f2_block bus_hs; do
+		if tunVal=$(kenv "hw.cywfm.$tunV" 2>/dev/null); then
+			eval "tunHad_$tunV=1; tunKeep_$tunV=\$tunVal"
+		else
+			eval "tunHad_$tunV=0"
+		fi
+	done
+}
+
+restoreTunables() {
+	for tunV in card_intr f2_block bus_hs; do
+		eval "tunHad=\$tunHad_$tunV; tunVal=\$tunKeep_$tunV"
+		if [ "$tunHad" = 1 ]; then
+			setenv "$tunV" "$tunVal"
+		else
+			kenv -u "hw.cywfm.$tunV" 2>/dev/null
+		fi
+	done
+}
+
+cleanup() {
+	kill $wpid 2>/dev/null
+	restoreTunables
+}
+
 : > "$log"
+saveTunables
 : > "$wfile"
 echo 0 > "$cnt"
 writer &
 wpid=$!
-trap 'kill $wpid 2>/dev/null' EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 1' INT TERM
 check_writer "before the first load"
 mb0=$(mbufs)
 say "writer running, guard=${CYWFM_GUARD:-1} irq_fix=${CYWFM_IRQ_FIX:-1} pins=${CYWFM_PINS:-1} stop_after=${CYWFM_STOP_AFTER:-}"
@@ -483,7 +526,7 @@ while [ "$i" -le "$cycles" ]; do
 	setenv join_down "${CYWFM_JOIN_DOWN:-1}"
 	setenv leave_disassoc "${CYWFM_LEAVE_DISASSOC:-1}"
 	setenv leave_wait_ms "${CYWFM_LEAVE_WAIT_MS:-0}"
-	for v in JOIN_COUNTERS JOIN_WAIT_MS INIT_SET; do
+	for v in JOIN_COUNTERS JOIN_WAIT_MS INIT_SET CARD_INTR F2_BLOCK BUS_HS; do
 		eval "val=\${CYWFM_$v:-}"
 		name=$(echo "$v" | tr 'A-Z' 'a-z')
 		if [ -n "$val" ]; then

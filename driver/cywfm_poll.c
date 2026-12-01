@@ -73,8 +73,10 @@
 
 #define	CYWFM_POLL_MAX_ERRORS	10	/* failed polls in a row */
 #define	CYWFM_POLL_MS_MAX	1000
+#define	CYWFM_MBOX_LOG		8	/* mailbox words logged */
 #define	CYWFM_TX_WINDOW_INIT	1	/* one credit until the chip says */
 
+static u_int	cywfmMboxLogged;	/* zero again at each load */
 static int	cywfmPollMs = 10;
 static int	cywfmPollTxMs = 1;
 static int	cywfmPolling;
@@ -138,7 +140,11 @@ cywfmMailbox(struct cywfmSoftc *sc)
 	if (error != 0)
 		return (error);
 	sc->mailbox = data;
-	printf("cywfm: mailbox %#x\n", data);
+	if (cywfmMboxLogged < CYWFM_MBOX_LOG || cywfmDebug) {
+		if (cywfmMboxLogged < CYWFM_MBOX_LOG)
+			cywfmMboxLogged++;
+		printf("cywfm: mailbox %#x\n", data);
+	}
 	if (cywfmDataMboxFc(data, &fcMask))
 		cywfmFlowSet(sc, fcMask);
 	if ((data & CYWFM_HMB_DATA_FWHALT) != 0 && !sc->fwHalted) {

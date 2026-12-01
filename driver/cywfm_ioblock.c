@@ -8,8 +8,11 @@
  * cywfm, bus "mmcbr": CMD53 in block mode on function 2 (T57b), behind
  * the loader tunable hw.cywfm.f2_block.
  *
- * Off (0, the default): every CMD53 runs in byte mode of at most one
- * block, as before (cywfm_io.c).  On (1), and when the card says it
+ * The tunable is -1 by default: the board profile's f2BlockOn decides
+ * (cywfm_board.c).  0 is off and any other value on.
+ *
+ * Off: every CMD53 runs in byte mode of at most one block, as before
+ * (cywfm_io.c).  On, and when the card says it
  * takes multi-block commands (CCCR card capability, SMB), cywfmF2Rw()
  * moves the whole 512-byte blocks of a transfer longer than one block
  * in one block-mode CMD53 of up to CYWFM_BLOCK_XFER_MAX bytes and the
@@ -26,7 +29,7 @@
  * (CYWFM_F2_BLOCK_SIZE, cywfmFunc2Enable()); function 1 runs at 64.
  * The request has no stop command, so the controller sends no CMD12.
  *
- * Compiled for mmcbr, never run on a board: see docs/glom.md, section 4.
+ * Run on the Pi 4, the Zero 2 W and the Pi 5: see docs/glom.md, section 4.
  */
 
 #include <sys/param.h>
@@ -47,11 +50,12 @@
 
 CTASSERT(CYWFM_BLOCK_XFER_MAX % CYWFM_F2_BLOCK_SIZE == 0);
 
-static int	cywfmF2BlockTun;
+static int	cywfmF2BlockTun = CYWFM_TUNE_BOARD;
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, f2_block, CTLFLAG_RDTUN, &cywfmF2BlockTun,
-    0, "1: CMD53 in block mode on function 2 (loader tunable, mmcbr)");
+    0, "-1: board profile, 0: off, 1: CMD53 in block mode on function 2 "
+    "(loader tunable, mmcbr)");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, f2_block_max, CTLFLAG_RD,
     &cywfmSc.f2BlockMax, 0,
     "Function 2 blocks per block-mode CMD53, 0: byte mode only");
@@ -69,7 +73,8 @@ cywfmMmcbrBlockSetUp(struct cywfmSoftc *sc)
 
 	sc->f2BlockMax = 0;
 	sc->f2BlockCmds = 0;
-	if (cywfmF2BlockTun == 0)
+	if (!cywfmBoardTune(cywfmF2BlockTun,
+	    sc->bus->boardTune && sc->boardInfo->f2BlockOn))
 		return;
 	cap = 0;
 	if (cywfmRwDirect(sc, false, 0, CYWFM_CCCR_CARD_CAP, &cap) != 0) {

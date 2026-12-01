@@ -1,12 +1,13 @@
 # Test matrix
 
-Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.6-t83` (README badge): built on the Pi 4 for `mmcbr` and `sdiob`, 0 errors, 0 warnings, and not loaded there; built on the Zero 2 W (15.1) and the Pi 5 (15.0); the run on this version is e14 (the Pi 5 as station against the Zero 2 W's access point). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.7-t84` (README badge): built on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7), 0 errors, 0 warnings, and not loaded on any board. The newest module loaded on a board is `0.22.6-t83`, on the Zero 2 W (15.1). Cells not named below are from earlier runs, named in the run key.
 
 The newest runs:
 
 - b16 and b17, the Pi 4 (`0.22.3-t79`, `0.22.4-t81`): country claim, channel table, access point starts with and without `ap_up_retry`, monitor channel and width, station joins with `join_ie_rejoin` 1 and a matching element.
 - d22, the Zero 2 W as access point and station, and e13, the Pi 5 as station: country claim, monitor first channel, first WPA2 join and `join_ie_rejoin`, `ap_up_retry` (`0.22.3-t79`, `0.22.4-t81`).
 - b18, d23 and e14 (`0.22.5-t82`, `0.22.6-t83`): the Pi 4 first join with and without `join_wait_ms` 1000; the Zero 2 W as access point with `ap_up_retry` as the default; the Pi 5 as station with `join_ie_rejoin` 1.
+- d24 (`0.22.6-t83`): the Zero 2 W, module built on the board, start from `rc.conf` after one reboot.
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -105,6 +106,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Aggregated receive (`glom_rx`) | · | ✓ | · | ✓ | ✓ | · | · |
 | CMD53 in block mode on function 2 (`f2_block`) | · | ✓ | · | ✓ | ✓ | · | · |
 | Card interrupt (`card_intr`) | · | ✓ | · | ✓ | n/a | · | — |
+| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | · | · | · | · | · | · | · |
 | Bus sleep (`bus_sleep`) | · | ✓ | · | n/a | ✓ | · | · |
 | Flow control stall guard (`fc_stall_ms`) | · | ✓ | · | · | · | · | · |
 | Poll pacing while the firmware holds the data | · | ◐ | · | · | · | · | · |
@@ -158,7 +160,9 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - `ap_hide_live` stays ◐: with the setting at 0 `hidessid` restarted the BSS (`ap_gen` 1 to 3) and the client was gone for 4 s and 3.5 s (d20); beacon and probe response are still not told apart.
   - The AP join lines were whole: 0 of 24 cut (d21).
 - Code of `0.22.0` and later that did not run:
+  - `0.22.7-t84`: compiled on the Pi 4 for `mmcbr` and `sdiob`, host-tested, not loaded on any board. It holds the board profile defaults (the card interrupt on by default on the Pi 4 Model B, row "Board defaults"), the checks of the chip core table and of chanspec bounds, the limits on repeated log lines, and the changes to `tools/reload-test.sh` and `tools/irqfix-test.sh` (host-tested with stub commands, not run on a board). The `card_intr` runs in the run key are on older modules.
   - `0.22.6-t83`: ran as station on the Pi 5 against the Zero 2 W's access point (e14); compiled on the Pi 4 for `mmcbr` and `sdiob`, not loaded. Not run: the Pi 4 on this version; the rejoin against an access point other than `hostapd` on the Zero 2 W; the rejoin as a station on the Pi 4 and the Zero 2 W against an access point without WMM; `ap_up_retry` with a client attached; `sdiob`.
+  - `0.22.6-t83` also started the Zero 2 W from `rc.conf` after one reboot (d24); the 15.0 archive's module was built on the Pi 5, 0 errors, 0 warnings, and not loaded.
   - `0.22.5-t82`: ran on the Pi 4 (b18, first join), the Zero 2 W (d23) and the Pi 5 (e14).
   - `0.22.4-t81`: ran on all three boards (b17, d22, e13).
   - `0.22.3-t79`: the monitor width and channel writer ran on the Pi 4 only.
@@ -217,6 +221,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | d21 | Z 15.1 | `0.22.2-t78` | the same pair: first WPA2 join, TKIP then WEP, WEP-104 shared key, AP join lines; monitor without FCS ([boards.md](boards.md#zero-2-w-monitor-interface-0223-t79)) |
 | d22 | Z 15.1 | `0.22.3-t79`, `0.22.4-t81` | [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-0224-t81): country claim, `ap_up_retry` 0 and 1, first WPA2 join with the Pi 5 as station; monitor first channel and `tcpdump -y` ([boards.md](boards.md#zero-2-w-monitor-interface-0223-t79)) |
 | d23 | Z 15.1 | `0.22.5-t82` | access point, `ap_up_retry` as the default: `hostapd` starts and restarts 10 of 10 ([boards.md](boards.md#zero-2-w-as-access-point-start-retry-0225-t82)); station on the home network, ping 20 of 20 |
+| d24 | Z 15.1 | `0.22.6-t83` | boot module built on the board from the tagged sources (0 errors, 0 warnings); one reboot, joined the WPA2 network from `rc.conf` on channel 11, ping to the gateway 20 of 20, no module error lines ([boards.md](boards.md#zero-2-w-release-build-and-start-at-boot-0226-t83)) |
 | e1 | P5 15.0 | `0.17.1-t30` | first run: start, scan, WPA2, DHCP |
 | e2 | P5 15.0 | `0.17.2-t31` | reloads, `rc.conf` boot, 5 GHz, TCP |
 | e3 | P5 15.0 | `0.17.4-t45`, `0.20.1-t45`, `0.21.2-t45` | in-place reloads, `chip_state`, `unload_reset` 1 and 2 |
@@ -238,7 +243,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 Newest runs per feature, by key. Runs below `0.22` are named without results.
 
 - **Module load, firmware start, reload:** P4 15.0 a1, a5; P4 15.1 b1, b7; Z 15.0 c1, c2; Z 15.1 d1, d5; P5 15.0 e1, e2, e3; P5 MMC g1 (load and chip ID only), g2.
-- **Boot from `rc.conf`:** a4, b1, b7, c3, d1, d5, e2.
+- **Boot from `rc.conf`:** a4, b1, b7, c3, d1, d5, d24, e2.
 - **Released binary:** b1, c5, d1; e4 (does not start on the Pi 5).
 - **Card-install script:** host tests only (`tests/test_card.sh`, `test_card_install.sh`, the Windows script on folders). Never run on a card or a board ([install-card.md](install-card.md)).
 - **Scan, 2.4 GHz, WPA2-PSK, DHCP, 5 GHz, traffic, country:** a2 to a5; b1, b7; c1 to c3, c5; d1, d5; e1, e2.
@@ -261,17 +266,17 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 
 ## What the table shows
 
-The two tables hold 62 feature rows and 7 configurations: 434 cells. The six rows without code (five known limits and one not implemented) are not counted.
+The two tables hold 63 feature rows and 7 configurations: 441 cells. The six rows without code (five known limits and one not implemented) are not counted.
 
 | Result | Cells |
 | --- | --- |
 | ✓ run and passed | 114 |
 | ◐ partly run | 46 |
 | ✗ run and failed | 2 |
-| · code in the module, never run there | 243 |
+| · code in the module, never run there | 250 |
 | n/a | 28 |
 | — no code | 1 |
 
-Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 43; P4 15.1 27 / 15 / 0 / 17; Z 15.0 14 / 0 / 0 / 42; Z 15.1 31 / 16 / 0 / 8; P5 15.0 25 / 11 / 1 / 21; P5 15.1 0 / 0 / 0 / 60; P5 MMC 1 / 3 / 1 / 52. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
+Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 44; P4 15.1 27 / 15 / 0 / 18; Z 15.0 14 / 0 / 0 / 43; Z 15.1 31 / 16 / 0 / 9; P5 15.0 25 / 11 / 1 / 22; P5 15.1 0 / 0 / 0 / 61; P5 MMC 1 / 3 / 1 / 53. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
 
-162 cells have a run behind them. Of the 62 rows, 5 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.
+162 cells have a run behind them. Of the 63 rows, 6 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.

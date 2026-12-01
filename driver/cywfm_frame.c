@@ -51,6 +51,7 @@
 #include "cywfm_var.h"
 
 #define	CYWFM_RX_LOG		8	/* frames logged after start */
+#define	CYWFM_RX_REFUSED_LOG	8	/* refused headers logged */
 #define	CYWFM_RX_BOUND		16	/* frames read per poll */
 #define	CYWFM_RF_TERM_TRIES	100
 
@@ -62,6 +63,7 @@ CTASSERT(CYWFM_SDPCM_HDR_LEN + CYWFM_CTL_TX_MAX <= CYWFM_SDPCM_MAX_FRAME);
 CTASSERT(CYWFM_F2_BLOCK_SIZE <= CYWFM_XFER_MAX);
 
 static u_int	cywfmRxLogged;	/* zero again at each load */
+static u_int	cywfmRxRefused;	/* refused headers logged, same */
 
 /*
  * Move len bytes between buf and the function 2 FIFO: in byte-mode
@@ -173,8 +175,13 @@ cywfmRxFrame(struct cywfmSoftc *sc)
 	if (res == CYWFM_SDPCM_OK)
 		res = cywfmSdpcmChanFits(&hdr);
 	if (res != CYWFM_SDPCM_OK) {
-		printf("cywfm: rx: header %02x%02x%02x%02x refused: %s\n",
-		    buf[0], buf[1], buf[2], buf[3], cywfmSdpcmResultName(res));
+		if (cywfmRxRefused < CYWFM_RX_REFUSED_LOG || cywfmDebug) {
+			if (cywfmRxRefused < CYWFM_RX_REFUSED_LOG)
+				cywfmRxRefused++;
+			printf("cywfm: rx: header %02x%02x%02x%02x refused: "
+			    "%s\n", buf[0], buf[1], buf[2], buf[3],
+			    cywfmSdpcmResultName(res));
+		}
 		cywfmRxTerminate(sc);
 		return (EIO);
 	}

@@ -219,6 +219,52 @@ testRegionEnds(void)
 	    CYWFM_EROM_NO_END);
 }
 
+/* A core that announces wrappers must have both regions to be usable. */
+static void
+testUsable(void)
+{
+	static const uint32_t noWrap[] = {
+		/* Wrappers announced, next component before any address. */
+		COMP1(BRCM, 0x829), COMP2(1, 1, 0),
+		ADDR(0x18002000u, SLAVE, SZ4K),
+		COMP1(BRCM, 0x800), COMP2(1, 0, 1), MPORT,
+		ADDR(0x18000000u, SLAVE, SZ4K),
+		ADDR(0x18100000u, MWRAP, SZ4K), END
+	};
+	static const uint32_t noSlave[] = {
+		/* Required core with a wrapper only. */
+		COMP1(BRCM, 0x812), COMP2(1, 1, 0),
+		ADDR(0x18101000u, SWRAP, SZ4K),
+		COMP1(BRCM, 0x800), COMP2(1, 0, 1), MPORT,
+		ADDR(0x18000000u, SLAVE, SZ4K),
+		ADDR(0x18100000u, MWRAP, SZ4K), END
+	};
+	struct cywfmCore cores[CYWFM_MAX_CORES];
+	int n;
+	size_t i;
+
+	n = cywfmEromParse(noWrap, NWORDS(noWrap), cores, CYWFM_MAX_CORES);
+	CHECK(n == 2);
+	CHECK(coreIs(&cores[0], BRCM, 0x829, 1, 0x18002000u, 0));
+	CHECK(!cywfmCoreUsable(&cores[0]));
+	CHECK(cywfmCoreUsable(&cores[1]));
+	n = cywfmEromParse(noSlave, NWORDS(noSlave), cores, CYWFM_MAX_CORES);
+	CHECK(n == 2);
+	CHECK(coreIs(&cores[0], BRCM, 0x812, 1, 0, 0x18101000u));
+	CHECK(!cywfmCoreUsable(&cores[0]));
+	CHECK(!cywfmCoreUsable(NULL));
+
+	/* Every core the driver uses on the two real chips is usable. */
+	n = cywfmEromParse(cyw43455Erom, NWORDS(cyw43455Erom), cores,
+	    CYWFM_MAX_CORES);
+	for (i = 0; i < 5; i++)
+		CHECK(cywfmCoreUsable(&cores[i]));
+	n = cywfmEromParse(bcm43430Erom, NWORDS(bcm43430Erom), cores,
+	    CYWFM_MAX_CORES);
+	for (i = 0; i < 5; i++)
+		CHECK(cywfmCoreUsable(&cores[i]));
+}
+
 static void
 testNames(void)
 {
@@ -300,6 +346,7 @@ main(void)
 	testStructure();
 	testRegions();
 	testRegionEnds();
+	testUsable();
 	testNames();
 	testCoreState();
 	testSocram();

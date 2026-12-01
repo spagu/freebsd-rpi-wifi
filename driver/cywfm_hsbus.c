@@ -21,8 +21,10 @@
  * the chip ID once more; the bring-up goes on at default speed.  Only a
  * bus that fails that last read too ends the bring-up.
  *
- * Default hw.cywfm.bus_hs=0: nothing is read or written, and the stage
- * list is the same as before.
+ * hw.cywfm.bus_hs is -1 by default: the board profile's busHsOn decides
+ * (cywfm_board.c), and only on a bus layer that takes profile defaults.
+ * With 0, or -1 on a board that has it off, nothing is read or written,
+ * and the stage list is the same as before.
  */
 
 #include <sys/param.h>
@@ -39,7 +41,7 @@
 #define	CYWFM_HS_CHECKS		8
 #define	CYWFM_HS_WHY_LEN	48
 
-static int	cywfmBusHs = 0;
+static int	cywfmBusHs = CYWFM_TUNE_BOARD;
 static struct {
 	u_int	on;		/* card and host in high speed */
 	u_int	speedReg;	/* CCCR 0x13 as read before the switch */
@@ -50,8 +52,8 @@ static struct {
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, bus_hs, CTLFLAG_RWTUN, &cywfmBusHs, 0,
-    "1: switch card and host to high speed, up to 50 MHz, after stage "
-    "chipid; 0: default speed, at most 25 MHz");
+    "-1: board profile, 0: default speed, at most 25 MHz; 1: high speed, "
+    "up to 50 MHz, after stage chipid (next load)");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, bus_hs_set, CTLFLAG_RD, &cywfmHs.on, 0,
     "Bus in high speed (1) or default speed (0)");
 SYSCTL_STRING(_hw_cywfm, OID_AUTO, bus_hs_why, CTLFLAG_RD, cywfmHs.why, 0,
@@ -181,7 +183,8 @@ cywfmHsUp(struct cywfmSoftc *sc)
 
 	cywfmHs.on = 0;
 	memset(&in, 0, sizeof(in));
-	in.enabled = cywfmBusHs != 0;
+	in.enabled = cywfmBoardTune(cywfmBusHs,
+	    sc->bus->boardTune && sc->boardInfo->busHsOn);
 	in.busOurs = sc->busFast;
 	if (in.enabled && in.busOurs) {
 		reg = 0;

@@ -74,7 +74,7 @@
 #include "cywfm_start.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_VERSION		"0.22.6-t83"
+#define	CYWFM_VERSION		"0.22.7-t84"
 #define	CYWFM_STAGE_LEN		32
 
 MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");
@@ -244,7 +244,7 @@ cywfmBringUp(struct cywfmSoftc *sc)
 		return (false);
 	if (cywfmReadChipId(sc) != 0 || !cywfmStageDone("chipid"))
 		return (false);
-	/* T56: high speed with hw.cywfm.bus_hs=1, checked by the chip ID. */
+	/* High speed when hw.cywfm.bus_hs or the board profile asks. */
 	if (!cywfmHsUp(sc))
 		return (false);
 

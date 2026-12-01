@@ -44,12 +44,13 @@ patches/  proposed FreeBSD kernel patches
 firmware/ firmware files under their upstream names, with licences
 ```
 
-Firmware files come from `RPi-Distro/firmware-nonfree` at a fixed commit. `tools/fetch-firmware.sh` copies them under the names the module asks for and refuses a file whose SHA-256 differs from `tools/firmware.list`; `tests/test_firmware.sh` checks the kept files against the list ([firmware/README.md](../firmware/README.md)).
+`tools/fetch-firmware.sh` copies the firmware files under the names the module asks for and refuses a file whose SHA-256 differs from `tools/firmware.list` ([firmware/README.md](../firmware/README.md)).
 
 ## Rules a change keeps
 
 - Code style is `style(9)`; identifiers are camelCase with the prefix `cywfm`.
 - Board differences go through the profiles in `driver/cywfm_board.c`, not through `#ifdef`.
+- A default of a switch for one board is a field of that board's entry in `cywfmBoards[]`, resolved by `cywfmBoardTune()`; [board-defaults.md](board-defaults.md) has the rule and the check a default needs. `tests/test_board.c` covers it.
 - Every step of `cywfmInit()` and the bring-up has a mirror step in `cywfmStop()`, and the stop works after a start that failed halfway.
 - Nothing sleeps under a mutex. Nothing is logged in the hot path; messages are for errors and for `hw.cywfm.debug`.
 - A new `hw.cywfm.*` switch is off by default until 20 loads on a board show that it helps. Document it in [sysctl.md](sysctl.md) and in `man/cywfm.4`.
@@ -64,19 +65,21 @@ The softc is static, but `cywfmInit()` creates its mutexes and the end of `cywfm
 
 ## On-board test scripts
 
-Run them as root on the board, with the serial console attached; one agent or person per board.
+Run them as root on the board, with the serial console attached; one person per board.
 
-- `tools/reload-test.sh`: loads and unloads the module N times and logs every step to a file flushed before the next step, so the log names the last step if the board stops. The environment variables at the top of the script (`CYWFM_STAGE`, `CYWFM_SCAN`, `CYWFM_NET`, `CYWFM_HOLD`) pick how far each cycle goes.
-- `tools/irqfix-test.sh`: the same loop for the shared interrupt fix.
+- `tools/reload-test.sh`: loads and unloads the module N times and logs every step to a file flushed before the next step, so the log names the last step if the board stops. `CYWFM_STAGE`, `CYWFM_SCAN`, `CYWFM_NET` and `CYWFM_HOLD` pick how far each cycle goes. `CYWFM_CARD_INTR`, `CYWFM_F2_BLOCK` and `CYWFM_BUS_HS` set the tunable of that name, and `kenv -u` clears it when not given. `CYWFM_GATE=1` with `CYWFM_TCP=<host>` is the board gate of [board-defaults.md](board-defaults.md).
+- `tools/irqfix-test.sh`: the same loop for the shared interrupt fix, with the same three variables. On the Pi 4 a run without `CYWFM_CARD_INTR` exercises the card interrupt, and `CYWFM_CARD_INTR=0` is the control.
+
+Both scripts save the kenv values of the three tunables before the first load and put them back on every exit. `reload-test.sh` keeps its temporary files in a private `mktemp` directory. `tests/test_reload_test.sh` covers both with stub commands.
 - `tools/self-test.sh`: one run of the module as a Markdown report for an issue (`sh tools/self-test.sh -m driver/cywfm.ko > test.md`).
 - `tools/board-report.sh`: what a board profile needs, read from the device tree.
 
-The gate for a task is load, bring-up to the stage the task adds, the new function, unload, in a loop, with zero panics, hangs and restarts. Report the result as a count over a denominator, and name what was only compiled.
+The gate for a change is load, bring-up to the stage the change adds, the new function, unload, in a loop, with zero panics, hangs and restarts. Report the result as a count over a denominator, and name what was only compiled.
 
-Both loop scripts write one `join-summary:` line per cycle to their log, after the unload. The facts come from the syslog (`/var/log/messages`, or the file in `CYWFM_SYSLOG`), read from the line count taken before the `kldload`; `tools/join-count.awk` classifies the lines and `tools/join-summary.sh` is the shell part both scripts source. `sh tools/join-count.sh -l LOG...` counts these lines from a log.
+Both loop scripts write one `join-summary:` line per cycle to their log, after the unload. The facts come from the syslog (`/var/log/messages`, or the file in `CYWFM_SYSLOG`), read from the line count taken before the `kldload`; `tools/join-count.awk` classifies the lines. `sh tools/join-count.sh -l LOG...` counts these lines from a log.
 
 ```
-join-summary: start=Nov_29_00:20:00 version=0.22.2-t78 first=auth-timeout attempts=2 ok_attempt=2 ok_secs=3
+join-summary: start=<time> version=0.22.2-t78 first=auth-timeout attempts=2 ok_attempt=2 ok_secs=3
 ```
 
 `first` is the result of the first join of the load (`ok`, `auth-timeout`, `auth-noack`, `assoc-timeout`, `assoc-noack`, `other`, `cut`, `none`); `attempts` counts all join attempts of the load, `ok_attempt` is the first success (`-` when none) and `ok_secs` the seconds from `wlan0 created` to it. The line holds no SSID, MAC or LAN address.
@@ -102,16 +105,10 @@ join-summary: start=Nov_29_00:20:00 version=0.22.2-t78 first=auth-timeout attemp
 Rules the kit encodes, each with a `lesson ...` case in `tests/test_hostap_scen.sh`:
 
 - Count scans by `hw.cywfm.scans`, not by "scan N ended" lines; the counter counts escan requests, so one `ifconfig wlan0 up scan` reads +4 or +5.
-- Read new kernel lines through `dnew` (a byte offset into the syslog file, the `dmesg` ring only as a fallback), never `dmesg | tail`.
+- Read new kernel lines from the syslog file by byte offset, never with `dmesg | tail`.
 - `hostapd` needs `wlan_xauth` loaded and the channel set before every start, also after a vap re-create.
-- The base `wpa_supplicant` has no `-f`; the kit runs it with `-dd -t`.
-- devd is stopped only for runs with a static test address; a DHCP run and the way home never stop it.
-- Hide the SSID with `hidessid`, not with `ignore_broadcast_ssid`, which the `bsd` driver of hostapd does not pass on.
-- A tag is refused when its `.dead` or `.done` file exists. `timeout(1)` is not used: it waits for every descendant, devd and hostapd included.
 - The passphrase comes from `CYWFM_PSK`, goes only into the mode 600 file and is masked in every line; MAC addresses are masked.
-- A start with no `BSS started` line prints the interface flags, status, channel, `ap_up_retries` and the gate counters; `-X vapcycle` prints `chan_table_writes` and `chan_table_moves` per cycle and in total.
 - Known defect: after a run with `-g` the guard leaves its `daemon` wrapper and its `sleep` running; stop them by hand.
-- `ap_kicks` counts every removal sent, hostapd's own after a failed handshake too; compare it with the `station removed` lines.
 
 ## Reporting a run
 

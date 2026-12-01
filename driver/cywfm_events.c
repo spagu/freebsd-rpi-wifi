@@ -36,8 +36,10 @@
 
 #define	CYWFM_EV_DUMP_MAX	1024	/* bytes of a payload dumped */
 #define	CYWFM_EV_DUMP_LINE	32
+#define	CYWFM_EV_BAD_LOG	8	/* refused event frames logged */
 
 static int	cywfmEvDump;
+static u_int	cywfmEvBadLogged;	/* zero again at each load */
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, ev_dump, CTLFLAG_RWTUN, &cywfmEvDump, 0,
@@ -99,8 +101,12 @@ cywfmEvInput(struct cywfmSoftc *sc, const uint8_t *buf, size_t len)
 	res = cywfmEventParse(buf, len, &ev);
 	if (res != CYWFM_EVENT_OK) {
 		sc->evBad++;
-		printf("cywfm: event frame of %zu bytes refused: %s\n", len,
-		    cywfmEventResultName(res));
+		if (cywfmEvBadLogged < CYWFM_EV_BAD_LOG || cywfmDebug) {
+			if (cywfmEvBadLogged < CYWFM_EV_BAD_LOG)
+				cywfmEvBadLogged++;
+			printf("cywfm: event frame of %zu bytes refused: %s\n",
+			    len, cywfmEventResultName(res));
+		}
 		return;
 	}
 	mtx_lock(&sc->evMtx);

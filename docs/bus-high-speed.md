@@ -1,6 +1,6 @@
 # High-speed bus, 50 MHz
 
-Specification of the switch of the SDIO bus from default speed (4 bits, 25 MHz) to high speed (4 bits, up to 50 MHz), behind `hw.cywfm.bus_hs` (default 0). The code is compiled for the `mmcbr` bus layer and has run on the Zero 2 W, the Pi 4 and the Pi 5 (section 9). The `sdiob` layer is compiled and not run.
+Specification of the switch of the SDIO bus from default speed (4 bits, 25 MHz) to high speed (4 bits, up to 50 MHz), behind `hw.cywfm.bus_hs` (default -1, the board profile; no board's profile turns it on, so it is off unless set to 1: [board-defaults.md](board-defaults.md)). The code is compiled for the `mmcbr` bus layer and has run on the Zero 2 W, the Pi 4 and the Pi 5 (section 9). The `sdiob` layer is compiled and not run.
 
 ## Sources and marks
 
@@ -90,7 +90,7 @@ Why after `chipid`: the CMD52 read that `cywfmBusSetUp()` uses to confirm a bus 
 
 | Name | Kind | Default | Meaning |
 | --- | --- | --- | --- |
-| `hw.cywfm.bus_hs` | loader tunable, read-write | 0 | 1: switch to high speed after stage `chipid`. 0: nothing is read or written and no stage is added |
+| `hw.cywfm.bus_hs` | loader tunable, read-write | -1 | -1: the board profile, off on every board; 1: switch to high speed after stage `chipid`. 0: nothing is read or written and no stage is added |
 | `hw.cywfm.bus_hs_set` | read only | 0 | 1 while card and host run high speed |
 | `hw.cywfm.bus_hs_why` | read only, string | `off` | outcome at the last load: `off`, `bus left to the kernel`, `host offers no high speed`, `host clock at most 25 MHz`, `card without high speed`, `card refused the switch`, `on`, `check failed, back at default speed` |
 | `hw.cywfm.bus_speed_reg` | read only | 0 | CCCR `0x13` as read before the switch (only read with `bus_hs=1`) |
@@ -123,7 +123,7 @@ Per board (Zero 2 W, Pi 4, Pi 5), with the owner's consent for each load:
 4. `tools/reload-test.sh 10` with `bus_hs=1`: every cycle `bus_hs_why` `on` and `bus_hs_fallbacks` 0, unload clean.
 5. Pi 4 only: steps 3 and 4 with the SD card writer running, as for the shared interrupt runs.
 
-Results go into this file (marks **[U]** become **[R]**) and into [boards.md](boards.md), "Bus clock". The default of `hw.cywfm.bus_hs` changes only after these runs.
+Results go into this file (marks **[U]** become **[R]**) and into [boards.md](boards.md), "Bus clock". A board profile turns `hw.cywfm.bus_hs` on only after these runs.
 
 ## 9. What the boards report at high speed
 
@@ -140,7 +140,7 @@ Results go into this file (marks **[U]** become **[R]**) and into [boards.md](bo
 - A load at `bus_hs=0` right after one at `bus_hs=1` comes up at 25 MHz without an error (Zero 2 W and Pi 5).
 - The firmware download is shorter by about 15 to 30% (it runs in 64-byte commands, so command overhead keeps the gain below a factor of two).
 - TCP gain: at 5 GHz on the Pi 4 the faster clock is worth about a third towards and from the board. On the Zero 2 W at 2.4 GHz transmit rose by about 16% (step 0 of [glom.md](glom.md), section 4.6). At 2.4 GHz on the Pi 4 and the Pi 5 the radio limits and the settings are not separated. The Pi 5 did not join at 5 GHz, so the comparison that showed the Pi 4's gain was not made there.
-- The default of `hw.cywfm.bus_hs` stays 0, until a run on the Pi 5 at 5 GHz and the rest of section 7 are done.
+- No board profile turns `hw.cywfm.bus_hs` on, until a run on the Pi 5 at 5 GHz and the rest of section 7 are done.
 
 Open: TCP at 5 GHz on the Pi 5; U4 on the Zero 2 W and the Pi 4; U6; U7 (`sdiob` route with `sdiob_bus=1`); the first half of U5 (a fallback that actually happens); U9 step 2.
 

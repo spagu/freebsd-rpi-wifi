@@ -99,6 +99,7 @@ int	cywfmEromParse(const uint32_t *words, size_t numWords,
 	    struct cywfmCore *cores, size_t maxCores);
 const struct cywfmCore *cywfmCoreFind(const struct cywfmCore *cores,
 	    size_t numCores, uint16_t id);
+bool	cywfmCoreUsable(const struct cywfmCore *core);
 const char *cywfmCoreName(const struct cywfmCore *core);
 bool	cywfmCoreIsUp(uint32_t ioctl, uint32_t resetCtl);
 bool	cywfmCr4IsHalted(uint32_t ioctl, uint32_t resetCtl);
