@@ -127,6 +127,9 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, rx_seq_back, CTLFLAG_RD,
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, rx_seq_shared, CTLFLAG_RD,
     &cywfmSc.rxSeqShared, 0,
     "Frames sharing the number of an early frame on another channel");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, rx_seq_overflow, CTLFLAG_RD,
+    &cywfmSc.rxSeqOverflow, 0,
+    "Control frames ahead of their turn with no room to hold them");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, tx_frames, CTLFLAG_RD, &cywfmSc.txFrames,
     0, "Frames sent");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, mailbox, CTLFLAG_RD, &cywfmSc.mailbox, 0,

@@ -107,7 +107,8 @@ cywfmRxSeqNote(struct cywfmSoftc *sc, const struct cywfmSdpcmHdr *hdr)
 	ent.order = (uint8_t)order;
 	ent.lost = (uint8_t)MIN(lost, 255);
 	cywfmSeqRingAdd(&sc->rxSeqRing, &ent);
-	bad = order == CYWFM_SDPCM_SEQ_LOST || order == CYWFM_SDPCM_SEQ_BACK;
+	bad = order == CYWFM_SDPCM_SEQ_LOST || order == CYWFM_SDPCM_SEQ_BACK ||
+	    order == CYWFM_SDPCM_SEQ_OVERFLOW;
 	if (order != CYWFM_SDPCM_SEQ_OK) {
 		sc->rxBadSeq++;
 		sc->rxSeqLost += lost;
@@ -117,6 +118,8 @@ cywfmRxSeqNote(struct cywfmSoftc *sc, const struct cywfmSdpcmHdr *hdr)
 			sc->rxSeqBack++;
 		else if (order == CYWFM_SDPCM_SEQ_SHARED)
 			sc->rxSeqShared++;
+		else if (order == CYWFM_SDPCM_SEQ_OVERFLOW)
+			sc->rxSeqOverflow++;
 	}
 	if (bad && (cywfmSeqBadLogged < CYWFM_SEQ_LOG_BAD || cywfmDebug)) {
 		cywfmSeqBadLogged++;

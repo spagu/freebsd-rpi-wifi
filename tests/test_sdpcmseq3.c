@@ -83,6 +83,8 @@ testTm4(void)
 	CHECK(strcmp(buf, "187 glom ") == 0);
 	CHECK(cywfmSeqRingText(&r, buf, 0) == 0);
 	CHECK(strcmp(cywfmSeqRingOrder(CYWFM_SDPCM_SEQ_BACK), "back") == 0);
+	CHECK(strcmp(cywfmSeqRingOrder(CYWFM_SDPCM_SEQ_OVERFLOW),
+	    "overflow") == 0);
 	CHECK(strcmp(cywfmSeqRingOrder(99), "?") == 0);
 }
 

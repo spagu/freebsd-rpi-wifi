@@ -126,6 +126,22 @@ seqStep(struct cywfmSdpcmSeq *t)
 }
 
 /*
+ * A control frame ahead and the table full: take it as the position and
+ * remember the numbers before it that are not held as late ones.
+ */
+static void
+seqOverflow(struct cywfmSdpcmSeq *t, uint8_t seq, int gap)
+{
+	unsigned dropped = seqDropBefore(t, seq);
+
+	t->lateLo = t->next;
+	t->lateSpan = (uint8_t)gap;
+	t->lateLeft = (uint8_t)((unsigned)gap - dropped);
+	t->next = (uint8_t)(seq + 1);
+	seqStep(t);
+}
+
+/*
  * Note the sequence number of a received frame and say how it stands to
  * the ones before it.  The firmware numbers frames when it queues them
  * and lets a control frame pass queued data frames (seen on the Pi Zero
@@ -137,21 +153,40 @@ seqStep(struct cywfmSdpcmSeq *t)
  * are known to pass.  Any other frame ahead gives up the numbers still
  * missing before it, counted in *lost.
  *
- * With aggregated receive the firmware also lets a control frame pass
- * an aggregate it is still filling, and then numbers the control frame
- * one short: it carries the number of the frame numbered before it (the
- * aggregate's last subframe, or a control frame just before it), and its
- * own number never comes (Pi 4 and Zero 2 W, glom_rx 1, docs/glom.md,
- * section 2).  So the frame right after the held numbers were stepped
- * over may carry the first control frame's number among them on another
- * channel: it shares the number, nothing is lost or repeated, and the
- * control frames are taken to hold one number more, which is stepped
- * over as well.  Two control frames that pass one aggregate after its
- * last subframe are stepped over in one note: the second carries the
- * first one's own number, the number after it never comes.  Once per
- * note, so once per run of control frames.  The same number on the
- * control channel, any other stepped-over number, or a held number
- * before its turn, is a repeat.
+ * The words of the result:
+ *   ok       the number expected, or a late number of an overflow;
+ *   early    ahead of its turn and held, the numbers before it follow;
+ *   lost     numbers before it never came (*lost of them) and it is not
+ *            a control frame that could be held;
+ *   back     a number seen before (or held, before its turn);
+ *   shared   the number of the early control frame, on another channel;
+ *   overflow a control frame ahead while the table is full.  Nothing is
+ *            declared lost: the frame is taken as the position (next
+ *            follows it), the held numbers before it are given up, and
+ *            the numbers between the old position and it that were not
+ *            held are remembered as a window of late numbers.  Each
+ *            frame that falls in the window is ok and uses one up, so
+ *            the late numbers are not counted back.  The window cannot
+ *            tell a held number repeated from a late one; it is gone
+ *            when used up, replaced by the next overflow, or when the
+ *            position has moved half the number space past it.
+ *
+ * With aggregated receive the firmware lets control frames pass an
+ * aggregate it is still filling; the subframes and the descriptor then
+ * take the numbers between them, and the control frames carry their own
+ * numbers (any number of them, several seen in a row).  A control frame
+ * numbered one short instead (it carries the number of the frame before
+ * it, and its own never comes) has also been seen (Zero 2 W, glom_rx 1,
+ * docs/glom.md, section 2).  So the frame right after the held numbers
+ * were stepped over may carry the first control frame's number among
+ * them on another channel: it shares the number, nothing is lost or
+ * repeated, and the control frames are taken to hold one number more,
+ * which is stepped over as well.  Two control frames that pass one
+ * aggregate after its last subframe are stepped over in one note: the
+ * second carries the first one's own number, the number after it never
+ * comes.  Once per note, so once per run of control frames.  The same
+ * number on the control channel, any other stepped-over number, or a
+ * held number before its turn, is a repeat.
  */
 enum cywfmSdpcmOrder
 cywfmSdpcmSeqNote(struct cywfmSdpcmSeq *track, uint8_t seq, uint8_t chan,
@@ -161,6 +196,9 @@ cywfmSdpcmSeqNote(struct cywfmSdpcmSeq *track, uint8_t seq, uint8_t chan,
 	bool passed = track->passedCtl;
 
 	*lost = 0;
+	if (track->lateLeft != 0 &&
+	    (uint8_t)(track->next - track->lateLo) >= CYWFM_SDPCM_SEQ_LATE_AGE)
+		track->lateLeft = 0;
 	track->earlyPassed = track->passedCtl = false;
 	if (passed && seq == track->passedCtlSeq &&
 	    chan != CYWFM_SDPCM_CHAN_CONTROL) {
@@ -168,12 +206,21 @@ cywfmSdpcmSeqNote(struct cywfmSdpcmSeq *track, uint8_t seq, uint8_t chan,
 		seqStep(track);
 		return (CYWFM_SDPCM_SEQ_SHARED);
 	}
+	if (gap < 0 && track->lateLeft != 0 &&
+	    (uint8_t)(seq - track->lateLo) < track->lateSpan) {
+		track->lateLeft--;
+		return (CYWFM_SDPCM_SEQ_OK);
+	}
 	if (gap < 0 || seqHeld(track, seq))
 		return (CYWFM_SDPCM_SEQ_BACK);
 	if (gap > 0 && (!track->earlySet || (chan == CYWFM_SDPCM_CHAN_CONTROL &&
 	    track->moreCount < CYWFM_SDPCM_SEQ_MORE))) {
 		seqHold(track, seq, chan);
 		return (CYWFM_SDPCM_SEQ_EARLY);
+	}
+	if (gap > 0 && chan == CYWFM_SDPCM_CHAN_CONTROL) {
+		seqOverflow(track, seq, gap);
+		return (CYWFM_SDPCM_SEQ_OVERFLOW);
 	}
 	if (gap > 0)
 		*lost = (unsigned)gap - seqDropBefore(track, seq);
@@ -197,6 +244,8 @@ cywfmSdpcmOrderName(enum cywfmSdpcmOrder order)
 		return ("seen before");
 	case CYWFM_SDPCM_SEQ_SHARED:
 		return ("shared with the early frame");
+	case CYWFM_SDPCM_SEQ_OVERFLOW:
+		return ("past the held numbers");
 	}
 	return ("unknown");
 }

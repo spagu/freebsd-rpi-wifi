@@ -251,6 +251,8 @@ testOrder(void)
 	    0);
 	CHECK(strstr(cywfmSdpcmOrderName(CYWFM_SDPCM_SEQ_LOST), "lost") !=
 	    NULL);
+	CHECK(strstr(cywfmSdpcmOrderName(CYWFM_SDPCM_SEQ_OVERFLOW), "held") !=
+	    NULL);
 	CHECK(strstr(cywfmSdpcmOrderName(CYWFM_SDPCM_SEQ_BACK), "before") !=
 	    NULL);
 	CHECK(strcmp(cywfmSdpcmOrderName((enum cywfmSdpcmOrder)99),
