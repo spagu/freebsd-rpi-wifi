@@ -6,6 +6,7 @@
 
 /* Host-side tests for driver/cywfm_board.c. */
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -25,7 +26,7 @@ testFind(void)
 {
 	static const char *const pi5Names[] = { "raspberrypi,5-model-b",
 	    "raspberrypi,5-compute-module", "raspberrypi,500" };
-	const struct cywfmBoard *zero, *pi4, *pi5;
+	const struct cywfmBoard *zero, *pi4, *pi5, *other;
 	size_t i;
 
 	zero = cywfmBoardFind("raspberrypi,model-zero-2-w");
@@ -86,13 +87,68 @@ testFind(void)
 	CHECK(cywfmBoardByProduct("") == NULL);
 	CHECK(cywfmBoardByProduct(NULL) == NULL);
 
-	/* Any other board, no name at all: the Pi 4 profile. */
-	CHECK(cywfmBoardFind("raspberrypi,400") == pi4);
-	CHECK(cywfmBoardFind("") == pi4);
-	CHECK(cywfmBoardFind(NULL) == pi4);
+	/* Any other board, no name at all: the fallback, not the Pi 4. */
+	other = cywfmBoardFind(NULL);
+	CHECK(other != pi4 && other != zero);
+	CHECK(cywfmBoardFind("raspberrypi,400") == other);
+	CHECK(cywfmBoardFind("raspberrypi,3-model-b") == other);
+	CHECK(cywfmBoardFind("") == other);
 	/* Only the whole name counts. */
-	CHECK(cywfmBoardFind("raspberrypi,model-zero-2-w-x") == pi4);
-	CHECK(cywfmBoardFind("raspberrypi,model-zero-2") == pi4);
+	CHECK(cywfmBoardFind("raspberrypi,model-zero-2-w-x") == other);
+	CHECK(cywfmBoardFind("raspberrypi,model-zero-2") == other);
+	CHECK(cywfmBoardFind("raspberrypi,4-model-b-x") == other);
+	CHECK(cywfmBoardFind("raspberrypi,4-model") == other);
+	CHECK(strcmp(other->name, "unlisted board, Raspberry Pi 4 pins") == 0);
+	/* The fallback has the hardware of the Pi 4 entry, no tuning. */
+	CHECK(other->compatible == NULL);
+	CHECK(other->freeCardPins == pi4->freeCardPins &&
+	    other->pullUpStart == pi4->pullUpStart &&
+	    other->sharedIrq == pi4->sharedIrq &&
+	    other->wlOnSocPin == pi4->wlOnSocPin &&
+	    other->sdiobOnly == pi4->sdiobOnly &&
+	    other->numFw == pi4->numFw && other->fw == pi4->fw &&
+	    other->hostDriver == pi4->hostDriver &&
+	    other->hostMemStart == pi4->hostMemStart &&
+	    other->fwPins == pi4->fwPins && other->product == pi4->product &&
+	    other->gioBase == pi4->gioBase &&
+	    other->gioWlOnPin == pi4->gioWlOnPin);
+	CHECK(!other->cardIntrOn && !other->f2BlockOn && !other->busHsOn);
+}
+
+static void
+testTuneFields(void)
+{
+	static const char *const offNames[] = { "raspberrypi,5-model-b",
+	    "raspberrypi,5-compute-module", "raspberrypi,500", "", NULL };
+	const struct cywfmBoard *b;
+	size_t i;
+
+	b = cywfmBoardFind("raspberrypi,4-model-b");
+	CHECK(b->cardIntrOn && b->f2BlockOn && b->busHsOn);
+	b = cywfmBoardFind("raspberrypi,model-zero-2-w");
+	CHECK(b->cardIntrOn && b->f2BlockOn && !b->busHsOn);
+	for (i = 0; i < sizeof(offNames) / sizeof(offNames[0]); i++) {
+		b = cywfmBoardFind(offNames[i]);
+		CHECK(!b->cardIntrOn && !b->f2BlockOn && !b->busHsOn);
+	}
+}
+
+static void
+testTune(void)
+{
+	static const int on[] = { 1, 2, -2, INT_MAX, INT_MIN };
+	size_t i;
+
+	CHECK(CYWFM_TUNE_BOARD == -1);
+	CHECK(!cywfmBoardTune(0, true));
+	CHECK(!cywfmBoardTune(0, false));
+	CHECK(cywfmBoardTune(-1, true));
+	CHECK(!cywfmBoardTune(-1, false));
+	CHECK(cywfmBoardTune(CYWFM_TUNE_BOARD, true));
+	for (i = 0; i < sizeof(on) / sizeof(on[0]); i++) {
+		CHECK(cywfmBoardTune(on[i], false));
+		CHECK(cywfmBoardTune(on[i], true));
+	}
 }
 
 static void
@@ -129,6 +185,8 @@ main(void)
 
 	testFind();
 	testFirmware();
+	testTuneFields();
+	testTune();
 	if (failures != 0) {
 		printf("%d check(s) failed\n", failures);
 		return (1);

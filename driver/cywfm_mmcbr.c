@@ -194,6 +194,7 @@ cywfmMmcbrDown(struct cywfmSoftc *sc)
 const struct cywfmBusOps cywfmMmcbrOps = {
 	.name = "mmcbr",
 	.warm = false,
+	.boardTune = true,
 	.load = cywfmMmcbrLoad,
 	.unload = cywfmMmcbrUnload,
 	.up = cywfmMmcbrUp,

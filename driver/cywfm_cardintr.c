@@ -8,12 +8,14 @@
  * cywfm: SDIO card interrupt, the part common to both bus layers (T55,
  * docs/card-interrupt.md).
  *
- * With hw.cywfm.card_intr=1 the chip's in-band interrupt wakes the poll
+ * With hw.cywfm.card_intr on the chip's in-band interrupt wakes the poll
  * thread; it does nothing else.  The poll thread stays the only one that
  * talks to the chip, and hw.cywfm.poll_ms becomes the longest sleep
- * between two rounds, the fallback when an interrupt is lost.  With 0
- * (the default) nothing here touches the chip or the controller and the
- * poll thread behaves as before.
+ * between two rounds, the fallback when an interrupt is lost.  The
+ * default, -1, takes the board profile's cardIntrOn (cywfm_board.c) and
+ * only on a bus layer that takes profile defaults; 0 is off: nothing
+ * here touches the chip or the controller and the poll thread behaves
+ * as before; any other value is on.
  *
  * Steps:
  *   start  (cywfmPollStart(), before the thread exists, so the caller
@@ -46,7 +48,7 @@
 #include "cywfm_intr.h"
 #include "cywfm_var.h"
 
-static int	cywfmCardIntrTun = 0;
+static int	cywfmCardIntrTun = CYWFM_TUNE_BOARD;
 static int	cywfmCardIntrActive;
 static bool	cywfmCardIntrPending;	/* under sc->pollMtx */
 static bool	cywfmCardIntrWoke;	/* this round came from one; poll thread */
@@ -55,8 +57,8 @@ static u_int	cywfmCardIntrWakes;
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, card_intr, CTLFLAG_RDTUN, &cywfmCardIntrTun,
-    0, "1: the SDIO card interrupt wakes the poll thread, poll_ms is the "
-    "fallback (read when polling starts)");
+    0, "-1: board profile, 0: off, 1: the SDIO card interrupt wakes the poll "
+    "thread, poll_ms is the fallback (read when polling starts)");
 SYSCTL_INT(_hw_cywfm, OID_AUTO, card_intr_active, CTLFLAG_RD,
     &cywfmCardIntrActive, 0, "Card interrupt enabled on card and host");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, card_intrs, CTLFLAG_RD, &cywfmCardIntrs, 0,
@@ -95,7 +97,8 @@ cywfmCardIntrStart(struct cywfmSoftc *sc)
 
 	cywfmCardIntrPending = false;
 	cywfmCardIntrWoke = false;
-	switch (cywfmIntrDecide(cywfmCardIntrTun,
+	switch (cywfmIntrDecide(cywfmBoardTune(cywfmCardIntrTun,
+	    sc->bus->boardTune && sc->boardInfo->cardIntrOn),
 	    sc->bus->cardIntr != NULL)) {
 	case CYWFM_INTR_OFF:
 		return;

@@ -168,6 +168,8 @@ struct cywfmCpuOps {
 struct cywfmBusOps {
 	const char	*name;
 	bool		warm;		/* the chip keeps its power over a reload */
+	bool		boardTune;	/* profile defaults of the tunables
+					   apply (cywfm_board.h) */
 	void		(*load)(struct cywfmSoftc *sc);		/* optional */
 	void		(*unload)(struct cywfmSoftc *sc);	/* optional */
 	/* The stages below func1; true when the sequence goes on. */

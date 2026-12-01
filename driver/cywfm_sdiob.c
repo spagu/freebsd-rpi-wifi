@@ -331,12 +331,16 @@ cywfmSdiobPollAllowed(struct cywfmSoftc *sc)
  * code reports each of them instead of acting as if it ran:
  *   cardIntr  hw.cywfm.card_intr=1 logs "bus sdiob has none, polling
  *             only" (cywfm_cardintr.c)
+ *   boardTune false: a tunable left at -1 is off here, whatever the
+ *             board profile says (cywfmBoardTune()); an explicit 1 acts
+ *             as before
  *   rwBlocks  cywfmRwBlocks() returns EOPNOTSUPP; block mode on this
  *             route is the kernel's choice (cywfmSdiobPiece())
  */
 const struct cywfmBusOps cywfmSdiobOps = {
 	.name = "sdiob",
 	.warm = true,
+	.boardTune = false,
 	.load = NULL,
 	.unload = NULL,
 	.up = cywfmSdiobUp,

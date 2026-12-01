@@ -29,13 +29,15 @@ static const struct cywfmBoardFw zero2wFw[] = {
 	{ 0xa9a6, 1u << 2, "brcmfmac43436-sdio", true },
 };
 
-/* The last entry, without a device tree name, is the default. */
+/* The last entry, without a device tree name, is the fallback. */
 static const struct cywfmBoard cywfmBoards[] = {
 	{
 		.compatible = "raspberrypi,model-zero-2-w",
 		.name = "Raspberry Pi Zero 2 W",
 		.pullUpStart = true,
 		.wlOnSocPin = 41,
+		.cardIntrOn = true,
+		.f2BlockOn = true,
 		.fw = zero2wFw,
 		.numFw = sizeof(zero2wFw) / sizeof(zero2wFw[0]),
 	},
@@ -64,7 +66,21 @@ static const struct cywfmBoard cywfmBoards[] = {
 		.sdiobOnly = true,
 	},
 	{
+		.compatible = "raspberrypi,4-model-b",
 		.name = "Raspberry Pi 4 Model B",
+		.freeCardPins = true,
+		.sharedIrq = true,
+		.wlOnSocPin = -1,
+		.cardIntrOn = true,
+		.f2BlockOn = true,
+		.busHsOn = true,
+	},
+	{
+		/*
+		 * Any board not listed, the Pi 3 among them: the hardware
+		 * of the Pi 4 entry, no tuning default.
+		 */
+		.name = "unlisted board, Raspberry Pi 4 pins",
 		.freeCardPins = true,
 		.sharedIrq = true,
 		.wlOnSocPin = -1,
@@ -84,6 +100,19 @@ cywfmBoardFind(const char *compatible)
 		    strcmp(cywfmBoards[i].compatible, compatible) == 0)
 			break;
 	return (&cywfmBoards[i]);
+}
+
+/*
+ * Whether a switch is on: tunable 0 is off, -1 (CYWFM_TUNE_BOARD) is
+ * what the board profile says, any other value is on.
+ */
+bool
+cywfmBoardTune(int tunable, bool boardOn)
+{
+
+	if (tunable == CYWFM_TUNE_BOARD)
+		return (boardOn);
+	return (tunable != 0);
 }
 
 /*
