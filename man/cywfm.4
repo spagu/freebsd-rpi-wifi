@@ -399,6 +399,11 @@ leave, so
 .Va join_ie_rejoin
 stops waiting for it after 1000 ms and the join of the rejoin fails
 (measured).
+.Pp
+.Va join_wait_ms
+waits after the radio comes up, before the join is sent.
+The join of the rejoin waits at least 1000 ms, the larger of the two.
+It did not help the first join on the Pi 4 (measured, 20 loads), so it stays 0.
 .It Va join_ie_rejoin
 Workaround for the refused first WPA2 join after a load.
 With 1, a WPA or WPA2 association whose request carried another RSN or WPA
@@ -406,7 +411,8 @@ element than the one
 .Xr wpa_supplicant 8
 gave is not reported: the station leaves, waits for the link down of the
 association it left (at most 1000 ms) and 500 ms more, and sends the same
-join once more.
+join once more, at least 1000 ms after the join's
+.Dq up .
 The second association is reported whatever its request holds, and no second
 rejoin comes before an association is reported.
 Open and WEP joins never.
@@ -416,8 +422,8 @@ Needs
 Default 0.
 Live.
 Measured on the Pi 5 as station against an access point without WMM: the
-first join takes 4 s when the join of the rejoin works and 11 to 28 s when it
-times out, against 16 s with the variable at 0.
+first join takes about 5 s in 8 of 10 loads, against about 16 s with the
+variable at 0.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -1202,9 +1208,8 @@ The guard ends it by joining again after
 .Va fc_stall_ms ;
 the cause is not found.
 .Pp
-On the Pi 4 the first join after a load often fails: of 44 joins in 19
-cycles with one version, 21 ended in an authentication timeout and 3 in a
-failed association.
+On the Pi 4 the first join after a load often fails: it timed out in 5 of 10
+loads on a home network that starts at 5 GHz, and a retry joined.
 The cause is not found.
 .Pp
 The Zero 2 W loses frames it transmits to the Pi 5: 18 to 20 percent of 300
