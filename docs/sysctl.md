@@ -72,7 +72,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
 | `country` | empty | two-letter country code sent at load, before the channel list is read; wins over the firmware's own country in net80211's regdomain |
 | `link_ms` | 1000 | interval of the link statistics read in state `RUN` (0 off, at most 60000 ms); *live* |
-| `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; measured on the Zero 2 W and, in a smoke run, the Pi 5 |
+| `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; measured on the Zero 2 W, the Pi 4 and the Pi 5 |
 | `ap_bssid_bcast` | 0 | access point: BSSID sent with `SET_SSID` (1 `ff:ff:ff:ff:ff:ff`, 0 zero); *live*; never run |
 | `ap_sec_vars` | 0 | access point: 1 sets `auth`, `wsec` and `wpa_auth` as variables at a BSS start; *live*; never run |
 | `ap_wme_off_always` | 0 | access point: 1 sends `wme_bss_disable` 1 for every RSN element; *live*; never run |
@@ -153,13 +153,15 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   It does not apply to an access point, an idle link or a join before `RUN`. The time counts from the latest of the stop, `RUN` and the first queued packet.
 
-  If the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time: the fault is `stall` (see `recover`). The path ran by injection (class `stall`, `recover` 0 and 1, Zero 2 W); a real stall that outlives the re-join has not run.
+  If the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time: the fault is `stall` (see `recover`). The path ran by injection (class `stall`, `recover` 0 and 1, Zero 2 W, Pi 4 and Pi 5); a real stall that outlives the re-join has not run.
 
   Run on the Pi 4 only, never on the Zero 2 W or the Pi 5. 5 ms is a test value that fires on ordinary TCP stops. See [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard).
 
+- `ctl_timeout_ms`: Measured on the Pi 4: with the card interrupt on, the answer to a command arrives in under 1 ms, so the value 1 does not raise `ctl_timeouts`. With `card_intr` 0 it does: 20 reads of a firmware variable (`fw_get=ver`) raised it from 0 to 20, and `fault` stayed `none`.
+
 - `recover`: How many times the module may restart the chip by itself in one load after a fatal fault: the bus stopped working (`bus`, `frames`), the firmware halted (`trap`) or stopped answering (`silent`), or a re-join did not release the data the firmware held (`stall`). A restart detaches `cywfm0`, stops the chip and runs the bring-up again, and `restarts` counts it. `wlan0` is gone afterwards and userland creates it again; the `RESTARTED` notification below lets `devd` do it.
 
-  With 0 the module logs one line at the first fatal fault, takes the interface down and stays loaded; it can be unloaded and loaded again. The fault `stuck` (a request is still in the controller) is never restarted: the stop answers `EBUSY` and the board has to be restarted. A chip the module did not power-cycle at start is not restarted for `bus` or `frames`, and with `unload_reset` other than 0 for no class. An unload during a restart succeeds, or answers `EBUSY` with a log line and ends the thread at its next stage, so the next attempt succeeds. Compiled for both bus layers on the Pi 4 and for the Zero 2 W; the decision and the text are host-tested; none of it has run on a board.
+  With 0 the module logs one line at the first fatal fault, takes the interface down and stays loaded; it can be unloaded and loaded again. The fault `stuck` (a request is still in the controller) is never restarted: the stop answers `EBUSY` and the board has to be restarted. A chip the module did not power-cycle at start is not restarted for `bus` or `frames`, and with `unload_reset` other than 0 for no class. An unload during a restart succeeds, or answers `EBUSY` with a log line and ends the thread at its next stage, so the next attempt succeeds. Measured on the Zero 2 W, the Pi 4 and the Pi 5 (see `fault_inject`); the decision and the text are host-tested.
 
 - `assoc_info`: Without it firmware 7.45.286 stopped the data path 2.5 s after the key in 4 of 5 cycles.
 
@@ -233,7 +235,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `f2_block`: Run on the Pi 4, the Zero 2 W and the Pi 5. 1, when the card's capability register has the multi-block bit, moves the whole 512-byte blocks of a function 2 transfer longer than one block in one block-mode CMD53 of up to 64 blocks and the rest in byte mode. 0 keeps every CMD53 in byte mode of at most 512 bytes. -1 takes the board profile, which turns it on for no board, so it is off; an explicit -1 used to mean on. `mmcbr` only; on `sdiob` see `sdiob_block`. [glom.md](glom.md), section 4.
 
-- `card_intr`: -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source). The only profile that turns it on is the Raspberry Pi 4 Model B (device tree name `raspberrypi,4-model-b`) on `mmcbr`; on every other board -1 is off, and on `sdiob` it is always off. `hw.cywfm.card_intr=0` in `loader.conf` turns it off on the Pi 4. An explicit -1 used to mean on. 0 is off and any other value is on. Run on the Pi 4 and the Zero 2 W with 1. The Pi 4 default is host-tested and compiled for `mmcbr` and `sdiob` on FreeBSD 15.1, and has not been loaded on a board with this module. With the interrupt on, `poll_ms` is the fallback interval: the poll thread sleeps up to `poll_ms` and an interrupt wakes it earlier. On the Pi 4 with `irq_fix` 0 nothing changes: polling is refused before the card interrupt is considered. `mmcbr` only, on the `sdhci_bcm` controller and only with `irq_fix` active. Otherwise the module says so and polls: `needs the status filter` with `irq_fix` 0, or `controller X has no status filter on this bus layer` on another controller such as the Pi 5's `sdhci_acpi`. With `bus_sleep` 1 as well, an interrupt wakes a sleeping chip at once (run on the Pi 4). [card-interrupt.md](card-interrupt.md).
+- `card_intr`: -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source). The only profile that turns it on is the Raspberry Pi 4 Model B (device tree name `raspberrypi,4-model-b`) on `mmcbr`; on every other board -1 is off, and on `sdiob` it is always off. `hw.cywfm.card_intr=0` in `loader.conf` turns it off on the Pi 4. An explicit -1 used to mean on. 0 is off and any other value is on. Run on the Pi 4 and the Zero 2 W with 1. The Pi 4 default is host-tested and compiled for `mmcbr` and `sdiob` on FreeBSD 15.1, and has been loaded on the Pi 4 (measured): 20 of 20 reload cycles with a network, the card interrupt counters rose and the log held no SD card error line. With the interrupt on, `poll_ms` is the fallback interval: the poll thread sleeps up to `poll_ms` and an interrupt wakes it earlier. On the Pi 4 with `irq_fix` 0 nothing changes: polling is refused before the card interrupt is considered. `mmcbr` only, on the `sdhci_bcm` controller and only with `irq_fix` active. Otherwise the module says so and polls: `needs the status filter` with `irq_fix` 0, or `controller X has no status filter on this bus layer` on another controller such as the Pi 5's `sdhci_acpi`. With `bus_sleep` 1 as well, an interrupt wakes a sleeping chip at once (run on the Pi 4). [card-interrupt.md](card-interrupt.md).
 
 - `bus_sleep`: Run on the Pi 4 and the Pi 5; the Zero 2 W chip has no engine and stays awake. 1 sets up the chip's save/restore engine. 0 keeps the HT clock forced. [bus-sleep.md](bus-sleep.md).
 
@@ -335,7 +337,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   On a chip that keeps its power the same line is logged at load (after the core scan) and at unload (after the CPU halt).
 
-- `fault_inject`: An injected `trap` carries no trap record. The injected fault takes the same path as a real one: the decision, the log line, the notification and, with `recover` above 0, the restart. Measured by injection: classes 1 to 5 with `recover` 0 and 1 on the Zero 2 W (25 of 25 each), the Pi 5 with `recover` 0 (5 of 5) and a `trap` and a `bus` with `recover` 1 (1 each). A value above 5 is refused with `EINVAL` (3 of 3 range checks on both boards).
+- `fault_inject`: An injected `trap` carries no trap record. The injected fault takes the same path as a real one: the decision, the log line, the notification and, with `recover` above 0, the restart. Measured by injection: classes 1 to 5 with `recover` 0 and 1 on the Zero 2 W and on the Pi 4 (25 of 25 each; on the Pi 4 all five classes restart) and on the Pi 5 (25 of 25 each; there `bus` and `frames` go down under the warm-chip rule, 10 of 10, and `trap`, `silent` and `stall` restart, 15 of 15). Also on the Pi 4 and the Pi 5: the restart limit 3 of 3, the partial restart 10 of 10, and `kldunload` within 1 s of the injection with `recover` 1, 20 of 20 each, no `EBUSY`. A value above 5 is refused with `EINVAL` (3 of 3 range checks on both boards).
 
 ### Long answers
 
@@ -511,7 +513,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   Such a BSS has no HT elements, and Linux brcmfmac reads the chanspec when the control channel byte (offset 88) of a record is 0 (Linux brcmfmac `cfg80211.c` line 3412, `brcmf_inform_single_bss()`, read in source). The module now takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
 
-  Measured on a build of that change (commit 13d4bd7): TKIP only, WEP-40 open and mixed TKIP were listed 3 of 3 each, `scan_refused` +0. `0.22.0-t76` itself was loaded on no board.
+  Measured on a build of that change (commit 13d4bd7): TKIP only, WEP-40 open and mixed TKIP were listed 3 of 3 each, `scan_refused` +0. The first release with that change was loaded on no board.
 
 - Link: `link_txpower` is the firmware cap from `qtxpower` in half dBm: 63 is 31.5 dBm. `ifconfig wlan0` shows the smaller of it and the regdomain's limit.
 
@@ -603,7 +605,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
   | --- | --- | --- |
   | `bus` | `bus: 10 failed polls, error N` | ten poll rounds in a row failed with errno N |
   | `frames` | `frames: 10 polls with refused frames and none valid` | ten poll rounds in a row refused frames and took none |
-  | `trap` | `trap: mailbox 0xN` for a real halt, `trap: firmware halted` for an injected one, then `, type 0xN epc 0xN pc 0xN` and `, assert line N` when the trap record in the firmware's shared area could be read | the firmware reported a halt |
+  | `trap` | `trap: mailbox 0xN` for a real halt, `trap: firmware halted` for an injected one, then `, type 0xN epc 0xN pc 0xN` and `, assert line N` when the trap record in the firmware's shared area could be read; measured on the Pi 4, a real trap reads `trap: mailbox 0x40012, type 0x4 epc 0xN pc 0xN`, and the record was read in 10 of 10 traps | the firmware reported a halt |
   | `silent` | `silent: 3 commands without an answer` | three commands timed out with no frame received in between |
   | `stall` | `stall: held N ms after a re-join, no frame since` | the flow control guard's re-join did not release the data |
   | `stuck` | `stuck: a request is still in the controller` | a request to the bus controller did not finish |
@@ -620,7 +622,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
   };
   ```
 
-  The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart) and, as a smoke run, on the Pi 5. The decision and the text are host-tested, and both bus layers are compiled on the Pi 4, where it has not run. A real trap, the real `bus` test and the trap record have not run on any board. Design: [error-recovery.md](error-recovery.md).
+  The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W, the Pi 4 and the Pi 5 (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart); the devctl notifications were not captured on the Pi 5. The decision and the text are host-tested. A real trap and its trap record have run on the Pi 4, not on the Pi 5; the real `bus`, `frames` and `stall` faults have been seen on no board. Design: [error-recovery.md](error-recovery.md).
 
 - Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode read at load, -1 when not read. The module never writes it ([bt-coex.md](bt-coex.md)).
 

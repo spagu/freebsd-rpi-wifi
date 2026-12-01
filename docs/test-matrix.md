@@ -1,6 +1,6 @@
 # Test matrix
 
-Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.8-t85` (README badge): built on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7), 0 errors, 0 warnings, and not loaded there. It was built on the Zero 2 W (15.1) and the Pi 5 (15.0), 0 warnings, and loaded on both (runs d25 and e15). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.9-t86` (README badge), which differs from `0.22.8-t85` in comments and sysctl descriptions only (measured by comparing the sources with comments stripped). It was built on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7), 0 warnings each, and loaded there for `mmcbr` (run b19; `sdiob` compiled only). It was built and loaded on the Zero 2 W (15.1, run d26). It was not compiled or run on the Pi 5. The error recovery and board default cells come from runs of `0.22.8-t85` on all three boards (b19, d25, e15). Cells not named below are from earlier runs, named in the run key.
 
 The newest runs:
 
@@ -8,7 +8,8 @@ The newest runs:
 - d22, the Zero 2 W as access point and station, and e13, the Pi 5 as station: country claim, monitor first channel, first WPA2 join and `join_ie_rejoin`, `ap_up_retry` (`0.22.3-t79`, `0.22.4-t81`).
 - b18, d23 and e14 (`0.22.5-t82`, `0.22.6-t83`): the Pi 4 first join with and without `join_wait_ms` 1000; the Zero 2 W as access point with `ap_up_retry` as the default; the Pi 5 as station with `join_ie_rejoin` 1.
 - d24 (`0.22.6-t83`): the Zero 2 W, module built on the board, start from `rc.conf` after one reboot.
-- d25 and e15 (`0.22.8-t85`): error recovery on the Zero 2 W (full series, injection) and the Pi 5 (smoke run); first load with the board defaults and reloads with the network on both. The Pi 4 has no run of this version.
+- b19, d25 and e15 (`0.22.8-t85`): error recovery by injection on the Pi 4, the Zero 2 W and the Pi 5 (full series on each), the real trap on the Pi 4, the first load and 20-load reloads with the board defaults on all three, the card interrupt default on the Pi 4, the TCP measurements of the settings on the Zero 2 W.
+- b19 and d26 (`0.22.9-t86`): reloads with the network on the Pi 4 (10 cycles) and the Zero 2 W (10 cycles); the first-join counts on the Zero 2 W.
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -107,9 +108,9 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Aggregated receive (`glom_rx`) | · | ✓ | · | ✓ | ✓ | · | · |
 | CMD53 in block mode on function 2 (`f2_block`) | · | ✓ | · | ✓ | ✓ | · | · |
 | Card interrupt (`card_intr`) | · | ✓ | · | ✓ | n/a | · | — |
-| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | · | · | · | ◐ | ◐ | · | · |
+| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | · | ◐ | · | ◐ | ◐ | · | · |
 | Bus sleep (`bus_sleep`) | · | ✓ | · | n/a | ✓ | · | · |
-| Error recovery (`recover`, `fault`, `fault_inject`) | · | · | · | ◐ | ◐ | · | · |
+| Error recovery (`recover`, `fault`, `fault_inject`) | · | ◐ | · | ◐ | ◐ | · | · |
 | Flow control stall guard (`fc_stall_ms`) | · | ✓ | · | · | · | · | · |
 | Poll pacing while the firmware holds the data | · | ◐ | · | · | · | · | · |
 | `sdiob` bus layer stages | n/a | n/a | n/a | n/a | n/a | n/a | ◐ |
@@ -161,14 +162,17 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - Key tests K1 to K5, K7, K8 pass as defined (d20; K5: 223 of 250 and 199 of 215 pings in 5 min, longest lost run 5 s, 5 group keys installed, MIC errors 0).
   - `ap_hide_live` stays ◐: with the setting at 0 `hidessid` restarted the BSS (`ap_gen` 1 to 3) and the client was gone for 4 s and 3.5 s (d20); beacon and probe response are still not told apart.
   - The AP join lines were whole: 0 of 24 cut (d21).
-- Z 15.1 and P5 15.0 error recovery ◐ and board defaults ◐ (d25 and e15, `0.22.8-t85`; [boards.md](boards.md#zero-2-w-error-recovery-0228-t85), [boards.md](boards.md#pi-5-error-recovery-smoke-run-0228-t85)); 0 panics, hangs and board restarts on both:
-  - Zero 2 W, measured: injected faults 1 to 5 with `recover` 0, 5 loads each, 25 of 25 `down` with one fault line and a clean unload; with `recover` 1, 25 of 25 `restarted 1 of 1` with a scan after `wlan0` was created again; restart limit 3 of 3; `stop_after=ram` 10 of 10; unload 0 to 1 s after the injection 20 of 20 at the first attempt; range checks 3 of 3; `ctl_timeout_ms` 1 with 20 `fw_get=ver` left `fault` at `none` 20 of 20; reloads with the network 20 of 20, ping 20 of 20 on the first load.
-  - Pi 5, smoke run, single loads: `recover` 0 `down` 5 of 5; `recover` 1 injected `trap` restarted 1 of 1 and injected `bus` went `down` 1 of 1 (chip not power-cycled); range checks 3 of 3; reloads with the network 10 of 10, ping 20 of 20 on the first load.
-  - Board defaults: the first load with no tunables on both boards resolved `card_intr` to off; on the Zero 2 W also no `speed` stage and `f2_block_max` 0. The measurements that decide the `f2_block` and `bus_hs` defaults have not run.
-  - Partial because a real trap, the real `bus` test and the trap record did not run (the Zero 2 W's firmware refuses `mgmt_frame`), and the Pi 5 had no series.
+- P4 15.1, Z 15.1 and P5 15.0 error recovery ◐ and board defaults ◐ (b19, d25 and e15, `0.22.8-t85`; d26 and b19 also `0.22.9-t86`; [Pi 4](boards.md#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85), [Zero 2 W](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85), [Pi 5](boards.md#pi-5-error-recovery-and-board-defaults-0228-t85)); 0 panics, hangs and board restarts on all three:
+  - Pi 4, measured (`mmcbr`): injected faults 1 to 5 with `recover` 0, 25 of 25 `down`; with `recover` 1, 25 of 25 restarted, `bus` and `frames` included (the chip is power-cycled on this board); restart limit 3 of 3; `stop_after=ram` 10 of 10; unload within 1 s of the injection 20 of 20 at the first attempt; range checks 3 of 3. `ctl_timeout_ms` 1 with 20 `fw_get=ver`: `fault` `none` 20 of 20, `ctl_timeouts` 0 with the card interrupt on and 0 to 20 with `card_intr=0`. A real trap: the 4-byte zero write to `mgmt_frame` did not halt the firmware, 0 of 10; the 32-byte write did, `recover` 0 5 of 5 `down`, `recover` 1 5 of 5 restarted, the trap record read 10 of 10. `fc_stall_ms` 5 under TCP from the board: 3 of 3 runs with `fault` `none`.
+  - Pi 4, board defaults, measured: no tunables left `card_intr_active` 1, `bus_hs_set` 0, `f2_block_max` 0 and no `speed` stage, ping 20 of 20. 20 reload cycles with the network on the default, 20 of 20, `rx_errors` 0, `ctl_timeouts` 0; with `card_intr=0` 20 of 20 to `net80211`, an address in 19 of 20. `tools/irqfix-test.sh`, 20 cycles with the SD card writer, 20 of 20. `0.22.9-t86`: 10 of 10 reload cycles, ping 1495 of 1500, 0 SD card error lines.
+  - Zero 2 W, measured: injected faults 1 to 5 with `recover` 0, 5 loads each, 25 of 25 `down` with one fault line and a clean unload; with `recover` 1, 25 of 25 `restarted 1 of 1` with a scan after `wlan0` was created again; restart limit 3 of 3; `stop_after=ram` 10 of 10; unload 0 to 1 s after the injection 20 of 20 at the first attempt; range checks 3 of 3; `ctl_timeout_ms` 1 with 20 `fw_get=ver` left `fault` at `none` 20 of 20; reloads with the network 20 of 20, ping 20 of 20 on the first load. Unload with `wlan0` up and associated, 20 of 20 clean (5 during a ping flood, 5 during TCP to the board, 10 idle). `0.22.9-t86`: 10 of 10 reload cycles, ping 150 of 150.
+  - Zero 2 W, board defaults, measured: no tunables left `card_intr_active` 0, `f2_block_max` 0, `bus_hs_set` 0, no `speed` stage. 20 reload cycles each with the defaults, `card_intr=1`, `f2_block=1` and `bus_hs=1`, 80 of 80, `rx_errors` and `ctl_timeouts` 0. TCP, measured with `nc` and `dd`, medians from the board 24.23, 33.37, 29.02 and 27.57 Mbit/s, towards the board 21.52, 23.61, 23.13 and 23.10. Combinations not measured.
+  - Pi 5, full series: `recover` 0 25 of 25 `down`; `recover` 1 25 of 25, `bus` and `frames` 10 of 10 `down` ("chip not power-cycled"), `trap`, `silent` and `stall` 15 of 15 restarted with a scan after; restart limit 3 of 3; partial restart 10 of 10; unload 0.1 to 0.9 s after the injection 20 of 20; `ctl_timeout_ms` 1 with 20 `fw_get=ver`, `ctl_timeouts` 0 to 20, `fault` `none`; range checks 3 of 3; first load, ping 20 of 20; reloads with the network 10 of 10. Board defaults: 20 reload cycles each with `f2_block=1` (block mode, `f2_block_max` 64) and `bus_hs=1` (50 MHz, `bus_hs_fallbacks` 0), 40 of 40, `rx_errors`, `ctl_timeouts` and `flow_stops` 0; no control run and no TCP rate.
+  - Partial because the real `bus`, `frames` and `stall` faults did not run, `devctl` notifications on the Pi 5 were not captured, a real trap did not run on the Zero 2 W (its firmware refuses `mgmt_frame`) or the Pi 5, and the `f2_block` and `bus_hs` defaults on the Pi 4 and the Pi 5 have no control run or TCP rate.
 - Code of `0.22.0` and later that did not run:
-  - `0.22.8-t85`: compiled on the Pi 4 for `mmcbr` and `sdiob`, not loaded there; built and loaded on the Zero 2 W (d25) and the Pi 5 (e15); host-tested (100% of lines and branches in `cywfm_fault.c`, `cywfm_fcstall.c`, `cywfm_fw.c`). Not run: a real trap and the trap record, the real `bus` test, the `f2_block` and `bus_hs` defaults, the Pi 4, `sdiob`, and on the Pi 5 the series of 5 loads per class, the restart limit, the partial restart and the unload during the restart. It holds error recovery (row "Error recovery": the six fault classes, `recover`, `fault_inject`, the trap record, the `stall` class of the flow control guard), the clean state at `cywfmInit()`, and `tools/kenv-keep.sh` for the two test scripts (host-tested with stub commands).
-  - `0.22.7-t84`: compiled on the Pi 4 for `mmcbr` and `sdiob`, host-tested, not loaded on any board. It holds the board profile defaults (the card interrupt on by default on the Pi 4 Model B, row "Board defaults"), the checks of the chip core table and of chanspec bounds, the limits on repeated log lines, and the changes to `tools/reload-test.sh` and `tools/irqfix-test.sh` (host-tested with stub commands, not run on a board). The `card_intr` runs in the run key are on older modules.
+  - `0.22.9-t86`: built on the Pi 4 for `mmcbr` and `sdiob`, 0 warnings, loaded for `mmcbr` (b19, 10 reload cycles); built and loaded on the Zero 2 W (d26, 10 reload cycles); not compiled and not run on the Pi 5. No code change over `0.22.8-t85`.
+  - `0.22.8-t85`: built on all three boards and run on all three (b19, d25, e15); `sdiob` compiled only; host-tested (100% of lines and branches in `cywfm_fault.c`, `cywfm_fcstall.c`, `cywfm_fw.c`). Not run: the real `bus`, `frames` and `stall` faults, a real trap on the Zero 2 W and the Pi 5, `devctl` notifications on the Pi 5, `sdiob`, the `f2_block` and `bus_hs` defaults against a control on the Pi 4 and the Pi 5. It holds error recovery (row "Error recovery": the six fault classes, `recover`, `fault_inject`, the trap record, the `stall` class of the flow control guard), the clean state at `cywfmInit()`, and `tools/kenv-keep.sh` for the two test scripts (host-tested with stub commands).
+  - `0.22.7-t84`: compiled on the Pi 4 for `mmcbr` and `sdiob` and host-tested. It holds the board profile defaults (the card interrupt on by default on the Pi 4 Model B, row "Board defaults"), the checks of the chip core table and of chanspec bounds, the limits on repeated log lines, and the changes to `tools/reload-test.sh` and `tools/irqfix-test.sh`. Its code ran as part of `0.22.8-t85` (b19, d25, e15).
   - `0.22.6-t83`: ran as station on the Pi 5 against the Zero 2 W's access point (e14); compiled on the Pi 4 for `mmcbr` and `sdiob`, not loaded. Not run: the Pi 4 on this version; the rejoin against an access point other than `hostapd` on the Zero 2 W; the rejoin as a station on the Pi 4 and the Zero 2 W against an access point without WMM; `ap_up_retry` with a client attached; `sdiob`.
   - `0.22.6-t83` also started the Zero 2 W from `rc.conf` after one reboot (d24); the 15.0 archive's module was built on the Pi 5, 0 errors, 0 warnings, and not loaded.
   - `0.22.5-t82`: ran on the Pi 4 (b18, first join), the Zero 2 W (d23) and the Pi 5 (e14).
@@ -243,8 +247,10 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | e12 | P5 15.0 | `0.22.2-t78` | station side of d21; monitor interface, first run ([boards.md](boards.md#raspberry-pi-5)) |
 | e13 | P5 15.0 | `0.22.3-t79`, `0.22.4-t81` | station side of d22: country claim, first WPA2 join and `join_ie_rejoin` 1; monitor first channel ([boards.md](boards.md#raspberry-pi-5)) |
 | e14 | P5 15.0 | `0.22.5-t82`, `0.22.6-t83` | station side of d23: first WPA2 join with `join_ie_rejoin` 1, tunables, `join_wait_ms` 1000 over 20 loads, `0.22.6-t83` against `0.22.5-t82` over 10 loads each ([boards.md](boards.md#pi-5-as-station-first-join-and-rejoin-0226-t83)) |
-| d25 | Z 15.1 | `0.22.8-t85` | error recovery by injection (all classes, `recover` 0 and 1, restart limit, `stop_after=ram`, unload during the restart, range checks), first load with the board defaults, 20 reload cycles ([boards.md](boards.md#zero-2-w-error-recovery-0228-t85)) |
-| e15 | P5 15.0 | `0.22.8-t85` | smoke run: first load with the board defaults, 10 reload cycles, range checks, injected faults with `recover` 0 and 1 ([boards.md](boards.md#pi-5-error-recovery-smoke-run-0228-t85)) |
+| b19 | P4 15.1 | `0.22.8-t85`, `0.22.9-t86` (`mmcbr`) | [boards.md](boards.md#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85): first load with the card interrupt default, 20 reload cycles with the defaults and with `card_intr=0`, 20 cycles under the SD card writer, error recovery by injection (all classes, `recover` 0 and 1, restart limit, `stop_after=ram`, unload during the restart, range checks), `ctl_timeout_ms` 1, the real trap with a 4-byte and a 32-byte write, `fc_stall_ms` 5 under TCP; `0.22.9-t86`: 10 reload cycles |
+| d25 | Z 15.1 | `0.22.8-t85` | error recovery by injection (all classes, `recover` 0 and 1, restart limit, `stop_after=ram`, unload during the restart, range checks), first load with the board defaults, 20 reload cycles; 20 reload cycles each with the defaults, `card_intr=1`, `f2_block=1` and `bus_hs=1`, TCP with `nc` and `dd`; unload with `wlan0` up ([boards.md](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85)) |
+| d26 | Z 15.1 | `0.22.9-t86` | 10 reload cycles to `net80211`, ping 150 of 150; first join straight after the load (20 loads) and after two scans (10 loads) ([boards.md](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85)) |
+| e15 | P5 15.0 | `0.22.8-t85` | full series: first load with the board defaults, 10 reload cycles, range checks, injected faults with `recover` 0 and 1 (5 loads per class), restart limit, partial restart, unload during the restart, `ctl_timeout_ms` 1; 20 reload cycles each with `f2_block=1` and `bus_hs=1` ([boards.md](boards.md#pi-5-error-recovery-and-board-defaults-0228-t85)) |
 | g1 | P5 MMC | `0.17.5-t29b` | `sdiob` on an MMCCAM kernel, to the chip ID |
 | g2 | P5 MMC | `0.20.0-t54` | `sdiob` stage by stage |
 
@@ -262,18 +268,18 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 - **`fw_get`:** a1, b10, d9, d16, e5.
 - **Stall guard, poll pacing:** b10, b11 (Pi 4 only).
 - **Aggregated receive, bus sleep, ND offload:** b10 on the Pi 4; d12 on the Zero 2 W; e5, e6 on the Pi 5.
-- **Block mode, card interrupt, board report:** b8, d8, d15, e4, e6.
-- **High-speed bus:** b6, b8 (Pi 4); d7, d15 (Zero 2 W); e4 (Pi 5).
+- **Block mode, card interrupt, board report:** b8, d8, d15, e4, e6; b19, d25 (the settings on the current module).
+- **High-speed bus:** b6, b8 (Pi 4); d7, d15, d25 (Zero 2 W); e4, e15 (Pi 5).
 - **Chip state, unload reset:** b9, d15, e3.
 - **Monitor probe:** d15 (Zero 2 W only). **Monitor interface:** d18, d19, d21, d22 (Zero 2 W); b14, b15, b16 (Pi 4); e12, e13 (Pi 5).
 - **Country claim, channel table, `ap_up_retry`:** b16, b17 (Pi 4); d22, d23 (Zero 2 W); e13 (Pi 5, country only).
 - **Request element check, `join_ie_rejoin`:** e13, e14 and d22, d23 (Pi 5 against the Zero 2 W); b17, d22, e13 with a matching element. **First join and `join_wait_ms`:** b18 (Pi 4), e14 (Pi 5).
 - **Self-test:** b7, d5, e6.
-- **Error recovery:** d25 (Zero 2 W), e15 (Pi 5, smoke). **Board defaults:** d25, e15 (resolution on load only).
+- **Error recovery:** b19 (Pi 4), d25 (Zero 2 W), e15 (Pi 5). **Board defaults:** b19 (the card interrupt default, 20 loads against `card_intr=0`), d25 (four settings, TCP), e15 (`f2_block` and `bus_hs`, 20 loads each, no control).
 - **Access point:** d13, d14, d16, d17, d20 on the Zero 2 W (15.1) with the client side e7, e8, e10, e11 (Pi 5, 15.0); the Pi 5 as access point (open) e8; the Pi 4 as access point (b13, b16): the BSS started and stopped, no client joined; d21 and e12 for the later joins. [hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10.
 - **Scan of TKIP-only, WEP and mixed-TKIP networks, station TKIP and WEP, open network:** e10, e7, e11, e12 (Pi 5).
 - **`ap_hide_live`, no open BSS after `hostapd` stops:** d16, b12, b13, d20, b16.
-- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`; error recovery on the Pi 4, a real trap and the trap record on any board, the real `bus`, `frames` and `stall` faults.
+- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`; a real trap on the Zero 2 W and the Pi 5, the real `bus`, `frames` and `stall` faults, `devctl` notifications on the Pi 5.
 
 ## What the table shows
 
@@ -282,12 +288,12 @@ The two tables hold 64 feature rows and 7 configurations: 448 cells. The six row
 | Result | Cells |
 | --- | --- |
 | ✓ run and passed | 114 |
-| ◐ partly run | 50 |
+| ◐ partly run | 52 |
 | ✗ run and failed | 2 |
-| · code in the module, never run there | 253 |
+| · code in the module, never run there | 251 |
 | n/a | 28 |
 | — no code | 1 |
 
-Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 45; P4 15.1 27 / 15 / 0 / 19; Z 15.0 14 / 0 / 0 / 44; Z 15.1 31 / 18 / 0 / 8; P5 15.0 25 / 13 / 1 / 21; P5 15.1 0 / 0 / 0 / 62; P5 MMC 1 / 3 / 1 / 54. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
+Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 45; P4 15.1 27 / 17 / 0 / 17; Z 15.0 14 / 0 / 0 / 44; Z 15.1 31 / 18 / 0 / 8; P5 15.0 25 / 13 / 1 / 21; P5 15.1 0 / 0 / 0 / 62; P5 MMC 1 / 3 / 1 / 54. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
 
-166 cells have a run behind them. Of the 64 rows, 5 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.
+168 cells have a run behind them. Of the 64 rows, 5 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.

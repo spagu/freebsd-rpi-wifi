@@ -2,7 +2,7 @@
 
 What the module does when the bus fails, a firmware command gets no answer or the firmware stops. Sections 1 and 2 describe the module before the recovery was built, sections 3 to 11 describe the recovery, and section 12 gives the order of the work and the board checks.
 
-Status: built and compiled for `mmcbr` and `sdiob` on the Pi 4 and for the Zero 2 W, 0 warnings. The decision, the stall memory and the trap record parsing are host-tested at 100% of lines and branches. The thread, the mutex, the sysctls and the chip reads are not host-tested. Board checks ran on the Zero 2 W (FreeBSD 15.1, full series) and on the Pi 5 (FreeBSD 15.0, smoke run), module `0.22.8-t85` built on each board, 0 warnings, 0 panics, 0 hangs and 0 board restarts ([boards.md](boards.md#zero-2-w-error-recovery-0228-t85), [boards.md](boards.md#pi-5-error-recovery-smoke-run-0228-t85)). The Pi 4 has none: the module was compiled there and not loaded. A real trap, the real `bus` test and the trap record have not run on any board; section 12 lists what ran and what did not.
+Status: built and compiled for `mmcbr` and `sdiob` on the Pi 4 and for the Zero 2 W, 0 warnings. The decision, the stall memory and the trap record parsing are host-tested at 100% of lines and branches. The thread, the mutex, the sysctls and the chip reads are not host-tested. Board checks of module `0.22.8-t85` ran on all three boards: the Zero 2 W (FreeBSD 15.1), the Pi 4 (FreeBSD 15.1, `mmcbr`) and the Pi 5 (FreeBSD 15.0), each with the module built on the board, 0 warnings, 0 panics, 0 hangs and 0 board restarts ([Zero 2 W](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85), [Pi 4](boards.md#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85), [Pi 5](boards.md#pi-5-error-recovery-and-board-defaults-0228-t85)). The real trap and its record ran on the Pi 4. The real `bus`, `frames` and `stall` faults have not run on any board; section 12 lists what ran and what did not.
 
 Every statement carries one of these marks:
 
@@ -401,14 +401,14 @@ The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is
 
 ## 12. Order of the work and board checks
 
-Steps 1 to 7 are done and compiled; the board checks below ran on the Zero 2 W and, as a smoke run, on the Pi 5 (results after the table); none ran on the Pi 4. Steps 3, 4 and 5 were written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
+Steps 1 to 7 are done and compiled; the board checks below ran on the Zero 2 W, the Pi 4 and the Pi 5 (results after the table). Steps 3, 4 and 5 were written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
 
 | Step | Files | Check | Board |
 | --- | --- | --- | --- |
 | 1 | `tests/test_fault.c`, `tests/test_fcstall.c`, `tests/test_fw.c`, `tests/Makefile` | the cases of section 10; red until step 2 | none |
 | 2 | `driver/cywfm_fault.h`, `driver/cywfm_fault.c`, `driver/cywfm_fcstall.h`, `driver/cywfm_fcstall.c`, `driver/cywfm_fw.h`, `driver/cywfm_fw.c` | `make test` green, `make coverage` 100% on `cywfm_fault.c`, `cywfm_fcstall.c` and `cywfm_fw.c` | none |
 | 3 | `driver/cywfm.c` (softc cleared in `cywfmInit()`, arm and disarm calls), and every other `driver/` file whose statics hold per-load state that no start function resets; the step lists them. `cywfm_frame.c` and `cywfm_poll.c` belong to step 4 | builds for `mmcbr` and `sdiob`; `tools/reload-test.sh`, 20 cycles to `net80211` with a scan, the same result as before | Pi 4, Zero 2 W, Pi 5 |
-| 4 | `driver/cywfm_poll.c`, `driver/cywfm_frame.c`, `driver/cywfm_fcguard.c` (verdict returned, `portOpen` and `rx_packets` read), `driver/cywfm_download.c` and `driver/cywfm_var.h` (`cywfmTrapRead()`) | builds for both layers; with `recover` 0 and no fault, 20 reload cycles unchanged; `ctl_timeout_ms` 1 and 20 `fw_get=ver`: `ctl_timeouts` rises and `fault` stays `none`, because the late answers are frames | Pi 4, Zero 2 W |
+| 4 | `driver/cywfm_poll.c`, `driver/cywfm_frame.c`, `driver/cywfm_fcguard.c` (verdict returned, `portOpen` and `rx_packets` read), `driver/cywfm_download.c` and `driver/cywfm_var.h` (`cywfmTrapRead()`) | builds for both layers; with `recover` 0 and no fault, 20 reload cycles unchanged; `ctl_timeout_ms` 1 and 20 `fw_get=ver`: `fault` stays `none`, because the late answers are frames; `ctl_timeouts` rises only when the answer takes longer than the limit, which on a board with the card interrupt on it does not (section 12) | Pi 4, Zero 2 W |
 | 5 | `driver/cywfm_recover.h`, `driver/cywfm_recover.c`, `driver/cywfm_mmcbr.c`, `driver/cywfm_sdiob.c`, `driver/cywfm_warm.c`, `driver/Makefile` | builds for both layers with 0 warnings; the board checks below once steps 3 and 4 are in | see below |
 | 6 | `CYWFM_VERSION` in `driver/cywfm.c`, the lock text in `driver/cywfm_poll.c` and [development.md](development.md#locks) | one version bump for the whole change | none |
 | 7 | [sysctl.md](sysctl.md), `man/cywfm.4` (text of section 9, the new sentence of `fc_stall_ms` included; `mandoc -Tlint` clean) | | none |
@@ -417,7 +417,7 @@ Board checks, each reported as a count over its denominator, with zero panics, h
 
 | Class | How it is provoked | Boards | Expect |
 | --- | --- | --- | --- |
-| `trap`, real | no `wlan0`; `sysctl hw.cywfm.fw_get=mgmt_frame:00000000`, the write that halted the firmware ([net80211-design.md](net80211-design.md), section 9) | Pi 4 only: 5 loads with `recover` 0 and 5 with 1. Pi 5: not run; it is tested by injection only, because a failed restart there needs a board restart and one restart has hung ([pi5.md](pi5.md)). Zero 2 W: not possible, its firmware refuses `mgmt_frame` as unsupported | `recover` 0: one line, `fault` `trap: mailbox ...; down`, stage `loaded`, then a clean `kldunload` and a load to `net80211`. `recover` 1: `restarted 1 of 1`, stage `net80211`, and a scan works once `wlan0` is created. In both, record whether the line carries `type`, `epc` and `pc`, and with `hw.cywfm.debug` 1 the reason when it does not |
+| `trap`, real | no `wlan0`; `sysctl hw.cywfm.fw_get=` with a 32-byte `mgmt_frame` write (variant B in [net80211-design.md](net80211-design.md), section 9) | Pi 4 only: 5 loads with `recover` 0 and 5 with 1, with a 32-byte write (the 4-byte write did not halt the firmware in the run, section 12). Pi 5: not run; it is tested by injection only, because a failed restart there needs a board restart and one restart has hung ([pi5.md](pi5.md)). Zero 2 W: not possible, its firmware refuses `mgmt_frame` as unsupported | `recover` 0: one line, `fault` `trap: mailbox ...; down`, stage `loaded`, then a clean `kldunload` and a load to `net80211`. `recover` 1: `restarted 1 of 1`, stage `net80211`, and a scan works once `wlan0` is created. In both, record whether the line carries `type`, `epc` and `pc`, and with `hw.cywfm.debug` 1 the reason when it does not |
 | `silent`, real | comes after the trap above, which is found first; a silent firmware without a trap cannot be provoked | none separately | |
 | every class, injected | `sysctl hw.cywfm.fault_inject=N` with `wlan0` up and `wpa_supplicant` running | Pi 4, Zero 2 W, Pi 5: values 1 to 5, 5 loads each with `recover` 0 and 5 with 1 | as above, with no trap record for an injected `trap`; with `recover` 1, `bus` and `frames` go down on the Pi 5 (warm chip) and restart on the Pi 4 and the Zero 2 W; record what `wpa_supplicant` and `dhclient` log when `wlan0` departs |
 | restart limit | `recover` 2, `trap` injected three times | Pi 4, Zero 2 W | `restarted 1 of 2`, `2 of 2`, then `down` |
@@ -430,7 +430,7 @@ Board checks, each reported as a count over its denominator, with zero panics, h
 
 ### Results of the board checks (measured, `0.22.8-t85`)
 
-Zero 2 W, FreeBSD 15.1, module built on the board, 0 warnings; 0 panics, 0 hangs, 0 board restarts ([boards.md](boards.md#zero-2-w-error-recovery-0228-t85)):
+Zero 2 W, FreeBSD 15.1, module built on the board, 0 warnings; 0 panics, 0 hangs, 0 board restarts ([boards.md](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85)):
 
 | Check | Result |
 | --- | --- |
@@ -446,17 +446,41 @@ Zero 2 W, FreeBSD 15.1, module built on the board, 0 warnings; 0 panics, 0 hangs
 
 The injected texts read `bus: 10 failed polls, error 0; down`, `frames: 10 polls with refused frames and none valid; down`, `trap: firmware halted; down`, `silent: 3 commands without an answer; down` and `stall: held 0 ms after a re-join, no frame since; down`.
 
-Pi 5, FreeBSD 15.0, smoke run (single loads, not the series of 5 per class), module built on the board, 0 panics, 0 hangs, 0 board restarts ([boards.md](boards.md#pi-5-error-recovery-smoke-run-0228-t85)):
+Pi 4, FreeBSD 15.1, `mmcbr`, module built on the board, 0 warnings (`sdiob` compiled only); 0 panics, 0 hangs, 0 board restarts, 0 SD card error lines ([boards.md](boards.md#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85)):
+
+| Check | Result |
+| --- | --- |
+| `ctl_timeout_ms` 1, 20 `fw_get=ver` | `fault` stayed `none` 20 of 20. `ctl_timeouts` stayed 0 with the card interrupt on (the answer arrives in under 1 ms) and rose from 0 to 20 with `card_intr=0` |
+| range checks | `EINVAL` 3 of 3 |
+| injected 1 to 5, `recover` 0 | 25 of 25 `down`, one fault line, stage `loaded`, `wlan0` gone, clean unload, the next load to `net80211` |
+| injected 1 to 5, `recover` 1 | 25 of 25 restarted (`restarted 1 of 1`, stage `net80211`, `restarts` 1), a scan listed networks once `wlan0` was created again; `bus` and `frames` restart too, because the chip is power-cycled on this board |
+| restart limit, `recover` 2, `trap` three times | 3 of 3 |
+| partial restart, `stop_after=ram` | 10 of 10 |
+| unload within 1 s of the injection, `recover` 1 | 20 of 20 at the first attempt, no `EBUSY` |
+| real trap, 4-byte zero write to `mgmt_frame` | did not halt the firmware, 0 of 10 (`firmware error -27 (no memory)`, errno 12, `fault` `none`) |
+| real trap, 32-byte `mgmt_frame` write, `wlan0` absent | halted the firmware: `recover` 0 5 of 5 `trap: mailbox 0x40012, type 0x4 epc 0x1c115a pc 0x1c115a; down`; `recover` 1 5 of 5 `...; restarted 1 of 1`, a scan worked after. The trap record arrived 10 of 10 |
+| `fc_stall_ms` 5 under TCP from the board | 3 of 3 runs with `fault` `none`; `fc_stalls` 5, 4 and 1; `rx_errors` 0, `ctl_timeouts` 0; throughput 1.5 to 2.6 Mbit/s at this test value, the cause not separated |
+| "authentication status 6" (`join_unsolicited`) | 0 in the whole session, 63 joins started |
+
+When `wlan0` goes away the daemons log it and end on their own: `wpa_supplicant` writes `CTRL-EVENT-DISCONNECTED` with `reason=3 locally_generated=1`, then "Device not configured", "Error reading packet, has device disappeared?" and `CTRL-EVENT-TERMINATING`; `dhclient` writes "receive_packet failed on wlan0: Device not configured" and exits.
+
+Pi 5, FreeBSD 15.0, full series, module built on the board, 0 panics, 0 hangs, 0 board restarts ([boards.md](boards.md#pi-5-error-recovery-and-board-defaults-0228-t85)):
 
 | Check | Result |
 | --- | --- |
 | first load, no tunables | joined, DHCP, ping 20 of 20; `fault` `none`, `card_intr_active` 0 |
 | reload with the network up | 10 of 10 cycles to `net80211` with an address; two cycles lost 1 and 2 pings of 50 |
 | range checks | `EINVAL` 3 of 3 |
-| injected 1 to 5, `recover` 0 | 5 of 5 `down` with one fault line, clean unload, a fresh load with the network back |
-| `recover` 1 | injected `trap` restarted, 1 of 1 (`trap: firmware halted; restarted 1 of 1`; the bring-up log says "chip not power-cycled"), `wlan0` created again and the network back; injected `bus` went `down`, 1 of 1, as designed for a chip that is not power-cycled |
+| injected 1 to 5, `recover` 0 | 25 of 25 `down` with one fault line, a clean unload and a fresh load |
+| injected 1 to 5, `recover` 1 | 25 of 25: `bus` and `frames` 10 of 10 `down` with "chip not power-cycled"; `trap`, `silent` and `stall` 15 of 15 restarted, a scan listed networks after |
+| restart limit | 3 of 3 |
+| partial restart | 10 of 10 |
+| unload 0.1 to 0.9 s after the injection | 20 of 20, no `EBUSY` |
+| `ctl_timeout_ms` 1, 20 `fw_get=ver` | `ctl_timeouts` 0 to 20, `fault` `none` 20 of 20 |
 
-Not run on any board: a real trap, so which pointer word holds the trap record is still not checked; the real `bus`, `frames` and `stall` faults; the measurements for the `f2_block` and `bus_hs` defaults. Not run on the Pi 5: the series of 5 loads per class, the restart limit, the partial restart, the unload during the restart. Not run on the Pi 4: everything. Not run on `sdiob`: everything (compiled only).
+What the checks show about the plan above: `ctl_timeouts` rises with a 1 ms limit only when the card interrupt is off (the Zero 2 W and the Pi 5, and the Pi 4 with `card_intr=0`); with the card interrupt on, the answer beats the limit and the counter stays 0. A 4-byte zero write to `mgmt_frame` does not halt the firmware on the Pi 4 in this run; the 32-byte write does, and the trap record is then read every time.
+
+Not verified: `devctl` notifications on the Pi 5 (not captured). Not run on any board: the real `bus`, `frames` and `stall` faults. Not run on the Pi 5: a real trap (nobody at the power switch). Not run on `sdiob`: everything (compiled only).
 
 ## Decisions
 

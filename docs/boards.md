@@ -41,9 +41,9 @@ What decides whether such a board is a candidate is the SDIO host controller, no
 Pi 4 Model B Rev 1.4, FreeBSD 15.0-RELEASE-p13 and 15.1-RELEASE-p7, GENERIC arm64, firmware 7.45.286. The module profile (`driver/cywfm_board.c`) is the default one: Arasan controller on GPIO 48 to 53 in the device tree, the SD card on EMMC2, `WL_ON` on the firmware expander, the card pins freed by the module (`freeCardPins`).
 
 - **Shared interrupt (measured on older modules, read in source).** The Wi-Fi controller and the SD card controller share one interrupt line (`gic0,s126` in `vmstat -i`; `tools/board-report.sh` reports `sharedIrq`). The module installs a status filter (`hw.cywfm.irq_fix`, default 1) and it hid data bits in every load tested: 96 to 114 reads filtered right after a load, 130 to 914 per load cycle, with the SD card writer of `tools/irqfix-test.sh` running and never stalling. With `irq_fix=0` the module stops at stage `func2` by design: the poll thread refuses to start without the filter. `sys/dev/sdhci/sdhci.c` and `sys/arm/broadcom/bcm2835/bcm2835_sdhci.c` are identical in 15.0 and 15.1 (compared on the board).
-- **Card interrupt as the default.** On this board `hw.cywfm.card_intr` is on from the board profile (`hw.cywfm.card_intr=0` in `loader.conf` turns it off); `f2_block` and `bus_hs` stay off. The change is host-tested and compiled on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7, 0 warnings, 0 errors), and has not been loaded on any board. The 20-load check on this module is still to be run ([board-defaults.md](board-defaults.md)). With `irq_fix=0` nothing changes: polling is refused before the card interrupt is considered.
+- **Card interrupt as the default.** On this board `hw.cywfm.card_intr` is on from the board profile (`hw.cywfm.card_intr=0` in `loader.conf` turns it off); `f2_block` and `bus_hs` stay off. The 20-load check on the current module held (measured, [below](#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85)). With `irq_fix=0` nothing changes: polling is refused before the card interrupt is considered. Numbers and the gate: [board-defaults.md](board-defaults.md).
 - **Bus clock.** The controller's base clock is 250 MHz. `hw.cywfm.bus_hs=1` runs the bus at 41.67 MHz (250 MHz divided by 6); at 5 GHz TCP rose from 34 to 39 Mbit/s to 47 to 49 towards the board and from 40 to 44 to 53 to 57 from it, at 2.4 GHz nothing changed. The tunable stays off by default ([bus-high-speed.md](bus-high-speed.md), section 10).
-- **First join after a load (open, measured on older modules).** The first join after a module load ends in an authentication timeout of about 775 ms in about half of the loads at 2.4 GHz (38 of 80 loads, 48%); later joins of the same load fail about 20%, and a booted module without a reload about 10%. At 5 GHz most joins fail with no acknowledgement of the authentication frame. In every failed first join the firmware's counters show the access point acknowledged the request at the MAC layer and sent no authentication response. Neither the settings that `brcmfmac` and `bwfm(4)` send at start, nor a join without the radio down and up, nor sending or withholding a disassociation at unload, nor 30 s between unload and load changed the rate; three `wpa_cli` disconnect and reconnect rounds before the unload did (5 of 37 failed). The Pi 5 shows the same event ([Raspberry Pi 5](#raspberry-pi-5)); the Zero 2 W did not. No cause is known; nothing became a default.
+- **First join after a load (open, measured on older modules).** The first join after a module load ends in an authentication timeout of about 775 ms in about half of the loads at 2.4 GHz (38 of 80 loads, 48%); later joins of the same load fail about 20%, and a booted module without a reload about 10%. At 5 GHz most joins fail with no acknowledgement of the authentication frame. In every failed first join the firmware's counters show the access point acknowledged the request at the MAC layer and sent no authentication response. Neither the settings that `brcmfmac` and `bwfm(4)` send at start, nor a join without the radio down and up, nor sending or withholding a disassociation at unload, nor 30 s between unload and load changed the rate; three `wpa_cli` disconnect and reconnect rounds before the unload did (5 of 37 failed). The Pi 5 shows the same event ([Raspberry Pi 5](#raspberry-pi-5)); the Zero 2 W did not. No cause is known; nothing became a default. On the current module the fault is unchanged (measured): at the first attempt the Pi 4 joined in 11 of 20 loads with the card interrupt on and 10 of 20 with `card_intr=0`, and in 4 of 10 loads in a later series, every load associated after retries. The Zero 2 W joined at the first attempt in 19 of 20 loads straight after the load and 10 of 10 after two scans, with 0 authentication or association timeouts; the one miss was an aborted join (no RSN or WPA element for a WPA2-PSK network) and the next join 1 s later succeeded. The Pi 5 retried the first join in 5 of 20 and 7 of 20 loads (with `f2_block=1` and `bus_hs=1`; no control run).
 - **Data stopped by the firmware (open, README known limit).** Rarely, at 2.4 GHz, a few seconds to half a minute after the keys are installed, the firmware sets the flow control mask to `0xff` and never releases it: no frame in either direction, the control path still answers, and the link stays "associated". It was seen on a module without a guard in 4 of 4 joins at 2.4 GHz channel 11 on one day and never at 5 GHz. The stall guard (`hw.cywfm.fc_stall_ms`, default 10000) ends it: in one real stall the guard fired 10009 ms after the first queued packet and the link was back 36 s after the stop. With `fc_stall_ms` 5 (a test value) it fired on ordinary millisecond stops of TCP, so 5 is not a setting to keep. The guard recovers and does not prevent; the cause in the firmware is not known ([net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard)). A 70 minute passive hold on a module with the guard saw no stall (839 of 840 pings).
 - **Busy answers to scans.** While a join runs, `wpa_supplicant` asks for scans and the firmware refuses each with error -16 (busy). The module logs `scan N not started: errno 16` and counts `scan_busy`; this happens at the network start of `rc.conf` and is why `tools/self-test.sh` does not judge `ctl_fw_errors` on a running board.
 - **Stale routes after a FIB move (FreeBSD).** An IPv4 address set while an interface is in routing table 0 leaves its routes there when the interface moves to FIB 1 (`ifconfig wlan0 fib 1`); the next interface gets the lease and cannot set the address (`SIOCAIFADDR: File exists`). Reproduced without the module on a `lo1` interface. The test kit removes the address first; the kernel behaviour is written up in [freebsd-bug-fib-stale-routes.md](freebsd-bug-fib-stale-routes.md).
@@ -77,6 +77,28 @@ Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`, station on the home network, the first joi
 | `join_wait_ms` 1000 | 10 | 7 | 17 | 13.0 s | 48 of 50 |
 
 The pause does not help the Pi 4's first join, so `join_wait_ms` stays 0 and diagnostic ([sysctl.md](sysctl.md)). The cause of the timeouts is not known.
+
+### Pi 4: error recovery and the card interrupt default (`0.22.8-t85`)
+
+Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`, module built on the board for `mmcbr` and `sdiob`, 0 warnings (`sdiob` compiled only). Measured: 0 panics, 0 hangs, 0 board restarts, 0 `mmcsd0` or `sdhci_bcm1` lines. Design and the checks: [error-recovery.md](error-recovery.md), section 12.
+
+- **First load, no tunables.** Load line "handled as Raspberry Pi 4 Model B"; `card_intr` -1, `card_intr_active` 1, `card_intrs` equal to `card_intr_wakes` (389 after 20 pings), "card interrupt on, poll_ms is the fallback", at unload "card interrupt off, 404 taken, 404 rounds woken". `bus_hs_set` 0, `f2_block_max` 0, no `speed` stage, ping 20 of 20. An explicit `card_intr=-1` gave the same.
+- **Reload with the network, 20 cycles, defaults.** 20 of 20 with an address, `rx_errors` 0, `ctl_timeouts` 0, ping 995 of 1000. With `card_intr=0`: 20 of 20 to `net80211`, an address in 19 of 20 (one cycle did not associate in 60 s, no module error), ping 950 of 950. First join at the first attempt: 11 of 20 against 10 of 20.
+- **Card writer** (`tools/irqfix-test.sh`, 20 cycles, a writer fsyncing to the SD card). 20 of 20, the writer never stalled, `rx_errors` 0. With `card_intr=0` no card interrupt lines and `card_intr_active` 0. With `irq_fix=0` the module stopped at stage `func2` with "polling needs the interrupt status filter (hw.cywfm.irq_fix=1)" and unloaded clean.
+- **Reload, a later series (`0.22.9-t86`).** 10 of 10 cycles to `net80211`, ping 1495 of 1500, 0 SD card error lines; first join at the first attempt in 4 of 10, all 10 associated after retries.
+- **`ctl_timeout_ms` 1, 20 `fw_get=ver`.** `fault` stayed `none` 20 of 20. `ctl_timeouts` stayed 0 with the card interrupt on (the answer comes in under 1 ms) and rose from 0 to 20 with `card_intr=0`, so the late answers are counted only without the card interrupt.
+- **Range checks.** `recover=11`, `recover=-1` and `fault_inject=6` refused with `EINVAL`, 3 of 3.
+- **Injected faults 1 to 5, `recover` 0.** 25 of 25: one fault line ending in `down`, stage `loaded`, `wlan0` gone, clean unload, the next load to `net80211`.
+- **Injected faults 1 to 5, `recover` 1.** 25 of 25 restarted (`restarted 1 of 1`, stage `net80211`, `restarts` 1); a scan listed networks after `wlan0` was created again. All five classes restart, `bus` and `frames` included, because this board power-cycles the chip.
+- **Restart limit** (`recover` 2, `trap` three times). 3 of 3: `restarted 1 of 2`, `2 of 2`, then `down`.
+- **Partial restart** (`stop_after=ram`). 10 of 10.
+- **Unload during the restart** (`kldunload` within 1 s of the injection, `recover` 1). 20 of 20 at the first attempt, no `EBUSY`.
+- **`wlan0` going away.** `wpa_supplicant` logs `CTRL-EVENT-DISCONNECTED` with `reason=3 locally_generated=1`, then "Device not configured", "Error reading packet, has device disappeared?" and `CTRL-EVENT-TERMINATING`; `dhclient` logs "receive_packet failed on wlan0: Device not configured" and exits.
+- **Real trap.** A write of 4 zero bytes to `mgmt_frame` did not halt the firmware in this run, 0 of 10 (`firmware error -27 (no memory)`, errno 12, `fault` `none`). The 32-byte write (variant B of [net80211-design.md](net80211-design.md), section 9, `wlan0` absent) halted it: `recover` 0 5 of 5 `trap: mailbox 0x40012, type 0x4 epc 0x1c115a pc 0x1c115a; down`; `recover` 1 5 of 5 `...; restarted 1 of 1`, a scan worked after. The trap record arrived 10 of 10.
+- **`fc_stall_ms` 5 under TCP from the board.** 3 of 3 runs with `fault` `none`; `fc_stalls` 5, 4 and 1, `rx_errors` 0, `ctl_timeouts` 0. Throughput at this test value was low and bursty (1.5 to 2.6 Mbit/s); the cause is not separated.
+- **First-join message.** "authentication status 6" (`join_unsolicited`) did not appear in the whole session, 63 joins started.
+
+Not run: the real `bus`, `frames` and `stall` faults, `sdiob`, `devctl` notifications.
 
 ## Raspberry Pi Zero 2 W
 
@@ -167,11 +189,11 @@ Zero 2 W (FreeBSD 15.1-RELEASE-p7, GENERIC). The module that loads at boot was b
 
 - **Start from `rc.conf`.** After one reboot the board joined the WPA2 network without help (channel 11, authentication and association status 0). `hw.cywfm.version` read `0.22.6-t83`, ping to the gateway 20 of 20, no module error lines in `dmesg`.
 
-### Zero 2 W: error recovery (`0.22.8-t85`)
+### Zero 2 W: error recovery and board defaults (`0.22.8-t85`)
 
 Zero 2 W (FreeBSD 15.1, GENERIC), module built on the board, 0 warnings. Measured: 0 panics, 0 hangs, 0 board restarts. Design and the checks: [error-recovery.md](error-recovery.md), section 12.
 
-- **First load with no tunables.** Stage `net80211`; `card_intr` -1 resolves to off (`card_intr_active` 0), no `speed` stage, `f2_block_max` 0, `fault` `none`; WPA2 join, DHCP, ping 20 of 20. An explicit `card_intr=-1` gave the same.
+- **First load with no tunables.** Stage `net80211`; `card_intr` -1 resolves to off (`card_intr_active` 0), no `speed` stage, `f2_block_max` 0, `bus_hs_set` 0, `fault` `none`; WPA2 join, DHCP, ping 20 of 20. An explicit `card_intr=-1` gave the same.
 - **Reload with the network up** (`tools/reload-test.sh`). 20 of 20 cycles to `net80211` with an address and a clean unload. In one cycle the first join timed out at authentication and the retry about 1 s later succeeded; one cycle lost 1 ping of 50.
 - **`ctl_timeout_ms` 1, 20 `fw_get=ver`.** `ctl_timeouts` rose by 20 and `fault` stayed `none` 20 of 20: the late answers are frames, not a fault.
 - **Range checks.** `recover=11`, `recover=-1` and `fault_inject=6` refused with `EINVAL`, 3 of 3.
@@ -182,7 +204,30 @@ Zero 2 W (FreeBSD 15.1, GENERIC), module built on the board, 0 warnings. Measure
 - **Unload during the restart** (`kldunload` 0 to 1 s after the injection). 20 of 20 succeeded at the first attempt; `EBUSY` never appeared.
 - **What the userland does when `wlan0` goes away.** `wpa_supplicant` logs that the device disappeared and terminates; `dhclient` logs that the interface is no longer valid and exits. Both end on their own.
 
-Not run: a real trap (the firmware refuses `mgmt_frame`, so which pointer word holds the trap record is still not checked), the real `bus` test, the measurements for the `f2_block` and `bus_hs` defaults.
+- **Reload on `0.22.9-t86`.** 10 of 10 cycles to `net80211`, ping 150 of 150, first join at the first attempt 10 of 10.
+- **Unload with `wlan0` up and associated.** 20 of 20 clean: 5 during a ping flood, 5 during TCP to the board, 10 idle but associated. The log says "net80211 device detached", no error lines.
+
+Board defaults, 20 reloads per setting with the network up (measured, all four settings 20 of 20, `rx_errors` 0, `ctl_timeouts` 0):
+
+| Setting | Firmware download, ms (mean, range) | `kldload` to `net80211`, ms (mean, range) |
+| --- | --- | --- |
+| defaults | 237.6 (234 to 240) | 1728 (1710 to 1738) |
+| `card_intr=1` | 237.8 (234 to 240) | 1653 (1631 to 1713) |
+| `f2_block=1` | 236.4 (234 to 239) | 1738 (1727 to 1744) |
+| `bus_hs=1` | 197.4 (195 to 201) | 1665 (1643 to 1736) |
+
+`bus_hs=1` shortens the firmware download by about 17%. TCP, 15 s per direction, 3 runs per cell taken in turns between the settings, measured with `nc` and `dd` on the board and a byte-counting client on the host (not `iperf3`):
+
+| Setting | From the board, Mbit/s (runs, median) | To the board, Mbit/s (runs, median) | `flow_stops` per run, from / to | Signal, dBm |
+| --- | --- | --- | --- | --- |
+| defaults | 23.22, 25.09, 24.23 (24.23) | 21.52, 22.80, 21.49 (21.52) | 183, 127, 152 / 53, 0, 0 | -65 to -69 |
+| `card_intr=1` | 33.37, 33.21, 34.39 (33.37) | 23.61, 23.36, 25.71 (23.61) | 780, 728, 654 / 0, 0, 0 | -65 to -68 |
+| `f2_block=1` | 28.48, 29.13, 29.02 (29.02) | 23.13, 22.99, 24.44 (23.13) | 328, 319, 336 / 0, 42, 35 | -66 to -70 |
+| `bus_hs=1` | 27.31, 27.57, 28.33 (27.57) | 21.13, 23.15, 23.10 (23.10) | 370, 368, 308 / 39, 37, 34 | -65 to -68 |
+
+From the board every run of each setting lies above every default run (medians +38%, +20% and +14%); towards the board the ranges touch and no gain is shown. `rx_errors`, `ctl_timeouts` and `tx_drop.bus` stayed 0 and module memory stayed constant. Combinations of the settings were not measured. No default changes on this board.
+
+Not run: a real trap (the firmware refuses `mgmt_frame`, so which pointer word holds the trap record is not checked on this board), the real `bus` test.
 
 ## A report from a board the module does not know
 
@@ -296,18 +341,21 @@ Pi 5 (FreeBSD 15.0, GENERIC) as station with `wpa_supplicant` against the Zero 2
 - **What held in every run.** Every timed-out authentication ends 764 to 813 ms after the join was sent (the firmware's time). No scan and no other command runs between the leave and the rejoin's join (read from a `debug` 1 load: the leave, a disassociation event with reason 8, a link down with reason 2, then the join's 10 requests). A first join can time out too. The cause is not known ([net80211-design.md](net80211-design.md), section 8).
 - **Station on the defaults, home network.** Ping 19 of 20 on the Pi 5 and 20 of 20 on the Zero 2 W (`0.22.5-t82`).
 
-### Pi 5: error recovery, smoke run (`0.22.8-t85`)
+### Pi 5: error recovery and board defaults (`0.22.8-t85`)
 
-Pi 5 (FreeBSD 15.0, GENERIC), module built on the board, 0 warnings, loaded in place of the running module. Single loads, not the series of 5 per class. Measured: 0 panics, 0 hangs, 0 board restarts. Checks: [error-recovery.md](error-recovery.md), section 12.
+Pi 5 (FreeBSD 15.0, GENERIC), module built on the board, 0 warnings. Measured: 0 panics, 0 hangs, 0 board restarts. Checks: [error-recovery.md](error-recovery.md), section 12.
 
 - **First load.** Joined, DHCP, ping 20 of 20; `fault` `none`, `card_intr_active` 0.
 - **Reload with the network up.** 10 of 10 cycles to `net80211` with an address; two cycles lost 1 and 2 pings of 50.
 - **Range checks.** `EINVAL` 3 of 3.
-- **Injected faults 1 to 5, `recover` 0.** 5 of 5 ended `down` with one fault line, a clean unload and a fresh load with the network back.
-- **`recover` 1.** An injected `trap` restarted, 1 of 1 (`trap: firmware halted; restarted 1 of 1`), `wlan0` was created again and the network came back. This board does not power-cycle the chip at start (the bring-up log says "chip not power-cycled"). An injected `bus` went `down`, 1 of 1, as designed for a chip that is not power-cycled.
-- **`wlan0` going away.** `wpa_supplicant` logs that the device disappeared and terminates, and `dhclient` logs that the interface is no longer valid and exits, as on the Zero 2 W.
+- **Injected faults 1 to 5, `recover` 0, 5 loads per class.** 25 of 25 `down` with one fault line each: `bus: 10 failed polls, error 0; down`, `frames: 10 polls with refused frames and none valid; down`, `trap: firmware halted; down`, `silent: 3 commands without an answer; down`, `stall: held 0 ms after a re-join, no frame since; down`.
+- **Injected faults 1 to 5, `recover` 1, 5 loads per class.** 25 of 25: `bus` and `frames` 10 of 10 `down` with "chip not power-cycled" (the chip is warm, so they are not restarted); `trap`, `silent` and `stall` 15 of 15 restarted, and a scan listed networks after.
+- **Restart limit** 3 of 3; **partial restart** 10 of 10; **unload 0.1 to 0.9 s after the injection** 20 of 20, no `EBUSY`; **`ctl_timeout_ms` 1** with 20 `fw_get=ver` 20 of 20 (`ctl_timeouts` 0 to 20, `fault` `none`).
+- **`wlan0` going away.** `wpa_supplicant` logs that the device disappeared and terminates, and `dhclient` logs that the interface is no longer valid and exits, as on the other boards.
+- **Board defaults, 20 reload cycles with the network each.** `f2_block=1`: 20 of 20, block mode used, `f2_block_max` 64, 25 MHz. `bus_hs=1`: 20 of 20, 50 MHz, `bus_hs_fallbacks` 0. `rx_errors`, `ctl_timeouts` and `flow_stops` were 0 in all 40. The first join failed and was retried in 5 of 20 and 7 of 20 cycles. No control run without tunables, no TCP rate, and the firmware download time is not usable (debug logging was on).
+- **A first join that failed after a phase.** Once, the test module's first join failed (association timeout on channel 11, no acknowledgement on channel 36) and there was no address for 60 s; the boot module joined in 10 s. The cause was not measured. The other 12 restores joined at the first attempt.
 
-Not run: a real trap, the restart limit, the partial restart, the unload during the restart, the `sdiob` route.
+Not run: `devctl` notifications (not captured), a real trap (nobody at the power switch), the `sdiob` route.
 
 ## Reporting a run on another board
 

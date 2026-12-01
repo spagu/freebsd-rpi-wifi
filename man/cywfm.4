@@ -317,6 +317,12 @@ Not run on the Zero 2 W or the Pi 5.
 Wait for the answer to a firmware command, 1 to 10000 ms.
 Default 1000.
 Live.
+Measured on the Pi 4: with the card interrupt on, the answer to a command
+arrives in under 1 ms, so the value 1 does not raise
+.Va hw.cywfm.ctl_timeouts .
+With
+.Va card_intr
+at 0 it does: 20 reads of a firmware variable raised it from 0 to 20.
 .It Va fw_verify
 Read the firmware and the NVRAM back after the download and compare.
 Default 1.
@@ -361,7 +367,7 @@ write outside 0 to 10 is refused with
 .Er EINVAL ;
 a loader tunable outside it is read as 0.
 Live.
-Measured on the Zero 2 W and, in a smoke run, on the Pi 5; not run on the Pi 4.
+Measured on the Zero 2 W, the Pi 4 and the Pi 5.
 The decision is host-tested.
 .El
 .Pp
@@ -533,8 +539,9 @@ Run on the Pi 4 and the Zero 2 W with
 .Va card_intr
 set to 1.
 The Pi 4 default is host-tested and compiled for both bus layers on
-.Fx 15.1 ,
-and has not been loaded on a board with this module.
+.Fx 15.1 .
+It has been loaded on the Pi 4 (measured): 20 of 20 reload cycles with a
+network, the interrupt counters rose and the log held no SD card error line.
 .It Va bus_sleep , bus_sleep_idle_ms , bus_sleep_check_ms
 Let the chip sleep when the bus is idle.
 Defaults 0, 50 and 100.
@@ -741,8 +748,8 @@ while the recovery is not armed, that is, before the bring-up reached
 .Li net80211
 and after the stop began, and a value above 5 with
 .Er EINVAL .
-Run on the Zero 2 W and the Pi 5 by injection; a real fault of any class
-has not been provoked on a board.
+Run by injection on the Zero 2 W, the Pi 4 and the Pi 5.
+Of the real faults only the trap has been provoked on a board, the Pi 4.
 .It Va hw.cywfm.fw_get
 Write a firmware variable name to read it and log it; read the variable for
 the result.
@@ -1205,6 +1212,9 @@ and
 .Li , assert line N
 when the module could read the firmware's trap record from the shared area.
 A record that cannot be read or does not hold a trap leaves it out.
+Measured on the Pi 4, a real trap reads
+.Dq trap: mailbox 0x40012, type 0x4 epc 0xN pc 0xN ,
+and the record was read in 10 of 10 traps.
 .It Li silent: 3 commands without an answer
 Three firmware commands timed out with no frame received in between.
 .It Li stall: held N ms after a re-join, no frame since
@@ -1257,14 +1267,34 @@ for
 .Li stuck .
 A restart whose start failed ends as
 .Li DOWN .
-All of this ran on the Zero 2 W and, in a smoke run, on the Pi 5, with
+All of this ran on the Zero 2 W, the Pi 4 and the Pi 5 (measured), with
 faults injected through
 .Va hw.cywfm.fault_inject .
-It is compiled for both bus layers on the Pi 4, where it has not run.
-The decision and the text are host-tested.
-A real trap and the real
+On the Pi 4 all five classes restart, 25 of 25 with
+.Va recover
+at 1, and went down as the text says, 25 of 25 with it at 0.
+The restart limit held 3 of 3, a restart cut short by
+.Va stop_after
+10 of 10, and an unload within 1 s of the injection 20 of 20.
+On the Pi 5 the classes
 .Li bus
-fault have not run on any board.
+and
+.Li frames
+went down with the chip not power-cycled, 10 of 10, and
+.Li trap ,
+.Li silent
+and
+.Li stall
+restarted, 15 of 15.
+The devctl notifications were not captured on the Pi 5.
+The decision and the text are host-tested.
+A real trap has run on the Pi 4, not on the Pi 5.
+The real
+.Li bus ,
+.Li frames
+and
+.Li stall
+faults have not been seen on any board.
 .Pp
 A mailbox word
 .Pq Dq cywfm: mailbox 0xN ,

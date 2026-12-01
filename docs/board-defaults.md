@@ -2,7 +2,7 @@
 
 How `hw.cywfm.card_intr`, `hw.cywfm.f2_block` and `hw.cywfm.bus_hs` get their default per board, through the board profile in `driver/cywfm_board.c`. Only `card_intr` on the Raspberry Pi 4 Model B is on by default. `f2_block` and `bus_hs` on every board, and `card_intr` on the Zero 2 W and the Pi 5, stay off until 20 loads on the current module show that they help; each is one line in `cywfmBoards[]` once they do.
 
-Marks: [measured] is a board run recorded in the linked document; [read] is source, file and line in this tree; [compiled] is built and never run. Every board run of these three switches in the run key of [test-matrix.md](test-matrix.md) is on an older module, and none of this module has been loaded on a board. The numbers in section 3 are facts about the hardware and the firmware. The 20 loads on the current module that the `card_intr` default needs on the Pi 4 are still to be made (section 6); the default went in ahead of that check.
+Marks: [measured] is a board run recorded in the linked document; [read] is source, file and line in this tree; [compiled] is built and never run. The first measurements on the current module are in section 3 (the Pi 4 check of the `card_intr` default, the Zero 2 W tables, the Pi 5 load counts); the other numbers are on older modules and are facts about the hardware and the firmware. No default changes with these measurements.
 
 ## 1. How a value is read
 
@@ -33,14 +33,16 @@ On `sdiob` a -1 is off for every board: `boardTune` is false in `cywfmSdiobOps` 
 
 ## 3. Measured with the switch on against off, and what is open
 
-All of this is on older modules [measured]; none of it is a run of the current module.
+All [measured]. Rows on the current module are marked; the others come from older modules.
 
 ### `card_intr`
 
 | Board | On against off | Open or risky for a default |
 | --- | --- | --- |
 | Pi 4 | Control answer 303 to 385 us against 9.6 to 10.5 ms at `poll_ms` 10 and 47 to 106 ms at 100; the shared line takes about 10% more interrupts (315 against 285 a second); 10 reload cycles under the SD card writer, `rx_errors` and `ctl_timeouts` 0, no `sdhci_bcm1` or `mmcsd0` line; a sleeping chip is woken at once (100 of 100 pings, 3.4 ms) ([card-interrupt.md](card-interrupt.md), "What the boards show") | Throughput with and without in alternation not run; the long fallback interval not run here; CPU of the poll thread not resolved by `top` |
+| Pi 4, current module | 20 reload cycles with the network on the default: 20 of 20 with an address, `rx_errors` 0, `ctl_timeouts` 0, ping 995 of 1000; with `card_intr=0` 20 of 20 to `net80211`, an address in 19 of 20, ping 950 of 950. `tools/irqfix-test.sh` with the SD card writer, 20 cycles: 20 of 20, the writer never stalled, `rx_errors` 0, no `mmcsd0` or `sdhci_bcm1` line in the session. The default holds the check: every load reached `net80211` and unloaded and the error counters stayed 0 ([boards.md](boards.md#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85)) | A throughput or ping-time comparison between the two settings was not recorded. First join at the first attempt: 11 of 20 on the default, 10 of 20 with `card_intr=0`, so the card interrupt does not change that fault |
 | Zero 2 W | Control answer 197 us against 9927 us; TCP from the board 35.8 to 37.8 Mbit/s against 26.7 to 28.5, every run above every run without; towards the board no difference; at `poll_ms` 1000 scan, join, lease and 49 of 50 pings work; pings 3.06 against 8.02 ms ([card-interrupt.md](card-interrupt.md), [boards.md](boards.md#raspberry-pi-zero-2-w)) | Separate interrupt lines ([boards.md](boards.md#raspberry-pi-zero-2-w)), so the card writer case does not apply; CPU not resolved |
+| Zero 2 W, current module | 20 reload cycles with the network, 20 of 20, `rx_errors` 0, `ctl_timeouts` 0; `kldload` to `net80211` 1653 ms against 1728 ms on the default; TCP from the board, median of 3 runs, 33.37 against 24.23 Mbit/s, every run above every default run; towards the board 23.61 against 21.52, ranges touching; `flow_stops` per run from the board 654 to 780 against 127 to 183 ([table in boards.md](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85)) | Combinations with `f2_block` or `bus_hs` not measured. The default stays off |
 | Pi 5 | Not available: on `sdhci_acpi1` the module logs that the controller has no status filter and polls; counters stay 0 ([card-interrupt.md](card-interrupt.md); `driver/cywfm_cardhost.c:88-95` [read]) | Stays off; a default of 1 would only add two log lines per load |
 
 ### `f2_block`
@@ -50,6 +52,8 @@ All of this is on older modules [measured]; none of it is a run of the current m
 | Pi 4 | Transmit +32% from the board at 25 MHz; receive unchanged ([glom.md](glom.md), section 6) | Not run under `tools/irqfix-test.sh` with the SD card writer: a request above 512 bytes takes the segment continuation path of `bcm_sdhci_dma_intr()` on the shared line ([glom.md](glom.md), sections 4.7 and 5). Not run together with `bus_hs` or `glom_rx`. The largest block-mode command against the 1 s data timeout was not read |
 | Zero 2 W | Transmit about +25%, receive unchanged; with `bus_hs` 1 on top it adds nothing ([glom.md](glom.md), section 6) | No shared line; data timeout as for the Pi 4 |
 | Pi 5 | Ran; at 2.4 GHz the settings were not separated, no run at 5 GHz ([glom.md](glom.md), section 6) | Stays off |
+| Zero 2 W, current module | 20 reload cycles with the network, 20 of 20, `rx_errors` 0, `ctl_timeouts` 0; download 236.4 ms against 237.6 ms, `kldload` to `net80211` 1738 ms against 1728 ms; TCP from the board, medians 29.02 against 24.23 Mbit/s (every run above every default run), towards the board 23.13 against 21.52, ranges touching; `flow_stops` per run from the board 319 to 336 against 127 to 183 | Combinations not measured. The default stays off |
+| Pi 5, current module | 20 reload cycles with the network, 20 of 20: block mode used, `f2_block_max` 64, 25 MHz; `rx_errors`, `ctl_timeouts` and `flow_stops` 0. No control run without tunables and no TCP rate | The default stays off |
 
 ### `bus_hs`
 
@@ -58,8 +62,21 @@ All of this is on older modules [measured]; none of it is a run of the current m
 | Pi 4 | 41.67 MHz (250/6). At 5 GHz TCP towards the board went from 34 to 39 Mbit/s up to 47 to 49, and from the board from 40 to 44 up to 53 to 57; at 2.4 GHz no change ([boards.md](boards.md#raspberry-pi-4-model-b)). No bus error in loads, reload cycles and TCP, also under the SD card writer; firmware download 15 to 30% shorter ([bus-high-speed.md](bus-high-speed.md), section 9) | Flow control stops at 41.67 MHz are not recorded in any document. Not run with `f2_block`. Host control 2 not read (U4), I/O reset and EHS (U6), and a fallback has never happened (U5) ([bus-high-speed.md](bus-high-speed.md), section 7) |
 | Zero 2 W | 50 MHz; TCP from the board 31.05 against 26.85 Mbit/s (+15.6%, 6 runs per setting); flow control stops went from 26 to 79 per run up to 187 to 387 ([boards.md](boards.md#raspberry-pi-zero-2-w)) | Why the firmware stops the flow that much more often is not known |
 | Pi 5 | 50 MHz (200/4), download 31% shorter; no gain separated at 2.4 GHz, no 5 GHz join ([bus-high-speed.md](bus-high-speed.md), section 9) | Stays off |
+| Zero 2 W, current module | 20 reload cycles with the network, 20 of 20, `rx_errors` 0, `ctl_timeouts` 0; download 197.4 ms against 237.6 ms (about 17% shorter), `kldload` to `net80211` 1665 ms against 1728 ms; TCP from the board, medians 27.57 against 24.23 Mbit/s (every run above every default run), towards the board 23.10 against 21.52, ranges touching; `flow_stops` per run from the board 308 to 370 against 127 to 183, towards the board 34 to 39 against 0 to 53 | Combinations not measured. The default stays off |
+| Pi 5, current module | 20 reload cycles with the network, 20 of 20: 50 MHz, `bus_hs_fallbacks` 0; `rx_errors`, `ctl_timeouts` and `flow_stops` 0. No control run and no TCP rate; the download time is not usable because debug logging was on | The default stays off |
 
-Load counts: the documents record 10 reload cycles with `card_intr` 1 under the writer on the Pi 4 and reload cycles with `bus_hs` 1 on all three boards without a count. No document records 20 loads for any of the three switches on any board.
+The TCP numbers of the Zero 2 W were measured with `nc` and `dd` on the board and a byte-counting client on the host, not `iperf3`: 15 s per direction, 3 runs per cell, taken in turns between the settings, signal -65 to -70 dBm. Medians, in Mbit/s:
+
+| Setting | From the board | To the board |
+| --- | --- | --- |
+| defaults | 24.23 | 21.52 |
+| `card_intr=1` | 33.37 | 23.61 |
+| `f2_block=1` | 29.02 | 23.13 |
+| `bus_hs=1` | 27.57 | 23.10 |
+
+The settings were measured one at a time; combinations were not measured.
+
+Load counts on the current module: 20 reload cycles per setting on the Pi 4 (default and `card_intr=0`, plus 20 with the SD card writer), the Zero 2 W (defaults, `card_intr=1`, `f2_block=1`, `bus_hs=1`) and the Pi 5 (`f2_block=1`, `bus_hs=1`). On the Pi 4 under the writer, older modules recorded 10 cycles with `card_intr` 1.
 
 ## 4. Interactions
 
@@ -127,7 +144,7 @@ A profile default only changes whether a switch is tried; every switch handles i
 
 There is no new sysctl and no new log line. A user sees where a setting came from in what exists: the tunable reads -1 when nothing was set, the load line `board ..., handled as ...` names the profile, and the outcome is in `card_intr_active`, `f2_block_max`, `bus_hs_set` and `bus_hs_why`. [sysctl.md](sysctl.md) lists the values.
 
-`tests/test_board.c` is host-tested; `driver/cywfm_board.c` is at 100% of lines and branches. It checks `cywfmBoardTune()` for 0, -1 and other values, that the Pi 4 entry has `cardIntrOn` alone, that the other profiles and the fallback have none, and that every name that is not the Pi 4's returns the fallback. The code is compiled on the Pi 4 for `mmcbr` and `sdiob` on FreeBSD 15.1-RELEASE-p7, 0 warnings and 0 errors, and not loaded on any board.
+`tests/test_board.c` is host-tested; `driver/cywfm_board.c` is at 100% of lines and branches. It checks `cywfmBoardTune()` for 0, -1 and other values, that the Pi 4 entry has `cardIntrOn` alone, that the other profiles and the fallback have none, and that every name that is not the Pi 4's returns the fallback. The code is compiled on the Pi 4 for `mmcbr` and `sdiob` on FreeBSD 15.1-RELEASE-p7, 0 warnings and 0 errors, and loaded on all three boards (`mmcbr` only; `sdiob` compiled only). With no tunables each board resolved as the profile says: the Pi 4 `card_intr_active` 1, `bus_hs_set` 0, `f2_block_max` 0 and no `speed` stage (measured); the Zero 2 W and the Pi 5 `card_intr_active` 0, and on the Zero 2 W also `bus_hs_set` 0, `f2_block_max` 0 and no `speed` stage (measured).
 
 ## 6. What remains to be measured
 
@@ -135,9 +152,9 @@ Gate per board, on the current module: 20 loads with no tunable set (`kenv -u` o
 
 Open:
 
-1. Pi 4: the 20 loads with `card_intr` as the shipped default against 20 with all three at 0.
+1. Pi 4: the 20 loads with `card_intr` as the shipped default against 20 with `card_intr=0` ran, with the other two off (section 3); not recorded: TCP and ping time per load.
 2. Pi 4: `f2_block` under `tools/irqfix-test.sh` with the SD card writer, alone and with `bus_hs`. Without that run `f2_block` cannot go into the Pi 4 default.
 3. Pi 4: flow control stops per TCP run with `bus_hs` 1 against 0. The Zero 2 W showed a rise of 3 to 5 times on an older module.
-4. Zero 2 W: `card_intr` and `f2_block`, 20 loads each against the control, before a field goes true.
-5. Pi 5: 20 loads with nothing set; its log lines and stage list must equal those of the control.
+4. Zero 2 W: the four settings ran with 20 loads each and TCP in turns (section 3); no field was set true, and combinations were not measured.
+5. Pi 5: 20 loads with nothing set; its log lines and stage list must equal those of the control. Not run: the 40 loads on the Pi 5 had `f2_block=1` or `bus_hs=1` set.
 6. The gain rule above (median against median, the other direction not below the control's lowest run) is a proposal; a fixed margin is the alternative.
