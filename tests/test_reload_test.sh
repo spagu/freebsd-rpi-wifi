@@ -4,10 +4,13 @@
 # Test of the board-defaults part of tools/reload-test.sh (the tunables
 # CYWFM_CARD_INTR, CYWFM_F2_BLOCK and CYWFM_BUS_HS, CYWFM_TCP, CYWFM_GATE,
 # the "state:" line and the "summary:" block) and of the same three
-# tunables in tools/irqfix-test.sh.  Both scripts must leave the kenv
-# values of the three as the operator had them (set to the same value, or
-# still unset), also after a failed load; reload-test.sh keeps its
-# temporary files in a mktemp directory that is gone when it ends.  No
+# tunables in tools/irqfix-test.sh.  Both scripts must leave every
+# hw.cywfm kenv variable they set as the operator had it (set to the same
+# value, or still unset), also after a failed load; both keep their
+# temporary files in a mktemp directory that is gone when they end.  An
+# interrupted CYWFM_NET=1 run of reload-test.sh must bring the board back
+# on the network.  The two share tools/kenv-keep.sh, which must be found
+# next to the script, whatever the directory the run starts in.  No
 # board: kenv, kldload, kldunload, sysctl and iperf3 are stubs; kenv keeps
 # a small environment in a file (env), so a value read before the run can
 # be compared with the value after it.
@@ -58,6 +61,7 @@ case $1 in
 esac
 exit 0'
 stub kldload 'echo kldload >> $S/order
+[ -z "${TMPDIR:-}" ] || ls "$TMPDIR" >> $S/tmpnames
 n=$(cat $S/loads 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/loads
 echo "kldload $*" >> $S/calls
 [ "$n" = "$(cat $S/failat 2>/dev/null)" ] && exit 1; exit 0'
@@ -87,7 +91,12 @@ esac
 exit 0'
 stub route 'echo "   gateway: 192.0.2.1"'
 stub ping 'echo "5 packets transmitted, 5 packets received, 0.0% packet loss"'
-stub service 'exit 0'
+stub service 'echo "service $*" >> $S/order
+# SENDSIG=TERM: the first "netif start" signals the script that runs it.
+if [ -n "${SENDSIG:-}" ] && [ "$1 $2" = "netif start" ] && [ ! -e $S/sigsent ]; then
+	: > $S/sigsent; kill -$SENDSIG $PPID
+fi
+exit 0'
 stub sleep 'exit 0'
 stub sync 'exit 0'
 stub pkill 'exit 0'
@@ -108,7 +117,7 @@ done
 
 reset() {
 	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/failat "$S"/iperf "$S"/tx "$S"/rx \
-	    "$S"/order "$S"/tmpnames
+	    "$S"/order "$S"/tmpnames "$S"/sigsent
 	: > "$S/kenv"; : > "$S/calls"; : > "$S/tx"; : > "$S/rx"; : > "$S/env"
 	: > "$S/order"; : > "$S/tmpnames"
 }
@@ -350,8 +359,107 @@ same "temp: directory gone after a network run (ping files)" "$(ls -A "$tmpd" | 
 hasNot "temp: the script builds no name from the process id" "$RT" '$$'
 hasNot "temp: no fixed /tmp name for the TCP rates" "$RT" '/tmp/cywfm-reload-tcp'
 
+# --- every hw.cywfm kenv variable the script sets goes back ---------------
+envCywfm() {	# the hw.cywfm lines of the stub kenv, sorted
+	grep '^hw.cywfm\.' "$S/env" | sort
+}
+presetAll() {
+	printf '%s\n' 'hw.cywfm.card_intr=1' 'hw.cywfm.debug=5' 'hw.cywfm.stop_after=ram' \
+	    'hw.cywfm.card_guard=0' 'hw.cywfm.irq_fix=0' 'hw.cywfm.pm=2' \
+	    'hw.cywfm.empty=' 'hw.cywfm.other=keep' > "$S/env"
+}
+reset
+presetAll
+envCywfm > "$WORK/env.before"
+CYWFM_DEBUG=0 CYWFM_STOP_AFTER=identified CYWFM_UNLOAD_RESET=1 CYWFM_BUS_HS=1 CYWFM_SYNC=0 \
+    CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "all kenv: the run did set debug" "$S/kenv" 'hw.cywfm.debug=0'
+has "all kenv: the run did set unload_reset" "$S/kenv" 'hw.cywfm.unload_reset=1'
+envCywfm > "$WORK/env.after"
+same "all kenv (reload-test): hw.cywfm variables as before the run" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+reset
+presetAll
+echo 1 > "$S/failat"
+CYWFM_DEBUG=0 CYWFM_UNLOAD_RESET=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+envCywfm > "$WORK/env.after"
+same "all kenv (reload-test, failed load): as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+reset
+: > "$S/env"
+CYWFM_DEBUG=0 CYWFM_STOP_AFTER=identified CYWFM_UNLOAD_RESET=1 CYWFM_BUS_HS=1 CYWFM_SYNC=0 \
+    CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "all kenv (reload-test, none before): none left" "$(envCywfm | wc -l | tr -d ' ')" 0
+reset
+presetAll
+envCywfm > "$WORK/env.before"
+CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_DEBUG=0 CYWFM_UNLOAD_RESET=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 \
+    sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+envCywfm > "$WORK/env.after"
+same "all kenv (reload-test, network run): as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+
+# --- an interrupted network run brings the board back ---------------------
+for sig in TERM INT HUP; do
+	reset
+	presetEnv
+	SENDSIG=$sig CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_CARD_INTR=0 CYWFM_SYNC=0 CYWFM_STAGE=net80211 \
+	    sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+	same "SIG$sig in a network run: exit status 1" "$?" 1
+	same "SIG$sig: the signal was sent" "$(test -e "$S/sigsent" && echo yes || echo no)" yes
+	same "SIG$sig: one load of the cycle and one of the restore" "$(count "$S/calls" 'kldload /nonexistent.ko')" 2
+	same "SIG$sig: the boot module is loaded again" "$(tail -n 1 "$S/order")" kldload
+	has "SIG$sig: network again, in the log" "$LOG" 'network again after'
+	hasNot "SIG$sig: no third cycle" "$LOG" 'cycle 2: kldload'
+	has "SIG$sig: card_intr back" "$S/env" 'hw.cywfm.card_intr=1'
+	before "SIG$sig: kenv restored before the boot module" \
+	    "$(lastOf "$S/order" 'kenv hw.cywfm.card_intr=1')" "$(lastOf "$S/order" kldload)"
+	same "SIG$sig: netRestore ran once" "$(grep -c 'network again after' "$LOG")" 1
+done
+reset
+presetEnv
+SENDSIG=TERM CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "SIGTERM without CYWFM_NET: no signal, plain run ends 0" "$?" 0
+reset
+presetEnv
+SENDSIG=TERM CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 TMPDIR=$tmpd \
+    sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "SIGTERM: work directory gone" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
+
+# --- the shared kenv file next to the scripts -------------------------------
+hasNot "shared: reload-test.sh keeps no saved values itself" "$RT" 'tunKeep_'
+hasNot "shared: irqfix-test.sh keeps no saved values itself" "$TOOLS/irqfix-test.sh" 'tunKeep_'
+has "shared: the file defines the save" "$TOOLS/kenv-keep.sh" 'kenvSave() {'
+has "shared: the file defines the restore" "$TOOLS/kenv-keep.sh" 'kenvRestore() {'
+copy=$WORK/copy
+mkdir "$copy" "$WORK/elsewhere"
+cp "$TOOLS/reload-test.sh" "$TOOLS/irqfix-test.sh" "$TOOLS/kenv-keep.sh" "$copy/"
+reset
+presetAll
+envCywfm > "$WORK/env.before"
+(cd "$WORK/elsewhere" && CYWFM_SYNC=0 CYWFM_STAGE=net80211 CYWFM_DEBUG=0 sh "$copy/reload-test.sh" 1 /nonexistent.ko "$LOG") > "$OUT" 2>&1
+same "copy, started by full path from another directory: exit 0" "$?" 0
+envCywfm > "$WORK/env.after"
+same "copy, full path: kenv as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+reset
+(cd "$copy" && CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh ./reload-test.sh 1 /nonexistent.ko "$LOG") > "$OUT" 2>&1
+same "copy, started as ./reload-test.sh: exit 0" "$?" 0
+reset
+(cd "$copy" && CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh reload-test.sh 1 /nonexistent.ko "$LOG") > "$OUT" 2>&1
+same "copy, started as reload-test.sh: exit 0" "$?" 0
+alone=$WORK/alone
+mkdir "$alone"
+cp "$TOOLS/reload-test.sh" "$TOOLS/irqfix-test.sh" "$alone/"
+for f in reload-test.sh irqfix-test.sh; do
+	reset
+	CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$alone/$f" 1 /nonexistent.ko "$WORK/alone.log" > "$OUT" 2>&1
+	same "$f without kenv-keep.sh: exit 2" "$?" 2
+	has "$f without kenv-keep.sh: says which file" "$OUT" 'kenv-keep.sh'
+	same "$f without kenv-keep.sh: no kenv call" "$(wc -c < "$S/kenv" | tr -d ' ')" 0
+	same "$f without kenv-keep.sh: nothing loaded" "$(wc -c < "$S/calls" | tr -d ' ')" 0
+done
+
 # --- irqfix-test.sh: the same three tunables ------------------------------
 IQ=$TOOLS/irqfix-test.sh
+CYWFM_LOG=$WORK/irqfix.log
+export CYWFM_LOG
 reset
 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
 has "irqfix: card_intr removed when not given" "$S/kenv" '-u hw.cywfm.card_intr'
@@ -386,9 +494,53 @@ same "irqfix kldload failure: exit status 1" "$?" 1
 has "irqfix kldload failure: card_intr back" "$S/env" 'hw.cywfm.card_intr=1'
 hasNot "irqfix kldload failure: bus_hs stays unset" "$S/env" 'hw.cywfm.bus_hs'
 
+# every variable irqfix-test.sh sets goes back, set before or not
+reset
+presetAll
+envCywfm > "$WORK/env.before"
+CYWFM_GUARD=1 CYWFM_IRQ_FIX=1 CYWFM_DEBUG=1 CYWFM_PM=1 CYWFM_STOP_AFTER=chipid CYWFM_COUNTRY=GB \
+    CYWFM_JOIN_COUNTERS=1 CYWFM_INIT_SET=3 CYWFM_BUS_HS=1 CYWFM_DWELL=0 \
+    sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+has "irqfix all kenv: card_guard was set by the run" "$S/kenv" 'hw.cywfm.card_guard=1'
+has "irqfix all kenv: country was set by the run" "$S/kenv" 'hw.cywfm.country=GB'
+envCywfm > "$WORK/env.after"
+same "irqfix all kenv: hw.cywfm variables as before the run" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+reset
+presetAll
+echo 1 > "$S/failat"
+CYWFM_GUARD=1 CYWFM_COUNTRY=GB CYWFM_DWELL=0 sh "$IQ" 2 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+envCywfm > "$WORK/env.after"
+same "irqfix all kenv (failed load): as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+reset
+: > "$S/env"
+CYWFM_COUNTRY=GB CYWFM_STOP_AFTER=chipid CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+same "irqfix all kenv (none before): none left" "$(envCywfm | wc -l | tr -d ' ')" 0
+reset
+presetAll
+envCywfm > "$WORK/env.before"
+(cd "$copy" && CYWFM_DWELL=0 sh ./irqfix-test.sh 1 /tmp/cywfm-test.ko "$WORK/writer.txt") > "$OUT" 2>&1
+envCywfm > "$WORK/env.after"
+same "irqfix copy with kenv-keep.sh: kenv as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+
+# temporary files: a mktemp directory in TMPDIR, gone after the run
+reset
+TMPDIR=$tmpd CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+case $(head -n 1 "$S/tmpnames") in
+cywfm-irqfix.??????) echo "ok   irqfix temp: a mktemp name in TMPDIR" ;;
+*) echo "FAIL irqfix temp: name $(head -n 1 "$S/tmpnames")"; fails=$((fails + 1)) ;;
+esac
+same "irqfix temp: directory gone after the run" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
+reset
+echo 1 > "$S/failat"
+TMPDIR=$tmpd CYWFM_DWELL=0 sh "$IQ" 2 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+same "irqfix temp: directory gone after a failed load" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
+same "irqfix temp: the log is where CYWFM_LOG says" "$(test -s "$CYWFM_LOG" && echo yes || echo no)" yes
+fixed=$(grep -v '^[[:space:]]*#' "$IQ" | grep '/tmp/cywfm-' | grep -v 'CYWFM_LOG\|CYWFM_WPA_LOG' | wc -l | tr -d ' ')
+same "irqfix temp: no fixed /tmp/cywfm- name but the two logs" "$fixed" 0
+
 # --- syntax of the scripts --------------------------------------------------
 PATH=$PATHSAVE
-for f in reload-test.sh irqfix-test.sh; do
+for f in reload-test.sh irqfix-test.sh kenv-keep.sh; do
 	if sh -n "$TOOLS/$f"; then echo "ok   sh -n $f"; else
 		echo "FAIL sh -n $f"; fails=$((fails + 1)); fi
 done

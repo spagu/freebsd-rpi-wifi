@@ -192,7 +192,7 @@ PATH=$STUBS:$PATH
 
 RUN=$WORK/run
 mkdir "$RUN"
-cp "$TOOLS/reload-test.sh" "$TOOLS/join-summary.sh" "$TOOLS/join-count.awk" "$TOOLS/join-count.sh" \
+cp "$TOOLS/reload-test.sh" "$TOOLS/kenv-keep.sh" "$TOOLS/join-summary.sh" "$TOOLS/join-count.awk" "$TOOLS/join-count.sh" \
     "$TOOLS/join-count-log.awk" "$RUN/"
 
 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RUN/reload-test.sh" 3 /nonexistent.ko "$WORK/reload.log" > "$WORK/reload.out" 2>&1
@@ -241,14 +241,15 @@ rm "$STUBLOADS/unloadfail"
 # The script copied alone (no tools/join-summary.sh next to it) still runs.
 ALONE=$WORK/alone
 mkdir "$ALONE"
-cp "$TOOLS/reload-test.sh" "$ALONE/"
+cp "$TOOLS/reload-test.sh" "$TOOLS/kenv-keep.sh" "$ALONE/"
 echo 0 > "$STUBLOADS/n"
 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$ALONE/reload-test.sh" 1 /nonexistent.ko "$WORK/alone.log" > /dev/null 2>&1
 status "reload-test: copy without the helper runs to the end" 0 grep -q 'done: 1 cycles' "$WORK/alone.log"
 has "reload-test: copy without the helper says so" "$WORK/alone.log" 'join-summary: not available'
 
-# irqfix-test.sh: one cycle, no scan, no WPA.  Its log is /tmp/cywfm-irqfix.log.
-cp "$TOOLS/irqfix-test.sh" "$RUN/"
+# irqfix-test.sh: one cycle, no scan, no WPA.  Its log is CYWFM_LOG.
+cp "$TOOLS/irqfix-test.sh" "$TOOLS/kenv-keep.sh" "$RUN/"
+CYWFM_LOG=$WORK/irqfix.log; export CYWFM_LOG
 echo 0 > "$STUBLOADS/n"
 : > "$CYWFM_SYSLOG"
 { cat "$WORK/a-ok"; } > "$STUBLOADS/load.1"
