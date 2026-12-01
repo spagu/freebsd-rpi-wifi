@@ -15,8 +15,11 @@
  * capabilities field, with a PMKID list, cut, malformed; the WPA vendor
  * element; open and WEP joins (nothing given); every kind's name; the
  * rejoin of hw.cywfm.join_ie_rejoin (each input, the rejoin's own
- * request differing too, open and WEP never) and a late event of the
- * association left against the join numbers.
+ * request differing too, open and WEP never, no second rejoin before an
+ * association is reported); the events of the association left against
+ * the join numbers, its link down among them; the wait before the
+ * rejoin's join (link down, settle, bound); the rejoin's own join, and
+ * the failing loads measured on the Pi 5 played through.
  */
 
 #include <stdio.h>
@@ -419,9 +422,27 @@ testRejoinWant(void)
 	/* Switched off between the two: as without the switch. */
 	CHECK(cywfmWlRejoinWant(&r, false, CYWFM_WL_SEC_WPA2,
 	    CYWFM_WL_REQIE_CAPS, 2) == CYWFM_WL_REJOIN_NO);
-	/* A later join request from net80211 gets its own rejoin. */
+	/*
+	 * The rejoin's join failed (no association reported): a later
+	 * request is reported as it is, never a second rejoin, no loop.
+	 */
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 3) == CYWFM_WL_REJOIN_SPENT);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_OTHER, 9) == CYWFM_WL_REJOIN_SPENT);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_SAME, 3) == CYWFM_WL_REJOIN_NO);
+	/* A report under the number left (never sent so) changes nothing. */
+	cywfmWlRejoinReported(&r, 1);
+	CHECK(r.left && r.leftGen == 1);
+	/* Once an association was reported, a later request may rejoin. */
+	cywfmWlRejoinReported(&r, 3);
+	CHECK(!r.left);
 	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
 	    CYWFM_WL_REQIE_CAPS, 3) == CYWFM_WL_REJOIN_GO);
+	/* Reported with nothing left: stays so. */
+	cywfmWlRejoinReported(&r, 4);
+	CHECK(!r.left);
 	/* The numbers wrap: join 0 after join 0xffffffff is its rejoin. */
 	cywfmWlRejoinLeft(&r, 0xffffffffu);
 	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
@@ -447,6 +468,117 @@ testRejoinLate(void)
 	CHECK(!cywfmWlRejoinLate(&r, 7));
 }
 
+/* Every event in AUTH against the join numbers, link down or not. */
+static void
+testRejoinEvent(void)
+{
+	struct cywfmWlRejoin r;
+
+	memset(&r, 0, sizeof(r));
+	/* Nothing left: every event is handled as before. */
+	CHECK(cywfmWlRejoinEvent(&r, 0, false) == CYWFM_WL_REJOIN_EV_OURS);
+	CHECK(cywfmWlRejoinEvent(&r, 3, true) == CYWFM_WL_REJOIN_EV_OURS);
+	cywfmWlRejoinLeft(&r, 3);
+	/*
+	 * Before the rejoin's join: link up, join result, disassociation
+	 * of the association left are ignored; its link down is noted.
+	 */
+	CHECK(cywfmWlRejoinEvent(&r, 3, false) == CYWFM_WL_REJOIN_EV_LATE);
+	CHECK(cywfmWlRejoinEvent(&r, 3, true) == CYWFM_WL_REJOIN_EV_DOWN);
+	/* The rejoin's join sent: its own events, a link down too. */
+	CHECK(cywfmWlRejoinEvent(&r, 4, false) == CYWFM_WL_REJOIN_EV_OURS);
+	CHECK(cywfmWlRejoinEvent(&r, 4, true) == CYWFM_WL_REJOIN_EV_OURS);
+	CHECK(cywfmWlRejoinEvent(&r, 5, true) == CYWFM_WL_REJOIN_EV_OURS);
+}
+
+/* The wait between the rejoin's leave and its join. */
+static void
+testRejoinWait(void)
+{
+
+	/* No link down yet: steps of STEP, up to the bound. */
+	CHECK(cywfmWlRejoinWait(false, 0, 0) == CYWFM_WL_REJOIN_STEP_MS);
+	CHECK(cywfmWlRejoinWait(false, CYWFM_WL_REJOIN_DOWN_MAX_MS -
+	    CYWFM_WL_REJOIN_STEP_MS, 0) == CYWFM_WL_REJOIN_STEP_MS);
+	CHECK(cywfmWlRejoinWait(false, CYWFM_WL_REJOIN_DOWN_MAX_MS - 3, 0) ==
+	    3);
+	/* The bound reached without a link down: join now. */
+	CHECK(cywfmWlRejoinWait(false, CYWFM_WL_REJOIN_DOWN_MAX_MS, 0) == 0);
+	CHECK(cywfmWlRejoinWait(false, CYWFM_WL_REJOIN_DOWN_MAX_MS + 700,
+	    0) == 0);
+	/* Link down seen: the settle after it, whole or what is left. */
+	CHECK(cywfmWlRejoinWait(true, 5, 0) == CYWFM_WL_REJOIN_SETTLE_MS);
+	CHECK(cywfmWlRejoinWait(true, 400, 100) ==
+	    CYWFM_WL_REJOIN_SETTLE_MS - 100);
+	CHECK(cywfmWlRejoinWait(true, 900, CYWFM_WL_REJOIN_SETTLE_MS) == 0);
+	/* A link down near the bound still gets its settle: no cut. */
+	CHECK(cywfmWlRejoinWait(true, CYWFM_WL_REJOIN_DOWN_MAX_MS + 10, 10) ==
+	    CYWFM_WL_REJOIN_SETTLE_MS - 10);
+	/* The settle fits inside the 8 s join timeout with the bound. */
+	CHECK(CYWFM_WL_REJOIN_DOWN_MAX_MS + CYWFM_WL_REJOIN_SETTLE_MS < 8000);
+}
+
+/* The rejoin's own join: the one after the join left. */
+static void
+testRejoinOwn(void)
+{
+	struct cywfmWlRejoin r;
+
+	memset(&r, 0, sizeof(r));
+	CHECK(!cywfmWlRejoinOwn(&r, 1));
+	cywfmWlRejoinLeft(&r, 1);
+	CHECK(!cywfmWlRejoinOwn(&r, 1));
+	CHECK(cywfmWlRejoinOwn(&r, 2));
+	CHECK(!cywfmWlRejoinOwn(&r, 3));
+	cywfmWlRejoinReported(&r, 2);
+	CHECK(!cywfmWlRejoinOwn(&r, 2));
+}
+
+/*
+ * The failing loads measured on the Pi 5 (station) played through with
+ * the numbers: join 1 differs and is left; link up, join result,
+ * disassociation and link down of join 1 arrive before join 2; join 2
+ * fails its authentication (timeout), as do joins 3 to 5 that
+ * wpa_supplicant asks for; join 6 associates.  Nothing is left for a
+ * second rejoin, every failure after join 2 is an ordinary one, and a
+ * later request may rejoin again once join 6 was reported.
+ */
+static void
+testRejoinMeasured(void)
+{
+	struct cywfmWlRejoin r;
+	uint32_t gen;
+
+	memset(&r, 0, sizeof(r));
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 1) == CYWFM_WL_REJOIN_GO);
+	cywfmWlRejoinLeft(&r, 1);
+	/* link up, join result: ignored; disassociation too. */
+	CHECK(cywfmWlRejoinEvent(&r, 1, false) == CYWFM_WL_REJOIN_EV_LATE);
+	CHECK(cywfmWlRejoinEvent(&r, 1, false) == CYWFM_WL_REJOIN_EV_LATE);
+	/* The AUTH to AUTH change of the rejoin sees it as one. */
+	CHECK(cywfmWlRejoinLate(&r, 1));
+	/* link down reason 2: noted, then the settle. */
+	CHECK(cywfmWlRejoinEvent(&r, 1, true) == CYWFM_WL_REJOIN_EV_DOWN);
+	CHECK(cywfmWlRejoinWait(true, 3, 0) == CYWFM_WL_REJOIN_SETTLE_MS);
+	/* Join 2, the rejoin's: authentication timeout is its own. */
+	CHECK(cywfmWlRejoinEvent(&r, 2, false) == CYWFM_WL_REJOIN_EV_OURS);
+	CHECK(cywfmWlRejoinOwn(&r, 2));
+	/* Joins 3 to 5 come from SCAN: never the rejoin, nothing late. */
+	for (gen = 3; gen <= 5; gen++) {
+		CHECK(!cywfmWlRejoinLate(&r, gen));
+		CHECK(!cywfmWlRejoinOwn(&r, gen));
+		CHECK(cywfmWlRejoinEvent(&r, gen, false) ==
+		    CYWFM_WL_REJOIN_EV_OURS);
+	}
+	/* Join 6 associates with 0x0000: reported. */
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_SAME, 6) == CYWFM_WL_REJOIN_NO);
+	cywfmWlRejoinReported(&r, 6);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 7) == CYWFM_WL_REJOIN_GO);
+}
+
 int
 main(void)
 {
@@ -458,6 +590,10 @@ main(void)
 	testNames();
 	testRejoinWant();
 	testRejoinLate();
+	testRejoinEvent();
+	testRejoinWait();
+	testRejoinOwn();
+	testRejoinMeasured();
 	if (failures != 0) {
 		printf("test_wlreqie: %d failures\n", failures);
 		return (1);
