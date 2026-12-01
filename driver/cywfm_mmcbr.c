@@ -33,6 +33,7 @@
 
 #include "mmcbr_if.h"
 
+#include "cywfm_recover.h"
 #include "cywfm_sdio.h"
 #include "cywfm_var.h"
 
@@ -213,14 +214,24 @@ static int
 cywfmModEvent(module_t mod __unused, int type, void *data __unused)
 {
 	struct cywfmSoftc *sc = &cywfmSc;
+	int error;
 
 	switch (type) {
 	case MOD_LOAD:
 		sc->bus = &cywfmMmcbrOps;
+		cywfmRecoverReset();
 		cywfmInit(sc);
 		(void)cywfmStart(sc);
 		return (0);
 	case MOD_UNLOAD:
+		/*
+		 * The recovery thread runs cywfmStop() and cywfmStart()
+		 * itself: wait for it first (EBUSY keeps the module
+		 * loaded, the next unload finds the thread gone).
+		 */
+		error = cywfmRecoverCancel();
+		if (error != 0)
+			return (error);
 		return (cywfmStop(sc));
 	default:
 		return (EOPNOTSUPP);

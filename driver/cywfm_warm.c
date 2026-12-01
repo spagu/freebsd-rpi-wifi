@@ -231,6 +231,18 @@ cywfmSysctlChipState(SYSCTL_HANDLER_ARGS)
 }
 
 /*
+ * True when hw.cywfm.unload_reset is not 0: the chip is reset after the
+ * halt at unload, which a warm chip does not survive (Pi 5), so the
+ * recovery never restarts it (cywfm_recover.c).
+ */
+bool
+cywfmUnloadResetSet(void)
+{
+
+	return (cywfmUnloadReset != CYWFM_UNLOAD_HALT);
+}
+
+/*
  * After the CPU halt at unload on a chip that keeps its power: log its
  * state, then reset what hw.cywfm.unload_reset asks for.  Returns true
  * after a reset: the module then forgets the functions it enabled and

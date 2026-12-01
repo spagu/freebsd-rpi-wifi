@@ -143,6 +143,7 @@ struct ieee80211_node;
 struct ieee80211vap;
 struct ifnet;
 struct taskqueue;
+struct cywfmTrapRec;
 
 struct cywfmSoftc;
 
@@ -590,6 +591,7 @@ void	cywfmChipStateRead(struct cywfmSoftc *sc, char *buf, size_t len);
 void	cywfmChipStateLog(struct cywfmSoftc *sc, const char *when);
 void	cywfmChipStateServe(struct cywfmSoftc *sc);
 bool	cywfmChipUnloadReset(struct cywfmSoftc *sc);
+bool	cywfmUnloadResetSet(void);	/* hw.cywfm.unload_reset is not 0 */
 int	cywfmRamSize(struct cywfmSoftc *sc);
 
 /* cywfm_cr4.c, cywfm_cm3.c */
@@ -607,6 +609,17 @@ int	cywfmFwDownload(struct cywfmSoftc *sc);
 int	cywfmCpuStart(struct cywfmSoftc *sc);
 int	cywfmHtClock(struct cywfmSoftc *sc);
 int	cywfmFunc2Enable(struct cywfmSoftc *sc);
+
+/*
+ * The firmware's trap record from its RAM (docs/error-recovery.md,
+ * section 7): at most 5 bus commands, from the poll thread at a fault,
+ * after cywfmBusSleepExit().  Returns 0, or the first reason the record
+ * is missing (a CYWFM_TRAP_* code or the bus errno); *tr holds what was
+ * read and changes nothing else.
+ */
+#define	CYWFM_TRAP_READ_CANDIDATES	2	/* pointer words tried */
+#define	CYWFM_TRAP_READ_NOADDR	0xffffffffu	/* no trap address flagged */
+int	cywfmTrapRead(struct cywfmSoftc *sc, struct cywfmTrapRec *tr);
 
 /* cywfm_poll.c */
 int	cywfmPollStart(struct cywfmSoftc *sc);

@@ -129,6 +129,74 @@ cywfmFwRanCheck(struct cywfmSoftc *sc)
 }
 
 /*
+ * The pointer word, the shared area and the trap record of the firmware
+ * that halted, from the poll thread, which owns the bus.  Every address
+ * and length that comes from the chip is checked by the cywfm_fw.c
+ * helpers before it is used; the assert strings are not followed.  At
+ * most 5 bus commands.  A failed or implausible read returns its reason
+ * and changes nothing else.
+ */
+static int
+cywfmTrapReadRun(struct cywfmSoftc *sc, struct cywfmTrapRec *tr)
+{
+	uint8_t buf[CYWFM_TRAP_REC_LEN];
+	uint32_t addr, shared, trapAddr, word;
+	unsigned int n;
+	int error, first;
+	bool found;
+
+	first = 0;
+	found = false;
+	shared = 0;
+	for (n = 0; n < CYWFM_TRAP_READ_CANDIDATES && !found; n++) {
+		error = cywfmTrapPointerAddr(sc->ramBase, sc->ramSize, n,
+		    &addr);
+		if (error == 0)
+			error = cywfmBpRead32(sc, addr, &word);
+		if (error == 0)
+			error = cywfmTrapSharedAddr(word, sc->ramBase,
+			    sc->ramSize, &shared);
+		if (error == 0) {
+			found = true;
+			continue;
+		}
+		if (first == 0)
+			first = error;
+		if (error > 0)
+			break;		/* the bus failed: no second try */
+	}
+	if (!found)
+		return (first);
+	error = cywfmBpMemRw(sc, false, shared, buf, CYWFM_TRAP_SHARED_LEN);
+	if (error != 0)
+		return (error);
+	trapAddr = CYWFM_TRAP_READ_NOADDR;
+	error = cywfmTrapShared(buf, CYWFM_TRAP_SHARED_LEN, sc->ramBase,
+	    sc->ramSize, tr, &trapAddr);
+	if (error != 0)
+		return (error);
+	if (trapAddr == CYWFM_TRAP_READ_NOADDR)
+		return (0);		/* an assert flagged, no trap record */
+	error = cywfmBpMemRw(sc, false, trapAddr, buf, CYWFM_TRAP_REC_LEN);
+	if (error != 0)
+		return (error);
+	return (cywfmTrapRecord(buf, CYWFM_TRAP_REC_LEN, tr));
+}
+
+int
+cywfmTrapRead(struct cywfmSoftc *sc, struct cywfmTrapRec *tr)
+{
+	int error;
+
+	memset(tr, 0, sizeof(*tr));
+	error = cywfmTrapReadRun(sc, tr);
+	if (error != 0 && cywfmDebug != 0)
+		printf("cywfm: trap record: not read (%s %d)\n",
+		    error < 0 ? "code" : "error", error);
+	return (error);
+}
+
+/*
  * A chip that is not power-cycled between loads (Pi 5) still shows the
  * HT clock and "function 2 ready" of the firmware before, so both pass
  * before the new firmware listens, and the first frame written then
