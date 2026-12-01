@@ -392,20 +392,32 @@ Settings of the join sequence that were varied to look for the cause of
 failed first joins on the Pi 4.
 None of them changed the rate of failures.
 Defaults 1, 1, 0, 0, 0, 0.
+With
+.Va leave_disassoc
+0 no disassociation is sent and the link down comes about 2 s after the
+leave, so
+.Va join_ie_rejoin
+stops waiting for it after 1000 ms and the join of the rejoin fails
+(measured).
 .It Va join_ie_rejoin
 Workaround for the refused first WPA2 join after a load.
 With 1, a WPA or WPA2 association whose request carried another RSN or WPA
 element than the one
 .Xr wpa_supplicant 8
-gave is not reported: the station leaves and sends the same join once more,
-and the second association is reported whatever its request holds.
+gave is not reported: the station leaves, waits for the link down of the
+association it left (at most 1000 ms) and 500 ms more, and sends the same
+join once more.
+The second association is reported whatever its request holds, and no second
+rejoin comes before an association is reported.
 Open and WEP joins never.
 Needs
 .Va assoc_info
 1.
 Default 0.
 Live.
-Run on the Pi 5 as station against an access point without WMM.
+Measured on the Pi 5 as station against an access point without WMM: the
+first join takes 4 s when the join of the rejoin works and 11 to 28 s when it
+times out, against 16 s with the variable at 0.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -503,7 +515,7 @@ The start happens only if a second check 100 ms after the first still sees
 the up lost.
 A vap left in state RUN with no BSS and not running is started the same
 way when the interface is up, else moved to INIT.
-Default 0: nothing is queued.
+Default 1; 0 queues nothing.
 Read at load.
 See
 .Va hw.cywfm.ap_up_retries .
@@ -675,7 +687,7 @@ Associations that
 .Va hw.cywfm.join_ie_rejoin
 1 left and joined again, at most one per join request.
 Each one is logged.
-Run on the Pi 5.
+Measured on the Pi 5: once in 10 of 10 loads.
 .It Va hw.cywfm.country_claim
 Where the regdomain of
 .Xr wlan 4
@@ -786,7 +798,8 @@ only while the vap is in state INIT, so an up that arrives while an earlier
 down is still being processed is lost.
 With
 .Va hw.cywfm.ap_up_retry
-at 1, a check after each move of the access point vap into INIT looks for an
+at 1 (the default), a check after each move of the access point vap into
+INIT looks for an
 interface that is up but not running; a second check 100 ms later starts it
 once and logs
 .Dq is up but net80211 dropped its start .

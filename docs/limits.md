@@ -16,8 +16,7 @@ What the module cannot do, what is not written and what has not passed on a boar
 - **Access point, mixed WPA/WPA2:** both elements must name the same single cipher ([test plan](hostap-test-plan.md)).
 - **Access point, hidden SSID:** `hidessid` on a running network restarts it unless `hw.cywfm.ap_hide_live` is 1 ([sysctl.md](sysctl.md)).
 - **Access point, switching security off:** needs `ifconfig wlan0 down up` ([hostap-net80211.md](hostap-net80211.md), section 1.5).
-- **Access point, first WPA2 join of a `cywfm` station:** refused once by `hostapd`, the retry joins; `wmm_enabled=1` avoids it and `hw.cywfm.join_ie_rejoin` 1 shortens it ([net80211-design.md](net80211-design.md), section 8).
-- **Access point, first start after a load:** rarely the network does not come up; restart `hostapd` or set `hw.cywfm.ap_up_retry` to 1 (default 0) ([hostap-net80211.md](hostap-net80211.md)).
+- **Access point, first WPA2 join of a `cywfm` station:** `hostapd` without WMM refuses it once and the retry joins after about 16 s; `wmm_enabled=1` avoids it, and `hw.cywfm.join_ie_rejoin` 1 gives 4 s or 11 to 28 s ([net80211-design.md](net80211-design.md), section 8).
 
 ## Untested
 
