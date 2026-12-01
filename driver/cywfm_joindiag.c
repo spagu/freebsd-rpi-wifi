@@ -71,10 +71,10 @@ static int cywfmInitSet;
 static int cywfmJoinCounters;
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, init_set, CTLFLAG_RDTUN, &cywfmInitSet, 0,
-    "Start settings of brcmfmac/bwfm to send (mask, T43c diagnostic)");
+    "Start settings of brcmfmac/bwfm to send (mask, diagnostic)");
 SYSCTL_INT(_hw_cywfm, OID_AUTO, join_counters, CTLFLAG_RWTUN,
     &cywfmJoinCounters, 0,
-    "1: log frame counter changes from each join to its result (T43c)");
+    "1: log frame counter changes from each join to its result");
 
 /* Two reads of one join; the event task and the join never overlap. */
 static uint8_t	cywfmCntBefore[CYWFM_CNT_READ];

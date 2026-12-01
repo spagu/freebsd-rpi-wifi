@@ -76,7 +76,7 @@ static int	cywfmMonSysctlSet(SYSCTL_HANDLER_ARGS);
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, mon_probe, CTLFLAG_RDTUN, &cywfmMonProbe, 0,
-    "Monitor probe M3 (T64c): 1 lets mon_set send command 108");
+    "Monitor probe M3: 1 lets mon_set send command 108");
 SYSCTL_PROC(_hw_cywfm, OID_AUTO, mon_set,
     CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_MPSAFE, NULL, 0, cywfmMonSysctlSet,
     "I", "Monitor probe: write 0, 1 or 3 to send SET_MONITOR (mon_probe=1)");

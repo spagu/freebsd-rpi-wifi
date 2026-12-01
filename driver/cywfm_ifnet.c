@@ -111,9 +111,9 @@ CYWFM_RXD_SYSCTL(port, CYWFM_RXD_PORT,
 CYWFM_RXD_SYSCTL(no_node, CYWFM_RXD_NONODE,
     "Access point: source is no associated station");
 CYWFM_RXD_SYSCTL(no_if, CYWFM_RXD_NOIF,
-    "On a firmware interface the driver has not (T54)");
+    "On a firmware interface the driver has not");
 CYWFM_RXD_SYSCTL(monitor, CYWFM_RXD_MONITOR,
-    "802.3 payload while a monitor vap runs: no Ethernet input (T64d)");
+    "802.3 payload while a monitor vap runs: no Ethernet input");
 
 /* Under sc->txMtx: drop every packet queued on interface ifc. */
 void

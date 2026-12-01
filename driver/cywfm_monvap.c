@@ -101,7 +101,7 @@ static struct cywfmMonVapStats cywfmMonVs;
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, monitor, CTLFLAG_RDTUN, &cywfmMonVapTun, 0,
-    "Monitor vap (T64d): 0 off, 1 or 3 the SET_MONITOR word");
+    "Monitor vap: 0 off, 1 or 3 the SET_MONITOR word");
 static SYSCTL_NODE(_hw_cywfm, OID_AUTO, mon, CTLFLAG_RD | CTLFLAG_MPSAFE, 0,
     "Monitor vap: frames handed to net80211");
 #define	CYWFM_MON_UINT(name, field, descr)				\

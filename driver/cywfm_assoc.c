@@ -124,16 +124,16 @@ static int cywfmLeaveDisassoc = 1;
 static int cywfmLeaveWaitMs;
 SYSCTL_INT(_hw_cywfm, OID_AUTO, leave_disassoc, CTLFLAG_RWTUN,
     &cywfmLeaveDisassoc, 0,
-    "1: DISASSOC to the firmware when the network is left; 0: none (T43b)");
+    "1: DISASSOC to the firmware when the network is left; 0: none");
 SYSCTL_INT(_hw_cywfm, OID_AUTO, leave_wait_ms, CTLFLAG_RWTUN,
     &cywfmLeaveWaitMs, 0,
-    "Wait after DISASSOC before the next command, ms (0-2000, T43b)");
+    "Wait after DISASSOC before the next command, ms (0-2000)");
 SYSCTL_INT(_hw_cywfm, OID_AUTO, join_down, CTLFLAG_RWTUN, &cywfmJoinDown, 0,
     "1: DOWN and UP before each join; 0: only before the first one");
 static int cywfmJoinWaitMs;
 SYSCTL_INT(_hw_cywfm, OID_AUTO, join_wait_ms, CTLFLAG_RWTUN,
     &cywfmJoinWaitMs, 0,
-    "Wait after a join's UP before the join, ms (0-2000, T43c)");
+    "Wait after a join's UP before the join, ms (0-2000)");
 /* Only the event task writes it. */
 static u_int cywfmJoinIeDiffers;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_differs, CTLFLAG_RD,
