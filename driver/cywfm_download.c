@@ -257,12 +257,11 @@ cywfmFwDownload(struct cywfmSoftc *sc)
 	    "written in %u ms\n", lay->codeLen, lay->codeAddr, lay->nvramLen,
 	    lay->nvramAddr, sc->downloadMs);
 	if (cywfmDebug)
-		printf("cywfm: image of %u bytes written in about %u commands "
-		    "of up to %u bytes; per-command lines are off during the "
-		    "download and the read-back\n", lay->codeLen +
-		    lay->nvramLen, howmany(lay->codeLen, CYWFM_F1_BLOCK_SIZE) +
-		    howmany(lay->nvramLen, CYWFM_F1_BLOCK_SIZE),
-		    (u_int)CYWFM_F1_BLOCK_SIZE);
+		printf("cywfm: image of %u bytes written in about %u CMD53 "
+		    "writes; per-command lines are off during the download "
+		    "and the read-back\n", lay->codeLen + lay->nvramLen,
+		    howmany(lay->codeLen, CYWFM_F1_BLOCK_SIZE) +
+		    howmany(lay->nvramLen, CYWFM_F1_BLOCK_SIZE));
 
 	if (!cywfmFwVerify) {
 		printf("cywfm: read-back check off (hw.cywfm.fw_verify=0)\n");

@@ -128,7 +128,7 @@ cywfmSdiobRwDirect(struct cywfmSoftc *sc, bool write, uint8_t func,
 	else
 		error = SDIO_READ_DIRECT(cywfmSdiob.sdiobDev, func, addr,
 		    data);
-	if (cywfmDebug && !sc->ioQuiet)
+	if (cywfmDebug && (!sc->ioQuiet || error != 0))
 		printf("cywfm: CMD52 %s fn %u addr %#x data %#x -> error %d\n",
 		    write ? "write" : "read", func, addr, *data, error);
 	return (error);
