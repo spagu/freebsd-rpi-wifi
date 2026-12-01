@@ -153,6 +153,55 @@ CYWFM_SYSLOG=$WORK/nofile sh -c ". '$TOOLS/join-summary.sh'; joinSyslogMark; joi
 has "no syslog: mark 0" "$WORK/s.txt" '0'
 has "no syslog: no join seen" "$WORK/s.txt" 'first=none attempts=0'
 
+# --- where join-count.awk is looked for ------------------------------------
+# A sourced file cannot ask a POSIX sh for its own path, so the awk file is
+# found through the hint of the caller (joinToolsDir), CYWFM_TOOLS, bash's
+# BASH_SOURCE, the directory of $0, the current directory and ./tools.
+other=$WORK/other
+mkdir -p "$other/empty"
+cp "$WORK/a-timeout" "$other/syslog"
+want=$(sum "$WORK/a-timeout")
+run() {		# run dir "shell text": the text as a script in dir, started there
+	( cd "$1" && unset CYWFM_TOOLS joinToolsDir &&
+	    CYWFM_SYSLOG=$other/syslog CYWFM_SUMMARY_WAIT=0 sh -c "$2" "$1/wrapper.sh" )
+}
+contains() {	# contains "what" "text" "fixed part"
+	case $2 in
+	*"$3"*) echo "ok   $1" ;;
+	*) echo "FAIL $1 (got '$2')"; fails=$((fails + 1)) ;;
+	esac
+}
+same "sourced from a script in another directory, joinToolsDir given" \
+    "$(run "$other/empty" "joinToolsDir='$TOOLS'; . '$TOOLS/join-summary.sh'; joinSummary 0")" "$want"
+same "sourced from a script in another directory, CYWFM_TOOLS given" \
+    "$(run "$other/empty" "CYWFM_TOOLS='$TOOLS'; . '$TOOLS/join-summary.sh'; joinSummary 0")" "$want"
+same "run from the repository root: ./tools is searched" \
+    "$(run "$REPO" ". '$TOOLS/join-summary.sh'; joinSummary 0")" "$want"
+same "run from the tools directory" \
+    "$(run "$TOOLS" ". '$TOOLS/join-summary.sh'; joinSummary 0")" "$want"
+same "the awk file is not looked for again after a cd" \
+    "$(run "$TOOLS" ". '$TOOLS/join-summary.sh'; cd '$other/empty'; joinSummary 0")" "$want"
+if command -v bash >/dev/null 2>&1; then
+	got=$( cd "$other/empty" && unset CYWFM_TOOLS joinToolsDir &&
+	    CYWFM_SYSLOG=$other/syslog CYWFM_SUMMARY_WAIT=0 bash -c ". '$TOOLS/join-summary.sh'; joinSummary 0" "$other/empty/wrapper.sh" )
+	same "bash: found through BASH_SOURCE, from another directory" "$got" "$want"
+else
+	echo "skip bash: BASH_SOURCE case (no bash)"
+fi
+got=$(sh -c ". '$TOOLS/join-summary.sh'; echo \$joinAwk" "$TOOLS/join-summary.sh")
+same "\$0 is the file itself: the awk file next to it" "$got" "$TOOLS/join-count.awk"
+
+# The file really is missing: a copy of join-summary.sh alone, in a
+# directory that is neither the repository nor under it.
+cp "$TOOLS/join-summary.sh" "$other/empty/"
+got=$(run "$other/empty" ". '$other/empty/join-summary.sh'; joinSummary 0")
+contains "file missing: the line says so" "$got" "join-summary: not available"
+contains "file missing: names the directory of the caller" "$got" "$other/empty/join-count.awk"
+contains "file missing: says how to give the directory" "$got" "CYWFM_TOOLS"
+same "file missing: one line" "$(printf '%s\n' "$got" | wc -l | tr -d ' ')" 1
+got=$(run "$other/empty" "joinToolsDir='$other/nothere'; . '$other/empty/join-summary.sh'; joinSummary 0")
+contains "file missing: names a given directory that does not exist" "$got" "$other/nothere/join-count.awk"
+
 # --- the scripts, with stub commands -----------------------------------
 STUBS=$WORK/bin
 mkdir "$STUBS"
@@ -206,8 +255,11 @@ has "reload-test: kldload line unchanged" "$log" 'cycle 1: kldload'
 has "reload-test: stage line unchanged" "$log" 'cycle 2: stage net80211 reset_status 0 vendor 0 device 0 chip 0 rev 0'
 has "reload-test: unload line unchanged" "$log" 'cycle 3: unloaded, GPIO 48 0, GPIO 34 0'
 has "reload-test: end line unchanged" "$log" 'done: 3 cycles'
-same "reload-test: the other lines of the log are as before (4 per cycle and the end)" \
-    "$(grep -vc 'join-summary:' "$log")" 13
+same "reload-test: the other lines of the log are as before (4 per cycle, the debug line and the end)" \
+    "$(grep -vc 'join-summary:' "$log")" 14
+has "reload-test: first line says debug logging is on" "$log" 'debug logging is on (hw.cywfm.debug=1)'
+has "reload-test: the line says how to turn it off" "$log" 'CYWFM_DEBUG=0 turns it off'
+same "reload-test: the debug line comes first" "$(head -n 1 "$log" | grep -c 'debug logging is on')" 1
 hasNot "reload-test: no MAC address or network name in the log" "$log" 'aa:bb'
 hasNot "reload-test: no network name in the log" "$log" 'HomeNet'
 

@@ -19,9 +19,41 @@
 # seconds from "wlan0 created" to it, "-" when there was none or it is not
 # known.  Variables: CYWFM_SYSLOG (default /var/log/messages),
 # CYWFM_SUMMARY_WAIT (seconds to wait for syslogd before reading, default 2).
+#
+# join-count.awk is looked for next to this file.  A POSIX sh does not say
+# which file a "." command reads, so the directories tried, in this order,
+# are: $joinToolsDir (set it before the "." when the script knows where it
+# keeps this file), $CYWFM_TOOLS, the directory of this file where the shell
+# tells it (bash: BASH_SOURCE), the directory of $0 (the script that
+# sources this file, or this file when it is run), the current directory and
+# its tools/ subdirectory.  A wrapper in another directory then works with
+# CYWFM_TOOLS=<tools directory> or from the checkout.  When none has the
+# file, joinSummary prints one line that names every path it tried.
 
 joinSyslog=${CYWFM_SYSLOG:-/var/log/messages}
-joinAwk=$(cd "$(dirname "$0")" && pwd)/join-count.awk
+joinAwk=
+joinTried=
+
+# Sets joinAwk to the first join-count.awk found, else leaves it empty
+# and joinTried holds the paths looked at.  Directories are made absolute
+# now, so a later cd does not change the answer.
+joinLocate() {
+	joinSelf=
+	eval 'joinSelf=${BASH_SOURCE:-}'
+	[ -z "$joinSelf" ] || joinSelf=$(dirname "$joinSelf")
+	for joinD in "${joinToolsDir:-}" "${CYWFM_TOOLS:-}" "$joinSelf" \
+	    "$(dirname "$0")" "$PWD" "$PWD/tools"; do
+		[ -n "$joinD" ] || continue
+		joinAbs=$(cd "$joinD" 2>/dev/null && pwd) && joinD=$joinAbs
+		joinTried="$joinTried $joinD/join-count.awk"
+		if [ -r "$joinD/join-count.awk" ]; then
+			joinAwk=$joinD/join-count.awk
+			return 0
+		fi
+	done
+	return 1
+}
+joinLocate || :
 
 joinLines() {
 	[ -r "$1" ] || { echo 0; return; }
@@ -34,8 +66,8 @@ joinSyslogMark() {
 }
 
 joinSummary() {
-	if [ ! -r "$joinAwk" ]; then
-		echo "join-summary: not available (tools/join-count.awk missing)"
+	if [ -z "$joinAwk" ] || [ ! -r "$joinAwk" ]; then
+		echo "join-summary: not available (join-count.awk not found, tried:${joinTried:- no directory}; set CYWFM_TOOLS to the tools directory)"
 		return 0
 	fi
 	sleep "${CYWFM_SUMMARY_WAIT:-2}"

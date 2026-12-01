@@ -42,6 +42,20 @@
 # docs/development.md; tools/join-count.sh -l counts them).  Written,
 # host-tested, not run on a board.
 #
+# CYWFM_DEBUG (default 1, sets hw.cywfm.debug) makes the module log every
+# command; a run of many cycles gives logs of tens of MB and a slow
+# firmware download.  The script says so on its first line.  Give
+# CYWFM_DEBUG=0 for a few lines per load.
+#
+# CYWFM_RESTORE_BOOT=1 (default off) ends the run, also after a failed
+# cycle and on INT, TERM or HUP, as the board started it: wlan0 and the
+# test module are removed, the kenv values are put back
+# (tools/kenv-keep.sh), /boot/modules/cywfm.ko is loaded and the network
+# of rc.conf is started, the way CYWFM_NET=1 does it (the board restarts
+# when it gets no address).  Without it a run ends with the test module
+# loaded only under CYWFM_NET=1.  The kenv values go back before the
+# boot module is loaded, so it starts with what loader.conf gives it.
+#
 # Board defaults.  CYWFM_CARD_INTR, CYWFM_F2_BLOCK and CYWFM_BUS_HS set
 # hw.cywfm.card_intr, f2_block and bus_hs (loader tunables) before each
 # load.  One that is not given is removed with kenv -u for the script's
@@ -73,7 +87,7 @@
 # reached the stage and, with CYWFM_TCP, gave a rate both ways: the error
 # counters of the state lines are not judged here, the reader checks them.
 #
-# usage: [CYWFM_SYNC=0] [CYWFM_DEBUG=0] [CYWFM_STAGE=s] [CYWFM_STOP_AFTER=s]
+# usage: [CYWFM_SYNC=0] [CYWFM_DEBUG=0] [CYWFM_RESTORE_BOOT=1] [CYWFM_STAGE=s] [CYWFM_STOP_AFTER=s]
 #        [CYWFM_SCAN=1 [CYWFM_COUNTRY=XX]]
 #        [CYWFM_NET=1 [CYWFM_HOLD=s] [CYWFM_PINGS=n [CYWFM_PRELOAD=n]]
 #        [CYWFM_UNLOAD_RESET=n] [CYWFM_FW_VARS="a b"]]
@@ -87,6 +101,8 @@ log=${3:-/root/cywfm-reload.log}
 want=${CYWFM_STAGE:-chipid}
 fwVars=${CYWFM_FW_VARS:-isup mpc pm chanspec bcmerror counters/x}
 gate=${CYWFM_GATE:-0}
+restoreBoot=${CYWFM_RESTORE_BOOT:-0}
+bootModule=/boot/modules/cywfm.ko
 tcpHost=${CYWFM_TCP:-}
 if [ "$gate" = 1 ]; then
 	CYWFM_NET=1
@@ -127,7 +143,8 @@ if [ ! -r "$kenvKeepFile" ]; then
 fi
 . "$kenvKeepFile"
 
-# Every hw.cywfm kenv variable this script sets.
+# The variables this script sets; kenvSaveAll also keeps every other
+# hw.cywfm.* variable the kernel environment holds.
 kenvVars="card_intr f2_block bus_hs debug stop_after unload_reset"
 
 # Private work directory (mktemp, not a name that can be guessed), removed
@@ -161,6 +178,7 @@ trap onSignal INT TERM HUP
 
 # One "join-summary:" line per cycle from the syslog (tools/join-summary.sh).
 if [ -r "$(dirname "$0")/join-summary.sh" ]; then
+	joinToolsDir=$(dirname "$0")
 	. "$(dirname "$0")/join-summary.sh"
 else
 	joinSyslog=${CYWFM_SYSLOG:-/var/log/messages}
@@ -197,7 +215,7 @@ setTunables() {
 # The kenv values as the operator left them (or unset), and exactly that
 # put back (tools/kenv-keep.sh).
 saveTunables() {
-	kenvSave $kenvVars
+	kenvSaveAll $kenvVars
 	tunSaved=1
 }
 
@@ -310,15 +328,32 @@ netCycle() {
 	rm -f "$pings" "$flood"
 }
 
-# The operator's kenv values back (every variable the script set), then the
-# board on the network again (CYWFM_NET=1), else a restart.  Runs once.
+# The operator's kenv values back (every hw.cywfm variable of the kernel
+# environment), then the board on the network again (CYWFM_NET=1 or
+# CYWFM_RESTORE_BOOT=1), else a restart.  Runs once.  With
+# CYWFM_RESTORE_BOOT=1 the test module goes first and the module of
+# /boot/modules is loaded after the kenv values are back; with
+# CYWFM_NET=1 alone the module under test is loaded when none is.
 netRestore() {
 	[ "$netDone" = 0 ] || return 0
 	netDone=1
+	again=$module
+	if [ "$restoreBoot" = 1 ]; then
+		again=$bootModule
+		pkill -f "ping -q -f" 2>/dev/null
+		service netif stop wlan0 >/dev/null 2>&1
+		ifconfig wlan0 destroy 2>/dev/null
+		if kldstat -q -m cywfm && ! kldunload cywfm; then
+			step "restore: kldunload failed"
+		fi
+	fi
 	restoreTunables
-	[ "${CYWFM_NET:-0}" = 1 ] || return 0
+	[ "${CYWFM_NET:-0}" = 1 ] || [ "$restoreBoot" = 1 ] || return 0
 	pkill -f "ping -q -f" 2>/dev/null
-	kldstat -q -m cywfm || kldload "$module"
+	if ! kldstat -q -m cywfm; then
+		step "restore: kldload $again"
+		kldload "$again" || step "restore: kldload failed"
+	fi
 	hasAddress || service netif start wlan0 >/dev/null 2>&1
 	t=0
 	while [ $t -lt 60 ] && ! hasAddress; do
@@ -341,6 +376,7 @@ fail() {
 }
 
 : > "$log"
+[ "${CYWFM_DEBUG:-1}" = 0 ] || step "debug logging is on (hw.cywfm.debug=1): big logs, slow firmware download; CYWFM_DEBUG=0 turns it off"
 saveTunables
 [ "$measure" = 0 ] || { : > "$tcpFile.tx"; : > "$tcpFile.rx"; }
 if [ "${CYWFM_NET:-0}" = 1 ] && kldstat -q -m cywfm; then
