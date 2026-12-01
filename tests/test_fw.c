@@ -251,6 +251,227 @@ testLayout(void)
 	CHECK(memcmp(&lay, &untouched, sizeof(lay)) == 0);
 }
 
+static void
+put32(uint8_t *p, uint32_t v)
+{
+
+	p[0] = v & 0xff;
+	p[1] = (v >> 8) & 0xff;
+	p[2] = (v >> 16) & 0xff;
+	p[3] = (v >> 24) & 0xff;
+}
+
+/* The pointer word's address: the end of RAM, or 64 KB below it. */
+static void
+testTrapPointer(void)
+{
+	uint32_t addr = 0xdeadbeefu;
+
+	CHECK(cywfmTrapPointerAddr(0x198000u, 800 * 1024, 0, &addr) == 0);
+	CHECK(addr == 0x260000u - 4);
+	CHECK(cywfmTrapPointerAddr(0, 512 * 1024, 0, &addr) == 0);
+	CHECK(addr == 512 * 1024 - 4);
+	CHECK(cywfmTrapPointerAddr(0, 512 * 1024, 1, &addr) == 0);
+	CHECK(addr == 512 * 1024 - 4 - CYWFM_TRAP_SR_RESERVE);
+	/* RAM that ends at 4 GB. */
+	CHECK(cywfmTrapPointerAddr(0xfffffff0u, 16, 0, &addr) == 0);
+	CHECK(addr == 0xfffffffcu);
+	CHECK(cywfmTrapPointerAddr(0xffff0000u, 0x10000u, 0, &addr) == 0);
+	CHECK(addr == 0xfffffffcu);
+
+	/* Candidate 1: base 0 only, and RAM above the reserve plus a word. */
+	CHECK(cywfmTrapPointerAddr(0x198000u, 800 * 1024, 1, &addr) ==
+	    CYWFM_TRAP_NO_POINTER);
+	CHECK(cywfmTrapPointerAddr(0, CYWFM_TRAP_SR_RESERVE + 4, 1, &addr) ==
+	    CYWFM_TRAP_NO_POINTER);
+	CHECK(cywfmTrapPointerAddr(0, CYWFM_TRAP_SR_RESERVE + 8, 1, &addr) ==
+	    0);
+	CHECK(addr == 4);
+	/* No other candidate. */
+	CHECK(cywfmTrapPointerAddr(0, 512 * 1024, 2, &addr) ==
+	    CYWFM_TRAP_NO_POINTER);
+	CHECK(cywfmTrapPointerAddr(0, 512 * 1024, 0xffffffffu, &addr) ==
+	    CYWFM_TRAP_NO_POINTER);
+	/* Too small, unaligned, past 4 GB. */
+	CHECK(cywfmTrapPointerAddr(0, 0, 0, &addr) == CYWFM_TRAP_NO_POINTER);
+	CHECK(cywfmTrapPointerAddr(0, 3, 0, &addr) == CYWFM_TRAP_NO_POINTER);
+	CHECK(cywfmTrapPointerAddr(0, 4, 0, &addr) == 0 && addr == 0);
+	CHECK(cywfmTrapPointerAddr(2, 4096, 0, &addr) == CYWFM_TRAP_OUTSIDE);
+	CHECK(cywfmTrapPointerAddr(0, 4098, 0, &addr) == CYWFM_TRAP_OUTSIDE);
+	CHECK(cywfmTrapPointerAddr(0xfffffff0u, 32, 0, &addr) ==
+	    CYWFM_TRAP_OUTSIDE);
+}
+
+/* The word read from the pointer: an address, or not. */
+static void
+testTrapSharedAddr(void)
+{
+	const uint32_t base = 0x198000u, size = 800 * 1024;
+	const uint32_t end = base + size;
+	uint8_t dst[64];
+	size_t len;
+	uint32_t addr = 0xdeadbeefu;
+
+	CHECK(cywfmTrapSharedAddr(0, base, size, &addr) ==
+	    CYWFM_TRAP_NO_POINTER);
+	/* The trailer the NVRAM parser writes, and any complement pair. */
+	CHECK(pack("a=b", dst, sizeof(dst), &len) == 1);
+	CHECK(cywfmTrapSharedAddr(trailer(dst + len - 4), base, size,
+	    &addr) == CYWFM_TRAP_NO_POINTER);
+	CHECK(cywfmTrapSharedAddr(0xfffe0001u, base, size, &addr) ==
+	    CYWFM_TRAP_NO_POINTER);
+	CHECK(cywfmTrapSharedAddr(0x1234edcbu, base, size, &addr) ==
+	    CYWFM_TRAP_NO_POINTER);
+	/* One bit off the complement is a plain address again. */
+	CHECK(cywfmTrapSharedAddr(0x1ffe0004u, 0, 0x20000000u, &addr) == 0);
+	CHECK(addr == 0x1ffe0004u);
+
+	CHECK(cywfmTrapSharedAddr(base + 2, base, size, &addr) ==
+	    CYWFM_TRAP_OUTSIDE);
+	CHECK(cywfmTrapSharedAddr(base - 4, base, size, &addr) ==
+	    CYWFM_TRAP_OUTSIDE);
+	CHECK(cywfmTrapSharedAddr(end - CYWFM_TRAP_SHARED_LEN + 4, base, size,
+	    &addr) == CYWFM_TRAP_OUTSIDE);
+	CHECK(cywfmTrapSharedAddr(end, base, size, &addr) ==
+	    CYWFM_TRAP_OUTSIDE);
+	addr = 0;
+	CHECK(cywfmTrapSharedAddr(end - CYWFM_TRAP_SHARED_LEN, base, size,
+	    &addr) == 0);
+	CHECK(addr == end - CYWFM_TRAP_SHARED_LEN);
+	CHECK(cywfmTrapSharedAddr(base, base, size, &addr) == 0);
+	/* RAM at the top of the address space does not overflow. */
+	CHECK(cywfmTrapSharedAddr(0xffffffecu, 0xfff00000u, 0x100000u,
+	    &addr) == 0);
+	CHECK(cywfmTrapSharedAddr(0xfffffff0u, 0xfff00000u, 0x100000u,
+	    &addr) == CYWFM_TRAP_OUTSIDE);
+}
+
+/* The shared area: version, flags, trap address, assert line. */
+static void
+testTrapShared(void)
+{
+	const uint32_t base = 0x198000u, size = 800 * 1024;
+	const uint32_t end = base + size;
+	uint8_t buf[CYWFM_TRAP_SHARED_LEN];
+	struct cywfmTrapRec tr;
+	uint32_t trapAddr = 0xdeadbeefu;
+	unsigned int v;
+
+	memset(buf, 0, sizeof(buf));
+	memset(&tr, 0xa5, sizeof(tr));
+	CHECK(cywfmTrapShared(buf, CYWFM_TRAP_SHARED_LEN - 1, base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_SHORT);
+	CHECK(!tr.trap && !tr.assert && tr.assertLine == 0);
+	CHECK(cywfmTrapShared(buf, 0, base, size, &tr, &trapAddr) ==
+	    CYWFM_TRAP_SHORT);
+
+	/* Versions 0 to 3 are read, 4 and up are refused. */
+	for (v = 0; v < 8; v++) {
+		put32(buf, CYWFM_SHARED_TRAP | v);
+		put32(buf + 4, base + 0x100);
+		CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+		    &trapAddr) == (v <= CYWFM_SHARED_VERSION ? 0 :
+		    CYWFM_TRAP_VERSION));
+	}
+	/* The flag bits above the version byte do not count as version. */
+	put32(buf, CYWFM_SHARED_TRAP | 0x100u | 3);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == 0);
+
+	/* No flag. */
+	put32(buf, 3);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_NONE);
+	CHECK(!tr.trap && !tr.assert);
+	put32(buf, 0xf900u | 2);	/* every other flag */
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_NONE);
+
+	/* Assert only: the line, no trap address. */
+	put32(buf, CYWFM_SHARED_ASSERT | 3);
+	put32(buf + 4, 0x12345678u);
+	put32(buf + 8, 0x11111111u);	/* the strings are not followed */
+	put32(buf + 12, 0x22222222u);
+	put32(buf + 16, 1234);
+	trapAddr = 0xdeadbeefu;
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == 0);
+	CHECK(tr.assert && !tr.trap && tr.assertLine == 1234);
+	CHECK(trapAddr == 0);
+
+	/* Trap only. */
+	put32(buf, CYWFM_SHARED_TRAP | 3);
+	put32(buf + 4, end - CYWFM_TRAP_REC_LEN);
+	put32(buf + 16, 77);
+	CHECK(cywfmTrapShared(buf, sizeof(buf) + 8, base, size, &tr,
+	    &trapAddr) == 0);
+	CHECK(!tr.assert && !tr.trap && tr.assertLine == 0);
+	CHECK(trapAddr == end - CYWFM_TRAP_REC_LEN);
+	/* The first address, the last that fits, one word too far. */
+	put32(buf + 4, base);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == 0 && trapAddr == base);
+	put32(buf + 4, end - CYWFM_TRAP_REC_LEN + 4);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	put32(buf + 4, base + 2);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	put32(buf + 4, base - 4);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	put32(buf + 4, 0);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	put32(buf + 4, 0xfffffffcu);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+
+	/* Both flags; a bad trap address keeps the assert line read. */
+	put32(buf, CYWFM_SHARED_TRAP | CYWFM_SHARED_ASSERT | 3);
+	put32(buf + 4, base + 0x400);
+	put32(buf + 16, 4321);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == 0);
+	CHECK(tr.assert && !tr.trap && tr.assertLine == 4321);
+	CHECK(trapAddr == base + 0x400);
+	put32(buf + 4, base + 1);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
+	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	CHECK(tr.assert && tr.assertLine == 4321);
+}
+
+/* The trap record: type, epc, pc at bytes 0, 4 and 76, little-endian. */
+static void
+testTrapRecord(void)
+{
+	uint8_t buf[CYWFM_TRAP_REC_LEN];
+	struct cywfmTrapRec tr;
+	unsigned int i;
+
+	memset(buf, 0, sizeof(buf));
+	CHECK(cywfmTrapRecord(buf, CYWFM_TRAP_REC_LEN - 1, &tr) ==
+	    CYWFM_TRAP_SHORT);
+	CHECK(cywfmTrapRecord(buf, 0, &tr) == CYWFM_TRAP_SHORT);
+	for (i = 0; i < sizeof(buf); i++)
+		buf[i] = (uint8_t)(0x80 + i);
+	memset(&tr, 0, sizeof(tr));
+	tr.assert = true;
+	tr.assertLine = 99;
+	CHECK(cywfmTrapRecord(buf, sizeof(buf), &tr) == 0);
+	CHECK(tr.trap);
+	CHECK(tr.type == 0x83828180u);
+	CHECK(tr.epc == 0x87868584u);
+	CHECK(tr.pc == 0xcfcecdccu);
+	CHECK(tr.assert && tr.assertLine == 99);	/* kept */
+	put32(buf, 0x12345678u);
+	put32(buf + 4, 0x9abcdef0u);
+	put32(buf + 76, 0x0badf00du);
+	CHECK(cywfmTrapRecord(buf, sizeof(buf) + 5, &tr) == 0);
+	CHECK(tr.type == 0x12345678u && tr.epc == 0x9abcdef0u &&
+	    tr.pc == 0x0badf00du);
+}
+
 int
 main(void)
 {
@@ -260,6 +481,10 @@ main(void)
 	testMalformed();
 	testRealFile();
 	testLayout();
+	testTrapPointer();
+	testTrapSharedAddr();
+	testTrapShared();
+	testTrapRecord();
 	if (failures != 0) {
 		printf("test_fw: %d failures\n", failures);
 		return (1);

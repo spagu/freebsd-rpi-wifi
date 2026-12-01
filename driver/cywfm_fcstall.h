@@ -7,8 +7,10 @@
 /*
  * Flow control stall guard: the decision, with no kernel dependencies
  * (tests/test_fcstall.c).  The poll thread feeds it once per round
- * (cywfm_fcguard.c); it answers true once when the firmware's flow
- * control mask has held the station's data back for too long.
+ * (cywfm_fcguard.c); it answers REJOIN once when the firmware's flow
+ * control mask has held the station's data back for too long, and
+ * GIVE_UP when it fires again after its own re-join and no data frame
+ * came in since the re-join opened the port (docs/error-recovery.md).
  *
  * Seen on the Pi 4 (docs/boards.md, "data stopped by the firmware
  * after a join"): 33 s after a join the mask went 0 -> 0xff and stayed
@@ -32,6 +34,22 @@
  * emptied, or the station left RUN, as the recovery makes it do).  The
  * time is counted from the moment all four began to hold, so a stop
  * that began during a join counts only from RUN on.
+ *
+ * The re-join memory, added to the rules above:
+ *
+ *   - Each round, before the hold test: while rejoined and not marked,
+ *     the first round with staRun and portOpen takes rxMark (rx_packets)
+ *     and sets marked.  While marked, a round with rxPackets other than
+ *     rxMark clears rejoined and marked: a frame came in, so the re-join
+ *     released the flow.  Frames that came in before the port opened
+ *     (the join's own EAPOL) are not counted, since the mark is taken
+ *     at the opening.
+ *   - When the hold ends only armed, fired and sinceMs are cleared: the
+ *     memory survives the station leaving RUN, which the re-join itself
+ *     does.  cywfmFcStallReset() clears everything and is called only at
+ *     the start.
+ *   - At a firing the answer is GIVE_UP with rejoined set; otherwise it
+ *     is REJOIN, and rejoined is set with marked cleared.
  */
 
 #ifndef _CYWFM_FCSTALL_H_
@@ -46,11 +64,21 @@
 
 #define	CYWFM_FC_STALL_MS	10000	/* default of hw.cywfm.fc_stall_ms */
 
+/* What one round of the guard answers. */
+enum cywfmFcStallAct {
+	CYWFM_FC_STALL_NONE = 0,	/* nothing to do */
+	CYWFM_FC_STALL_REJOIN,		/* the existing answer "true" */
+	CYWFM_FC_STALL_GIVE_UP		/* fired again, no frame since the re-join */
+};
+
 /* State of the guard; poll thread only.  All zero: disarmed. */
 struct cywfmFcStall {
 	uint64_t	sinceMs;	/* uptime when it was armed */
+	uint64_t	rxMark;		/* rx_packets when the port opened */
 	bool		armed;
 	bool		fired;		/* fired since it was armed */
+	bool		rejoined;	/* re-joined; no frame received since */
+	bool		marked;		/* rxMark taken: the port opened */
 };
 
 /* What the poll thread saw in one round. */
@@ -61,10 +89,12 @@ struct cywfmFcStallIn {
 	uint8_t		dataBit;	/* the data path's precedence bit */
 	bool		staRun;		/* primary is a station in RUN */
 	unsigned int	queued;		/* packets in its queue */
+	bool		portOpen;	/* the primary's port is open */
+	uint64_t	rxPackets;	/* rx_packets, total since the start */
 };
 
-void	cywfmFcStallReset(struct cywfmFcStall *s);
-bool	cywfmFcStallStep(struct cywfmFcStall *s,
+void	cywfmFcStallReset(struct cywfmFcStall *s);	/* all, re-join memory too */
+enum cywfmFcStallAct cywfmFcStallStep(struct cywfmFcStall *s,
 	    const struct cywfmFcStallIn *in);
 uint64_t cywfmFcStallHeldMs(const struct cywfmFcStall *s, uint64_t nowMs);
 

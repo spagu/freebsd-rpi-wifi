@@ -15,6 +15,8 @@ make package    # FreeBSD: the release archive in release/ (see release/README.m
 
 Code that does not need the kernel goes into its own file under `driver/` with a host test. The coverage rule: every file a change touches reaches 98 % of lines and branches in `make coverage` before the commit; when a few lines or branches are missing, take it to 100 %.
 
+`tests/test_fault.c` covers `driver/cywfm_fault.c`, the fault classes of the poll thread with their thresholds, the action chosen for each and the text of `hw.cywfm.fault`. `tests/test_fcstall.c` also covers the stall guard's memory of its own re-join, and `tests/test_fw.c` the checks and decoding of the firmware's trap record (`cywfmTrap*()` in `driver/cywfm_fw.c`), which parse bytes the host has read from the chip and never read the chip themselves.
+
 ## Building the module on a board
 
 Build on the board, from the sources of the commit under test:

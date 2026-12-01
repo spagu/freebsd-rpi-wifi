@@ -207,3 +207,113 @@ cywfmFwLayout(const uint8_t *code, size_t codeLen, size_t nvramLen,
 	    (uint32_t)code[2] << 16 | (uint32_t)code[3] << 24;
 	return (0);
 }
+
+static uint32_t
+cywfmLe32(const uint8_t *p)
+{
+
+	return ((uint32_t)p[0] | (uint32_t)p[1] << 8 |
+	    (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);
+}
+
+/* Whether len bytes at addr lie in RAM; addr is 4-byte aligned. */
+static bool
+cywfmTrapInRam(uint32_t addr, uint32_t len, uint32_t ramBase,
+    uint32_t ramSize)
+{
+
+	return ((addr & 3) == 0 && addr >= ramBase &&
+	    (uint64_t)addr + len <= (uint64_t)ramBase + ramSize);
+}
+
+/*
+ * Where the pointer to the firmware's shared area sits: candidate 0 is
+ * the last word of RAM, candidate 1 (RAM at 0 only) the word
+ * CYWFM_TRAP_SR_RESERVE lower.  Returns 0 and *addr, or a CYWFM_TRAP_*
+ * code.
+ */
+int
+cywfmTrapPointerAddr(uint32_t ramBase, uint32_t ramSize, unsigned int n,
+    uint32_t *addr)
+{
+
+	if (n > 1 || ramSize < 4)
+		return (CYWFM_TRAP_NO_POINTER);
+	if (((ramBase | ramSize) & 3) != 0 ||
+	    (uint64_t)ramBase + ramSize > UINT32_MAX + (uint64_t)1)
+		return (CYWFM_TRAP_OUTSIDE);
+	if (n == 1 && (ramBase != 0 || ramSize <= CYWFM_TRAP_SR_RESERVE + 4))
+		return (CYWFM_TRAP_NO_POINTER);
+	*addr = (uint32_t)((uint64_t)ramBase + ramSize - 4);
+	if (n == 1)
+		*addr -= CYWFM_TRAP_SR_RESERVE;
+	return (0);
+}
+
+/*
+ * The word read from the pointer: 0 and the NVRAM trailer (low half the
+ * complement of the high half) are no address; an address must be
+ * aligned and its CYWFM_TRAP_SHARED_LEN bytes must lie in RAM.
+ */
+int
+cywfmTrapSharedAddr(uint32_t word, uint32_t ramBase, uint32_t ramSize,
+    uint32_t *addr)
+{
+
+	if (word == 0 || (word & 0xffff) == (~(word >> 16) & 0xffff))
+		return (CYWFM_TRAP_NO_POINTER);
+	if (!cywfmTrapInRam(word, CYWFM_TRAP_SHARED_LEN, ramBase, ramSize))
+		return (CYWFM_TRAP_OUTSIDE);
+	*addr = word;
+	return (0);
+}
+
+/*
+ * The shared area, buf of len bytes: version, flags, assert line and the
+ * address of the trap record.  *tr is cleared and gets the assert fields
+ * when the assert flag is set, even when the trap address is then
+ * refused; *trapAddr is 0 unless the trap flag is set and its address
+ * good.
+ */
+int
+cywfmTrapShared(const uint8_t *buf, size_t len, uint32_t ramBase,
+    uint32_t ramSize, struct cywfmTrapRec *tr, uint32_t *trapAddr)
+{
+	uint32_t flags, addr;
+
+	memset(tr, 0, sizeof(*tr));
+	*trapAddr = 0;
+	if (len < CYWFM_TRAP_SHARED_LEN)
+		return (CYWFM_TRAP_SHORT);
+	flags = cywfmLe32(buf);
+	if ((flags & 0xff) > CYWFM_SHARED_VERSION)
+		return (CYWFM_TRAP_VERSION);
+	if ((flags & (CYWFM_SHARED_ASSERT | CYWFM_SHARED_TRAP)) == 0)
+		return (CYWFM_TRAP_NONE);
+	if ((flags & CYWFM_SHARED_ASSERT) != 0) {
+		tr->assert = true;
+		tr->assertLine = cywfmLe32(buf + 16);
+	}
+	if ((flags & CYWFM_SHARED_TRAP) != 0) {
+		addr = cywfmLe32(buf + 4);
+		if (!cywfmTrapInRam(addr, CYWFM_TRAP_REC_LEN, ramBase,
+		    ramSize))
+			return (CYWFM_TRAP_OUTSIDE);
+		*trapAddr = addr;
+	}
+	return (0);
+}
+
+/* The trap record, buf of len bytes: type, epc and pc (r15). */
+int
+cywfmTrapRecord(const uint8_t *buf, size_t len, struct cywfmTrapRec *tr)
+{
+
+	if (len < CYWFM_TRAP_REC_LEN)
+		return (CYWFM_TRAP_SHORT);
+	tr->type = cywfmLe32(buf);
+	tr->epc = cywfmLe32(buf + 4);
+	tr->pc = cywfmLe32(buf + CYWFM_TRAP_REC_LEN - 4);
+	tr->trap = true;
+	return (0);
+}
