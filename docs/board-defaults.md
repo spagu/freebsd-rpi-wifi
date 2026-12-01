@@ -79,7 +79,7 @@ Two texts disagree with the facts above: the header comment of `driver/cywfm_iob
 
 ## 6. Design
 
-All [design] unless marked otherwise. Target: `card_intr` and `f2_block` on for the Pi 4 Model B and the Zero 2 W, `bus_hs` on for the Pi 4 Model B only. `glom_rx`, `bus_sleep` and every Pi 5 setting stay as they are. `CYWFM_VERSION` in `driver/cywfm.c:77` becomes `0.22.4-t80`.
+All [design] unless marked otherwise. Target: `card_intr` and `f2_block` on for the Pi 4 Model B and the Zero 2 W, `bus_hs` on for the Pi 4 Model B only. `glom_rx`, `bus_sleep` and every Pi 5 setting stay as they are. `CYWFM_VERSION` in `driver/cywfm.c:77` becomes `0.22.5-t81`.
 
 ### 6.1 Meaning of a value
 
@@ -166,7 +166,7 @@ driver-dev (own worktree; builds on the Pi 4 for both `CYWFM_BUS` values):
 2. `driver/cywfm_board.h`, `driver/cywfm_board.c`: `CYWFM_TUNE_BOARD`, the three fields, the Pi 4 entry, the fallback entry, `cywfmBoardTune()`, the header comment (lines 14-16 and the board list). `make test` green, `make coverage` 100% on `cywfm_board.c`. Host only.
 3. `driver/cywfm_var.h`, `driver/cywfm_mmcbr.c`, `driver/cywfm_sdiob.c`: `boardTune` in the bus operations, true and false; the comment above `cywfmSdiobOps` (`driver/cywfm_sdiob.c:329-336`) names it.
 4. The three call sites of 6.3, compiled defaults -1, the description strings of 6.6, and the header comments `driver/cywfm_cardintr.c:11-16`, `driver/cywfm_ioblock.c:11` and `:29` (block mode ran on the Pi 4, the Zero 2 W and the Pi 5, [glom.md](glom.md) section 4), `driver/cywfm_hsbus.c:24`.
-5. `CYWFM_VERSION` `0.22.4-t80`. Build on the Pi 4 with `CYWFM_BUS=mmcbr` and with `CYWFM_BUS=sdiob`, no warnings. Needs the Pi 4 for building only, no load.
+5. `CYWFM_VERSION` `0.22.5-t81`. Build on the Pi 4 with `CYWFM_BUS=mmcbr` and with `CYWFM_BUS=sdiob`, no warnings. Needs the Pi 4 for building only, no load.
 6. `docs/development.md` (no new lock; `test_board` covers the resolution), `docs/kernel-stacks.md:19` (`bus_hs` ran on the Pi 5 at 50 MHz, [bus-high-speed.md](bus-high-speed.md) line 142) and `:22` (`card_intr` default from the board profile). docs-writer: `docs/sysctl.md` and `man/cywfm.4` as in 6.6.
 
 test-author (in parallel):
