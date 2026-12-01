@@ -101,6 +101,12 @@
 #define	CYWFM_FUNC_NAME_LEN	8	/* "input", "alt3", ... */
 #define	CYWFM_XFER_MAX		512	/* largest CMD53 byte-mode transfer */
 /*
+ * Function 1 block size.  It also caps a byte-mode CMD53: the card takes
+ * at most min(block size, 512) bytes in one (a 512-byte write failed
+ * with EIO).
+ */
+#define	CYWFM_F1_BLOCK_SIZE	64
+/*
  * Largest CMD53 block-mode transfer (cywfm_ioblock.c): 64 blocks
  * of 512 bytes, a whole aggregate of 32 KB (CYWFM_GLOM_MAX_SUPER).
  */
@@ -323,6 +329,10 @@ struct cywfmSoftc {
 	bool		func2Enabled;
 	u_int		downloadMs;	/* code and NVRAM written */
 	u_int		verifyMs;	/* read back and compared, 0 if off */
+	bool		ioQuiet;	/* no per-command debug line during the
+					   image download; only the thread that
+					   owns the bus then (start or recovery)
+					   writes or reads it */
 	u_int		htMs;		/* CPU released until HT clock up */
 	u_int		func2Ms;	/* function 2 enabled until ready */
 

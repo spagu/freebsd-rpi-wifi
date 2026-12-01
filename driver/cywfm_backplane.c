@@ -28,12 +28,6 @@
 #include "cywfm_sdio.h"
 #include "cywfm_var.h"
 
-/*
- * Function 1 block size.  It also caps a byte-mode CMD53: the card takes
- * at most min(block size, 512) bytes in one (the 512-byte write of the
- * first iteration 4b run failed with EIO).
- */
-#define	CYWFM_F1_BLOCK_SIZE	64
 #define	CYWFM_READY_TRIES	100
 #define	CYWFM_READY_DELAY_MS	10
 #define	CYWFM_ALP_TRIES		100

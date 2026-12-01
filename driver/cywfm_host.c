@@ -121,7 +121,7 @@ cywfmCommand(struct cywfmSoftc *sc, uint32_t opcode, uint32_t arg,
 	}
 	mtx_unlock(&sc->reqMtx);
 
-	if (cywfmDebug)
+	if (cywfmDebug && (!sc->ioQuiet || cmd->error != 0))
 		printf("cywfm: CMD%u arg %#x len %zu -> error %u resp %#x\n",
 		    opcode, arg, data != NULL ? data->len : 0, cmd->error,
 		    cmd->resp[0]);
