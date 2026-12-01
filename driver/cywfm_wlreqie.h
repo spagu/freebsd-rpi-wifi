@@ -127,6 +127,7 @@ bool	cywfmWlReqIeDiffers(enum cywfmWlReqIe kind);
 #define	CYWFM_WL_REJOIN_DOWN_MAX_MS	1000	/* for the link down, at most */
 #define	CYWFM_WL_REJOIN_SETTLE_MS	500	/* after the link down */
 #define	CYWFM_WL_REJOIN_STEP_MS		10	/* one look for the link down */
+#define	CYWFM_WL_REJOIN_UP_WAIT_MS	1000	/* after the UP, least */
 
 /* The rejoin of a station's join request; zeroed at attach. */
 struct cywfmWlRejoin {
@@ -180,6 +181,14 @@ enum cywfmWlRejoinEv cywfmWlRejoinEvent(const struct cywfmWlRejoin *r,
  */
 uint32_t cywfmWlRejoinWait(bool down, uint32_t sinceLeave,
 	    uint32_t sinceDown);
+
+/*
+ * The pause after the UP before a join, ms: tunableMs (a negative one
+ * counts as 0) for an ordinary join; for the rejoin's join (rejoin) at
+ * least CYWFM_WL_REJOIN_UP_WAIT_MS, the larger of the two.  The caller
+ * bounds tunableMs.
+ */
+int	cywfmWlRejoinUpWaitMs(int rejoin, int tunableMs);
 
 /* True when join gen is the rejoin's own (the one after the join left). */
 bool	cywfmWlRejoinOwn(const struct cywfmWlRejoin *r, uint32_t gen);

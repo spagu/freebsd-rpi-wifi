@@ -221,6 +221,17 @@ cywfmWlRejoinWait(bool down, uint32_t sinceLeave, uint32_t sinceDown)
 	return (CYWFM_WL_REJOIN_STEP_MS);
 }
 
+int
+cywfmWlRejoinUpWaitMs(int rejoin, int tunableMs)
+{
+
+	if (tunableMs < 0)
+		tunableMs = 0;
+	if (rejoin && tunableMs < CYWFM_WL_REJOIN_UP_WAIT_MS)
+		return (CYWFM_WL_REJOIN_UP_WAIT_MS);
+	return (tunableMs);
+}
+
 bool
 cywfmWlRejoinOwn(const struct cywfmWlRejoin *r, uint32_t gen)
 {

@@ -491,6 +491,25 @@ testRejoinEvent(void)
 	CHECK(cywfmWlRejoinEvent(&r, 5, true) == CYWFM_WL_REJOIN_EV_OURS);
 }
 
+/* The pause after the UP of a join. */
+static void
+testRejoinUpWait(void)
+{
+
+	CHECK(CYWFM_WL_REJOIN_UP_WAIT_MS == 1000);
+	/* An ordinary join: the tunable, as before. */
+	CHECK(cywfmWlRejoinUpWaitMs(0, 0) == 0);
+	CHECK(cywfmWlRejoinUpWaitMs(0, 300) == 300);
+	CHECK(cywfmWlRejoinUpWaitMs(0, 2000) == 2000);
+	CHECK(cywfmWlRejoinUpWaitMs(0, -5) == 0);
+	/* The rejoin's join: the larger of the two. */
+	CHECK(cywfmWlRejoinUpWaitMs(1, 0) == 1000);
+	CHECK(cywfmWlRejoinUpWaitMs(1, 300) == 1000);
+	CHECK(cywfmWlRejoinUpWaitMs(1, 1000) == 1000);
+	CHECK(cywfmWlRejoinUpWaitMs(1, 2000) == 2000);
+	CHECK(cywfmWlRejoinUpWaitMs(1, -1) == 1000);
+}
+
 /* The wait between the rejoin's leave and its join. */
 static void
 testRejoinWait(void)
@@ -592,6 +611,7 @@ main(void)
 	testRejoinLate();
 	testRejoinEvent();
 	testRejoinWait();
+	testRejoinUpWait();
 	testRejoinOwn();
 	testRejoinMeasured();
 	if (failures != 0) {
