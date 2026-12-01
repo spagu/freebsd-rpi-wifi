@@ -29,9 +29,10 @@
  *   load, so either the start or the event task sees the other's side;
  *   atomic_cmpset_int() gives the record to exactly one of them.
  *
- * - the retry check (T79; design 1.6), only with the loader tunable
- *   hw.cywfm.ap_up_retry 1 (default 0: nothing is queued, the driver
- *   behaves as 0.22.2).  SIOCSIFFLAGS starts a vap only from INIT
+ * - the retry check (T79; design 1.6), with the loader tunable
+ *   hw.cywfm.ap_up_retry 1, the default since 21 loads on the Pi 4 and
+ *   the Zero 2 W started every hostapd (0: nothing is queued, the
+ *   driver behaves as 0.22.2).  SIOCSIFFLAGS starts a vap only from INIT
  *   (ieee80211_ioctl.c 3624-3635 of 15.1): an up that lands while a
  *   down's INIT is queued or was discarded is dropped, and the vap then
  *   sits in INIT with IFF_UP set and IFF_DRV_RUNNING clear.  But
@@ -100,10 +101,10 @@
 #include "cywfm_ap.h"
 
 SYSCTL_DECL(_hw_cywfm);
-static int	cywfmApUpRetryOn;	/* hw.cywfm.ap_up_retry, 0: off */
+static int	cywfmApUpRetryOn = 1;	/* hw.cywfm.ap_up_retry, 0: off */
 SYSCTL_INT(_hw_cywfm, OID_AUTO, ap_up_retry, CTLFLAG_RDTUN,
-    &cywfmApUpRetryOn, 0, "Access point: 1 starts again an interface-up "
-    "net80211 dropped (loader tunable, 0 off)");
+    &cywfmApUpRetryOn, 0, "Access point: 1 (default) starts again an "
+    "interface-up net80211 dropped (loader tunable, 0 off)");
 static u_int	cywfmApUpRetries;	/* dropped ups started again */
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, ap_up_retries, CTLFLAG_RD, &cywfmApUpRetries,
     0, "Access point: interface-ups net80211 dropped that the driver "

@@ -6,8 +6,9 @@
 
 /*
  * The RSN or WPA element of a station's association request against
- * the element the driver gave the firmware (T78); rules in
- * cywfm_wlreqie.h.  No kernel dependencies: tested on the host.
+ * the element the driver gave the firmware (T78), and the rejoin of
+ * hw.cywfm.join_ie_rejoin; rules in cywfm_wlreqie.h.  No kernel
+ * dependencies: tested on the host.
  */
 
 #ifndef _KERNEL
@@ -116,7 +117,7 @@ cywfmWlReqIeCompare(const uint8_t *given, size_t givenLen,
 		return;
 	}
 	c->givenCaps = cywfmWlReqCaps(given, givenLen, &givenOff);
-	res =cywfmWlReqIeFind(req, reqLen, cut, &at, &len);
+	res = cywfmWlReqIeFind(req, reqLen, cut, &at, &len);
 	if (res != CYWFM_WL_OK) {
 		c->kind = res == CYWFM_WL_NO_IE ? CYWFM_WL_REQIE_NONE :
 		    CYWFM_WL_REQIE_BAD;
@@ -164,14 +165,84 @@ cywfmWlReqIeDiffers(enum cywfmWlReqIe kind)
 	return (kind == CYWFM_WL_REQIE_CAPS || kind == CYWFM_WL_REQIE_OTHER);
 }
 
-bool
-cywfmWlJoinWpaCap(const uint8_t *ie, size_t len, uint32_t *cap)
+enum cywfmWlRejoinAct
+cywfmWlRejoinWant(const struct cywfmWlRejoin *r, bool on,
+    enum cywfmWlSec sec, enum cywfmWlReqIe kind, uint32_t gen)
 {
-	struct cywfmWlRsnFields f;
 
-	*cap = 0;
-	if (cywfmWlRsnFields(ie, len, &f) != CYWFM_WL_OK)
-		return (false);
-	*cap = f.caps;
-	return (true);
+	if (!on || (sec != CYWFM_WL_SEC_WPA && sec != CYWFM_WL_SEC_WPA2) ||
+	    !cywfmWlReqIeDiffers(kind))
+		return (CYWFM_WL_REJOIN_NO);
+	if (!r->left)
+		return (CYWFM_WL_REJOIN_GO);
+	if (gen == r->leftGen)
+		return (CYWFM_WL_REJOIN_NO);	/* left already */
+	if (gen == r->leftGen + 1)
+		return (CYWFM_WL_REJOIN_AGAIN);	/* the rejoin itself */
+	return (CYWFM_WL_REJOIN_SPENT);		/* after a failed rejoin */
+}
+
+void
+cywfmWlRejoinLeft(struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	r->leftGen = gen;
+	r->left = true;
+}
+
+bool
+cywfmWlRejoinLate(const struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	return (r->left && gen == r->leftGen);
+}
+
+enum cywfmWlRejoinEv
+cywfmWlRejoinEvent(const struct cywfmWlRejoin *r, uint32_t gen,
+    bool linkDown)
+{
+
+	if (!cywfmWlRejoinLate(r, gen))
+		return (CYWFM_WL_REJOIN_EV_OURS);
+	return (linkDown ? CYWFM_WL_REJOIN_EV_DOWN : CYWFM_WL_REJOIN_EV_LATE);
+}
+
+uint32_t
+cywfmWlRejoinWait(bool down, uint32_t sinceLeave, uint32_t sinceDown)
+{
+
+	if (down)
+		return (sinceDown >= CYWFM_WL_REJOIN_SETTLE_MS ? 0 :
+		    CYWFM_WL_REJOIN_SETTLE_MS - sinceDown);
+	if (sinceLeave >= CYWFM_WL_REJOIN_DOWN_MAX_MS)
+		return (0);
+	if (CYWFM_WL_REJOIN_DOWN_MAX_MS - sinceLeave < CYWFM_WL_REJOIN_STEP_MS)
+		return (CYWFM_WL_REJOIN_DOWN_MAX_MS - sinceLeave);
+	return (CYWFM_WL_REJOIN_STEP_MS);
+}
+
+int
+cywfmWlRejoinUpWaitMs(int rejoin, int tunableMs)
+{
+
+	if (tunableMs < 0)
+		tunableMs = 0;
+	if (rejoin && tunableMs < CYWFM_WL_REJOIN_UP_WAIT_MS)
+		return (CYWFM_WL_REJOIN_UP_WAIT_MS);
+	return (tunableMs);
+}
+
+bool
+cywfmWlRejoinOwn(const struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	return (r->left && gen == r->leftGen + 1);
+}
+
+void
+cywfmWlRejoinReported(struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	if (!cywfmWlRejoinLate(r, gen))
+		r->left = false;
 }

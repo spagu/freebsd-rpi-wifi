@@ -6,7 +6,7 @@
   <img alt="FreeBSD 15.0 and 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.0%20%C2%B7%2015.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
   <img alt="Raspberry Pi 4 Model B, 5 Model B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-4%20B%20%C2%B7%205%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
   <img alt="Wi-Fi: WPA2-PSK" src="https://img.shields.io/badge/Wi--Fi-WPA2--PSK-0A7EA4?style=flat-square&labelColor=1f2328">
-  <img alt="Version 0.22.3-t79" src="https://img.shields.io/badge/version-0.22.3--t79-3D7EBB?style=flat-square&labelColor=1f2328">
+  <img alt="Version 0.22.5-t82" src="https://img.shields.io/badge/version-0.22.5--t82-3D7EBB?style=flat-square&labelColor=1f2328">
   <img alt="Host test coverage 100%" src="https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328">
   <img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328">
 </p>
@@ -57,7 +57,7 @@ powershell -ExecutionPolicy Bypass -File tools\prepare-card.ps1 -Board pi4 -Driv
 
 From FreeBSD the board joins the network on first boot. From Linux and Windows, log in once and run `sh /boot/efi/cywfm/install.sh`.
 
-Guide, and the serial console for a board with no network yet: [docs/install-card.md](docs/install-card.md).
+Guide, and the serial console for a board with no network yet: [docs/install-card.md](docs/install-card.md). Release archives: [GitHub releases](https://github.com/spagu/freebsd-rpi-wifi/releases).
 
 ### On a running board
 
@@ -145,7 +145,8 @@ Each is switched on with a loader tunable and leaves the module as it is when of
 | 802.11w | `hw.cywfm.mfp` | protected management frames ([doc](docs/net80211-design.md)) |
 | Hidden SSID without a restart | `hw.cywfm.ap_hide_live` | access point: `ifconfig wlan0 hidessid` on a running network takes effect without restarting it ([doc](docs/sysctl.md)) |
 | Monitor interface | `hw.cywfm.monitor` | `wlanmode monitor` with radiotap headers for `tcpdump(1)`; run on the Zero 2 W, the Pi 4 and the Pi 5 ([doc](docs/monitor-mode.md)) |
-| Access point start retry | `hw.cywfm.ap_up_retry` | starts again an interface-up that net80211 dropped; run on the Pi 4 ([doc](docs/hostap-net80211.md)) |
+| Access point start retry | `hw.cywfm.ap_up_retry` | starts again an interface-up that net80211 dropped; on by default, 0 switches it off; run on the Pi 4 and the Zero 2 W ([doc](docs/hostap-net80211.md)) |
+| Station rejoin | `hw.cywfm.join_ie_rejoin` | leaves and joins again once when the first WPA2 request carried another element than `wpa_supplicant` gave; off by default; run on the Pi 5 ([doc](docs/net80211-design.md)) |
 | Pi 5 chip power cycle | `hw.cywfm.pi5_wl_on` | switches the chip's power line at load so that it starts cold ([doc](docs/pi5.md)) |
 
 ## Limits

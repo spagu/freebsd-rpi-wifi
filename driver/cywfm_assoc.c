@@ -55,12 +55,23 @@
  * the access point).  A WEP join without a transmit key is refused
  * before any command.  Not compiled and not run on a board.
  *
- * With hw.cywfm.join_wpa_cap 1 (default 0) a WPA2 join sets the
- * firmware's "wpa_cap" to the RSN capabilities of wpa_supplicant's
- * element before "wpaie" (cywfmAssocWpaCap(); an experiment against the
- * 0x000c of the first request after a load, cywfm_wlreqie.h).  Stop
- * undoes nothing: the firmware is loaded again with the module, and
- * every join sets the variable again.  Not compiled.
+ * With hw.cywfm.join_ie_rejoin 1 (default 0) a WPA or WPA2 association
+ * whose request carried another element than wpa_supplicant's
+ * (cywfmAssocReqCheck(), before RUN is asked for) is not reported: the
+ * event task asks net80211 for AUTH again, and the AUTH to AUTH change
+ * leaves (DISASSOC, as any leave), drops an EAPOL frame kept from the
+ * association left, waits for the link down of the association left
+ * (at most 1 s after the leave, then a 0.5 s settle;
+ * cywfmAssocRejoinWait()) and sends the same join, after at least 1 s
+ * of pause behind the join's UP (cywfmWlRejoinUpWaitMs()), from the node
+ * net80211 still holds (cywfmAssocRejoin(), cywfm_wlreqie.h).  The join
+ * timeout is armed again at the decision, so a change net80211 discards
+ * still ends in SCAN.  Every event that comes before the rejoin's "join"
+ * command belongs to the association left: its link up and join result
+ * are ignored, its link down is noted for the wait.  A rejoin whose join
+ * fails ends there: the next join wpa_supplicant asks for is an ordinary
+ * one, and no second rejoin comes before an association is reported.
+ * Not compiled.
  *
  * The SSID and the BSSID are logged only with hw.cywfm.debug; keys never.
  */
@@ -70,6 +81,7 @@
 #include <sys/bus.h>
 #include <sys/kernel.h>
 #include <sys/lock.h>
+#include <sys/mbuf.h>
 #include <sys/mutex.h>
 #include <sys/socket.h>
 #include <sys/sysctl.h>
@@ -92,6 +104,7 @@
 #include "cywfm_wlreqie.h"
 
 #define	CYWFM_JOIN_TIMEOUT_MS	8000
+#define	CYWFM_JOIN_TIMEOUT_TICKS MAX(1, CYWFM_JOIN_TIMEOUT_MS * hz / 1000)
 #define	CYWFM_REASON_LEAVING	3	/* deauthenticated: station leaving */
 #define	CYWFM_LEAVE_WAIT_MAX	2000	/* ms, hw.cywfm.leave_wait_ms */
 #define	CYWFM_ASSOC_ID		0xc001	/* when the firmware gives none */
@@ -128,11 +141,16 @@ static u_int cywfmJoinIeDiffers;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_differs, CTLFLAG_RD,
     &cywfmJoinIeDiffers, 0,
     "Joins whose request carried another RSN/WPA element than the one given");
-/* Experiment: "wpa_cap" from the RSN element (cywfm_wlreqie.h). */
-static int cywfmJoinWpaCap;
-SYSCTL_INT(_hw_cywfm, OID_AUTO, join_wpa_cap, CTLFLAG_RWTUN,
-    &cywfmJoinWpaCap, 0,
-    "1: a WPA2 join sets wpa_cap to the RSN capabilities of its element");
+static int cywfmJoinIeRejoin;
+SYSCTL_INT(_hw_cywfm, OID_AUTO, join_ie_rejoin, CTLFLAG_RWTUN,
+    &cywfmJoinIeRejoin, 0,
+    "1: a WPA/WPA2 association whose request element differs is left and "
+    "joined again once");
+/* Only the event task writes it. */
+static u_int cywfmJoinIeRejoins;
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_rejoins, CTLFLAG_RD,
+    &cywfmJoinIeRejoins, 0,
+    "Associations left and joined again for a differing request element");
 /* Only the event task writes it. */
 static u_int cywfmJoinUnsolicited;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_unsolicited, CTLFLAG_RD,
@@ -162,7 +180,21 @@ static bool cywfmInfraSet;		/* DOWN, infra, UP done since attach */
  */
 static uint8_t cywfmJoinIe[CYWFM_WL_IE_MAX];
 static size_t cywfmJoinIeLen;
-static bool cywfmJoinWpaCapSaid;	/* a refused wpa_cap was logged */
+static enum cywfmWlSec cywfmJoinSec;	/* of the last join, as the element */
+/*
+ * The rejoin (cywfm_wlreqie.h): the joins sent, counted by the join
+ * just before its "join" command (net80211's task), read by the event
+ * task; cywfmRejoin is written only by the event task, before it asks
+ * net80211 for AUTH, so net80211's task reads it after the com lock.
+ */
+static volatile u_int cywfmJoinGen;
+static struct cywfmWlRejoin cywfmRejoin;
+/*
+ * Uptime in ms of the link down of the association left, 0: none yet.
+ * The event task clears it at the decision and stores it; the rejoin's
+ * wait in net80211's task reads it.
+ */
+static volatile u_int cywfmRejoinDownAt;
 
 static const char *const cywfmSecName[] = {
 	[CYWFM_WL_SEC_OPEN] = "open",
@@ -200,33 +232,6 @@ cywfmAssocCopy(struct ieee80211vap *vap, struct cywfmAssocReq *r)
 	}
 }
 
-/*
- * hw.cywfm.join_wpa_cap 1 (experiment, cywfm_wlreqie.h): "wpa_cap" from
- * the RSN capabilities of wpa_supplicant's element, before "wpaie".
- * Nothing for a WPA1, open or WEP join.  A refusal is logged once per
- * load and the join goes on; nothing is restored afterwards, as the next
- * join sets it again.  May sleep.
- */
-static void
-cywfmAssocWpaCap(struct cywfmSoftc *sc, const uint8_t *ie, size_t ieLen)
-{
-	uint32_t cap;
-	int error;
-
-	if (!cywfmWlJoinWpaCap(ie, ieLen, &cap))
-		return;
-	error = cywfmVarSetInt(sc, "wpa_cap", cap);
-	if (error == 0) {
-		printf("cywfm: join: wpa_cap 0x%04x set\n", cap);
-		return;
-	}
-	if (cywfmJoinWpaCapSaid)
-		return;
-	cywfmJoinWpaCapSaid = true;
-	printf("cywfm: join: wpa_cap 0x%04x refused, errno %d; the join goes "
-	    "on (logged once)\n", cap, error);
-}
-
 /* The join itself; may sleep. */
 static int
 cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
@@ -241,6 +246,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	enum cywfmWlResult res;
 	sbintime_t since;
 	size_t i, len, ieLen = 0;
+	int upWaitMs;
 	int32_t status;
 	int error, wpaErr;
 
@@ -314,8 +320,6 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	/* After wpa_auth and wsec, as OpenBSD bwfm(4) sends it. */
 	if (error == 0 && cywfmMfp != 0)
 		error = cywfmVarSetInt(sc, "mfp", mfp);
-	if (error == 0 && cywfmJoinWpaCap != 0)
-		cywfmAssocWpaCap(sc, r->ie, ieLen);
 	/*
 	 * Every join: the element, or an empty one for an open or WEP
 	 * network, which clears the element of an earlier WPA join (run
@@ -326,6 +330,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 		wpaErr = cywfmVarSet(sc, "wpaie", r->ie, ieLen);
 		memcpy(cywfmJoinIe, r->ie, ieLen);
 		cywfmJoinIeLen = wpaErr == 0 ? ieLen : 0;
+		cywfmJoinSec = r->sec;
 		if (ieLen > 0)
 			error = wpaErr;
 		else if (wpaErr != 0)
@@ -335,10 +340,17 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	if (error == 0 && full) {
 		error = cywfmCmdSetInt(sc, CYWFM_BCDC_CMD_UP, 1);
 		cywfmInfraSet = error == 0;
-		/* T43c: does the radio need time after UP? */
-		if (error == 0 && cywfmJoinWaitMs > 0)
-			pause_sbt("cywfmw", SBT_1MS * MIN(cywfmJoinWaitMs,
-			    2000), 0, 0);
+		/*
+		 * The radio needs time after UP: join_wait_ms for every
+		 * join, at least 1 s for the rejoin's (its gen is still
+		 * the one left: the "join" is not sent yet).  No lock is
+		 * held here (cywfmAssocNewState() dropped the com lock).
+		 */
+		upWaitMs = cywfmWlRejoinUpWaitMs(cywfmWlRejoinLate(
+		    &cywfmRejoin, atomic_load_acq_int(&cywfmJoinGen)),
+		    MIN(cywfmJoinWaitMs, 2000));
+		if (error == 0 && upWaitMs > 0)
+			pause_sbt("cywfmw", SBT_1MS * upWaitMs, 0, 0);
 	}
 	if (error == 0 && r->sec == CYWFM_WL_SEC_WEP)
 		error = cywfmKeysGroupSend(sc, &r->wep, "join");
@@ -347,6 +359,8 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 		return (error);
 	}
 	cywfmJoinLast = getsbinuptime();
+	/* Events from here on may be this join's (cywfmWlRejoinLate()). */
+	atomic_add_rel_int(&cywfmJoinGen, 1);
 	(void)cywfmWlJoinParams(&r->join, params, sizeof(params), &len);
 	error = cywfmVarSet(sc, "join", params, len);
 	if (error != 0) {
@@ -416,6 +430,63 @@ cywfmAssocLeave(struct cywfmSoftc *sc, const uint8_t *bssid)
 		pause_sbt("cywfmlv", SBT_1MS * waitMs, 0, 0);
 }
 
+/* Uptime in ms, never 0 (0 marks "none" in cywfmRejoinDownAt). */
+static u_int
+cywfmAssocNowMs(void)
+{
+
+	return (MAX((u_int)sbttoms(getsbinuptime()), 1));
+}
+
+/*
+ * Before the rejoin's join, after its DISASSOC: the link down of the
+ * association left, at most CYWFM_WL_REJOIN_DOWN_MAX_MS, then the settle
+ * (cywfmWlRejoinWait()), so that the firmware and the access point are
+ * done with the association left; leftAt: when the leave began.
+ * net80211's task, no lock held; one line with the times.
+ */
+static void
+cywfmAssocRejoinWait(u_int leftAt)
+{
+	u_int downAt, now, waitMs;
+
+	for (;;) {
+		downAt = atomic_load_acq_int(&cywfmRejoinDownAt);
+		now = cywfmAssocNowMs();
+		waitMs = cywfmWlRejoinWait(downAt != 0, now - leftAt,
+		    now - downAt);
+		if (waitMs == 0)
+			break;
+		pause_sbt("cywfmrj", SBT_1MS * waitMs, 0, 0);
+	}
+	if (downAt != 0)
+		printf("cywfm: join: rejoin after the link down of the "
+		    "association left (%d ms after the leave) and %d ms "
+		    "settle\n", (int)(downAt - leftAt),
+		    CYWFM_WL_REJOIN_SETTLE_MS);
+	else
+		printf("cywfm: join: rejoin without a link down of the "
+		    "association left after %d ms\n",
+		    CYWFM_WL_REJOIN_DOWN_MAX_MS);
+}
+
+/*
+ * Before the rejoin's join, after its DISASSOC: an EAPOL frame kept from
+ * before RUN (cywfm_eapol.c) is message 1 of the association left, and
+ * passed up at the rejoin's RUN it would answer a handshake the access
+ * point has dropped.  Takes sc->txMtx.
+ */
+static void
+cywfmAssocEapolDrop(struct cywfmSoftc *sc)
+{
+	struct mbuf *m;
+
+	mtx_lock(&sc->txMtx);
+	m = cywfmEapolForget(sc, &sc->ifs[CYWFM_IF_PRIMARY]);
+	mtx_unlock(&sc->txMtx);
+	m_freem(m);
+}
+
 static bool
 cywfmAssocJoined(enum ieee80211_state state)
 {
@@ -436,7 +507,8 @@ cywfmAssocNewState(struct ieee80211vap *vap, int nstate)
 	struct cywfmSoftc *sc = ic->ic_softc;
 	struct cywfmAssocReq req;
 	uint8_t bssid[IEEE80211_ADDR_LEN];
-	bool leave, join;
+	bool leave, join, rejoin;
+	u_int leftAt;
 	int error;
 
 	leave = cywfmAssocJoined(vap->iv_state) &&
@@ -444,18 +516,26 @@ cywfmAssocNewState(struct ieee80211vap *vap, int nstate)
 	join = nstate == IEEE80211_S_AUTH;
 	if (!leave && !join)
 		return;
+	/* The rejoin of cywfmAssocRejoin(): its "join" not sent yet. */
+	rejoin = leave && join && cywfmWlRejoinLate(&cywfmRejoin,
+	    atomic_load_acq_int(&cywfmJoinGen));
 	IEEE80211_ADDR_COPY(bssid, vap->iv_bss->ni_bssid);
 	if (join)
 		cywfmAssocCopy(vap, &req);
 	IEEE80211_UNLOCK(ic);
+	leftAt = cywfmAssocNowMs();
 	if (leave)
 		cywfmAssocLeave(sc, bssid);
+	if (rejoin) {
+		cywfmAssocEapolDrop(sc);
+		cywfmAssocRejoinWait(leftAt);
+	}
 	if (join) {
 		error = cywfmAssocSend(sc, &req);
 		explicit_bzero(&req, sizeof(req));
 		atomic_store_rel_int(&cywfmJoinRefused, error != 0);
 		taskqueue_enqueue_timeout(taskqueue_thread, &cywfmJoinTimeout,
-		    error != 0 ? 0 : MAX(1, CYWFM_JOIN_TIMEOUT_MS * hz / 1000));
+		    error != 0 ? 0 : CYWFM_JOIN_TIMEOUT_TICKS);
 	}
 	IEEE80211_LOCK(ic);
 }
@@ -472,6 +552,9 @@ static void
 cywfmAssocGiveUp(struct ieee80211vap *vap)
 {
 
+	if (cywfmWlRejoinOwn(&cywfmRejoin, atomic_load_acq_int(&cywfmJoinGen)))
+		printf("cywfm: join: the rejoin's join failed; the next join "
+		    "is an ordinary one\n");
 	ieee80211_notify_node_leave(vap->iv_bss);
 	ieee80211_new_state(vap, IEEE80211_S_SCAN, 0);
 }
@@ -511,16 +594,16 @@ cywfmAssocFailed(struct ieee80211vap *vap, const struct cywfmEvent *ev)
  * message 2 of 4 and never sees the request's (driver_bsd.c), so an
  * access point that compares the two (hostapd) refuses the handshake
  * when they differ (run ap6).  One line and join_ie_differs; with no
- * element given (open, WEP) nothing is checked.
+ * element given (open, WEP) nothing is checked.  Returns the kind.
  */
-static void
+static enum cywfmWlReqIe
 cywfmAssocReqCheck(const uint8_t *req, size_t len, bool cut)
 {
 	struct cywfmWlReqIeCmp c;
 
 	cywfmWlReqIeCompare(cywfmJoinIe, cywfmJoinIeLen, req, len, cut, &c);
 	if (c.kind == CYWFM_WL_REQIE_SAME || c.kind == CYWFM_WL_REQIE_SKIP)
-		return;
+		return (c.kind);
 	if (cywfmWlReqIeDiffers(c.kind))
 		cywfmJoinIeDiffers++;
 	if (c.kind == CYWFM_WL_REQIE_CAPS)
@@ -530,6 +613,7 @@ cywfmAssocReqCheck(const uint8_t *req, size_t len, bool cut)
 	else
 		printf("cywfm: join: request element against "
 		    "wpa_supplicant's: %s\n", cywfmWlReqIeName(c.kind));
+	return (c.kind);
 }
 
 /*
@@ -540,12 +624,14 @@ cywfmAssocReqCheck(const uint8_t *req, size_t len, bool cut)
  * (docs/net80211-design.md, section 7).  Only the lengths are logged,
  * and the request's element is checked over the element length alone
  * (cywfm_wlreqie.h: "assoc_req_ies" holds the elements from byte 0).
+ * Returns the kind of the check, SKIP when there was none.
  */
-static void
+static enum cywfmWlReqIe
 cywfmAssocInfo(struct cywfmSoftc *sc)
 {
 	uint8_t buf[CYWFM_WL_IE_MAX * 2];
 	struct cywfmWlAssocInfo ai;
+	enum cywfmWlReqIe kind = CYWFM_WL_REQIE_SKIP;
 	size_t len;
 	int error;
 
@@ -553,11 +639,11 @@ cywfmAssocInfo(struct cywfmSoftc *sc)
 	if (error != 0 || cywfmWlAssocInfoGet(buf, len, &ai) != CYWFM_WL_OK) {
 		printf("cywfm: assoc_info: errno %d, %zu bytes\n", error,
 		    error != 0 ? 0 : len);
-		return;
+		return (kind);
 	}
 	if (ai.reqLen > 0 && cywfmVarGet(sc, "assoc_req_ies", buf,
 	    MIN(ai.reqLen, sizeof(buf)), &len) == 0)
-		cywfmAssocReqCheck(buf, MIN(len, ai.reqIeLen),
+		kind = cywfmAssocReqCheck(buf, MIN(len, ai.reqIeLen),
 		    ai.reqIeLen > len);
 	if (ai.respLen > 0)
 		(void)cywfmVarGet(sc, "assoc_resp_ies", buf,
@@ -565,6 +651,45 @@ cywfmAssocInfo(struct cywfmSoftc *sc)
 	printf("cywfm: assoc_info: request elements %u, response %u bytes "
 	    "at %ju ms\n", ai.reqLen, ai.respLen,
 	    (uintmax_t)sbttoms(sbinuptime()));
+	return (kind);
+}
+
+/*
+ * hw.cywfm.join_ie_rejoin: after the request check of an association
+ * (kind) and before net80211 hears of it.  True when the association is
+ * left for a rejoin (cywfmWlRejoinWant(), cywfm_wlreqie.h): the join
+ * timeout armed again, then AUTH asked of net80211, whose AUTH to AUTH
+ * change runs cywfmAssocNewState() with leave and join.  The event task,
+ * vap held, no lock; ieee80211_new_state() takes the com lock.
+ */
+static bool
+cywfmAssocRejoin(struct ieee80211vap *vap, enum cywfmWlReqIe kind)
+{
+	enum cywfmWlRejoinAct act;
+	uint32_t gen;
+
+	gen = atomic_load_acq_int(&cywfmJoinGen);
+	act = cywfmWlRejoinWant(&cywfmRejoin, cywfmJoinIeRejoin != 0,
+	    cywfmJoinSec, kind, gen);
+	if (act == CYWFM_WL_REJOIN_AGAIN)
+		printf("cywfm: join: request element still differs after the "
+		    "rejoin; association reported\n");
+	if (act == CYWFM_WL_REJOIN_SPENT)
+		printf("cywfm: join: request element differs after a failed "
+		    "rejoin; association reported, no second rejoin\n");
+	if (act != CYWFM_WL_REJOIN_GO) {
+		cywfmWlRejoinReported(&cywfmRejoin, gen);
+		return (false);
+	}
+	cywfmWlRejoinLeft(&cywfmRejoin, gen);
+	atomic_store_rel_int(&cywfmRejoinDownAt, 0);
+	cywfmJoinIeRejoins++;
+	printf("cywfm: join: request element differs from wpa_supplicant's; "
+	    "leaving and joining again\n");
+	taskqueue_enqueue_timeout(taskqueue_thread, &cywfmJoinTimeout,
+	    CYWFM_JOIN_TIMEOUT_TICKS);
+	ieee80211_new_state(vap, IEEE80211_S_AUTH, 0);
+	return (true);
 }
 
 /* From the event task: join results, link changes and disconnects. */
@@ -574,7 +699,8 @@ cywfmAssocEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev)
 	struct ieee80211vap *vap;
 	enum ieee80211_state state;
 	enum cywfmEventJoin verdict;
-	bool ok = ev->status == CYWFM_E_STATUS_SUCCESS;
+	enum cywfmWlReqIe kind;
+	bool joinEv, ok = ev->status == CYWFM_E_STATUS_SUCCESS;
 
 	vap = cywfmWlVapHold(sc);
 	/* An access point's events go to cywfm_apsta.c; monitor: none. */
@@ -582,12 +708,34 @@ cywfmAssocEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev)
 	    vap->iv_opmode == IEEE80211_M_MONITOR)
 		goto out;
 	state = vap->iv_state;
-	if (state == IEEE80211_S_AUTH && (ev->type == CYWFM_E_AUTH ||
+	joinEv = state == IEEE80211_S_AUTH && (ev->type == CYWFM_E_AUTH ||
 	    ev->type == CYWFM_E_ASSOC || ev->type == CYWFM_E_REASSOC ||
-	    ev->type == CYWFM_E_SET_SSID))
+	    ev->type == CYWFM_E_SET_SSID);
+	if (joinEv)
 		printf("cywfm: join: %s status %u after %ju ms\n",
 		    cywfmEventName(ev->type), ev->status,
 		    (uintmax_t)sbttoms(getsbinuptime() - cywfmJoinLast));
+	/* Before the rejoin's "join": the association left, not its own. */
+	if (state == IEEE80211_S_AUTH) {
+		switch (cywfmWlRejoinEvent(&cywfmRejoin,
+		    atomic_load_acq_int(&cywfmJoinGen),
+		    ev->type == CYWFM_E_LINK &&
+		    (ev->flags & CYWFM_EVENT_FLAG_LINK) == 0)) {
+		case CYWFM_WL_REJOIN_EV_DOWN:
+			atomic_store_rel_int(&cywfmRejoinDownAt,
+			    cywfmAssocNowMs());
+			printf("cywfm: join: link down of the association "
+			    "left, the rejoin follows\n");
+			goto out;
+		case CYWFM_WL_REJOIN_EV_LATE:
+			printf("cywfm: join: %s status %u of the association "
+			    "left, ignored\n", cywfmEventName(ev->type),
+			    ev->status);
+			goto out;
+		case CYWFM_WL_REJOIN_EV_OURS:
+			break;
+		}
+	}
 	verdict = cywfmEventJoinVerdict(ev->type, ev->status);
 	if (state == IEEE80211_S_AUTH &&
 	    verdict == CYWFM_EVENT_JOIN_UNSOLICITED) {
@@ -608,8 +756,12 @@ cywfmAssocEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev)
 		}
 		(void)taskqueue_cancel_timeout(taskqueue_thread,
 		    &cywfmJoinTimeout, NULL);
+		kind = CYWFM_WL_REQIE_SKIP;
 		if (cywfmAssocInfoRead)
-			cywfmAssocInfo(sc);
+			kind = cywfmAssocInfo(sc);
+		/* The check above, net80211 not told yet: RUN or a rejoin. */
+		if (cywfmAssocRejoin(vap, kind))
+			break;
 		if (vap->iv_bss->ni_associd == 0)
 			vap->iv_bss->ni_associd = CYWFM_ASSOC_ID;
 		ieee80211_new_state(vap, IEEE80211_S_RUN,
@@ -653,7 +805,8 @@ cywfmAssocAttach(struct cywfmSoftc *sc)
 	    cywfmAssocTimedOut, sc);
 	cywfmJoinLast = 0;
 	cywfmJoinIeLen = 0;
-	cywfmJoinWpaCapSaid = false;
+	cywfmJoinGen = 0;
+	memset(&cywfmRejoin, 0, sizeof(cywfmRejoin));
 	cywfmInfraSet = false;
 }
 
