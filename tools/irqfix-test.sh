@@ -186,6 +186,7 @@ leaseFile=$work/lease
 wpaPid=$work/wpa.pid
 
 if [ -r "$(dirname "$0")/join-summary.sh" ]; then
+	joinToolsDir=$(dirname "$0")
 	. "$(dirname "$0")/join-summary.sh"
 else	# a copy of the script alone: the run goes on without the line
 	joinSyslogMark() { echo 0; }
@@ -511,7 +512,7 @@ cleanup() {
 }
 
 : > "$log"
-kenvSave $kenvVars
+kenvSaveAll $kenvVars
 : > "$wfile"
 echo 0 > "$cnt"
 writer &

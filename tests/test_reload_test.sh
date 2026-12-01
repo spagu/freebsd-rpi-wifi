@@ -9,7 +9,9 @@
 # value, or still unset), also after a failed load; both keep their
 # temporary files in a mktemp directory that is gone when they end.  An
 # interrupted CYWFM_NET=1 run of reload-test.sh must bring the board back
-# on the network.  The two share tools/kenv-keep.sh, which must be found
+# on the network; CYWFM_RESTORE_BOOT=1 does the same for any run and ends
+# with the module of /boot/modules loaded.  The kenv helper keeps every
+# hw.cywfm.* variable that exists at the start, not a fixed list.  The two share tools/kenv-keep.sh, which must be found
 # next to the script, whatever the directory the run starts in.  No
 # board: kenv, kldload, kldunload, sysctl and iperf3 are stubs; kenv keeps
 # a small environment in a file (env), so a value read before the run can
@@ -50,7 +52,7 @@ stub() {	# stub name body
 	printf '#!/bin/sh\nS=%s\n%s\n' "$S" "$2" > "$bin/$1"
 	chmod +x "$bin/$1"
 }
-stub kenv '[ "$#" -gt 0 ] || exit 0
+stub kenv '[ "$#" -gt 0 ] || { sed "s/=\(.*\)/=\"\1\"/" $S/env; exit 0; }
 case $1 in
 -u) echo "$*" >> $S/kenv; echo "kenv $*" >> $S/order
     grep -v "^$2=" $S/env > $S/env.n; mv $S/env.n $S/env ;;
@@ -537,6 +539,152 @@ same "irqfix temp: directory gone after a failed load" "$(ls -A "$tmpd" | wc -l 
 same "irqfix temp: the log is where CYWFM_LOG says" "$(test -s "$CYWFM_LOG" && echo yes || echo no)" yes
 fixed=$(grep -v '^[[:space:]]*#' "$IQ" | grep '/tmp/cywfm-' | grep -v 'CYWFM_LOG\|CYWFM_WPA_LOG' | wc -l | tr -d ' ')
 same "irqfix temp: no fixed /tmp/cywfm- name but the two logs" "$fixed" 0
+
+# --- kenv-keep.sh keeps every hw.cywfm variable, not a fixed list -----------
+reset
+printf '%s\n' 'hw.cywfm.debug=5' 'hw.cywfm.irq_fix=0' 'hw.cywfm.futurevar=7' \
+    'hw.cywfm.a.b=dotted' 'hw.cywfm.empty=' 'hw.cywfm.spaced=two words' \
+    'hw.vendor.other=untouched' > "$S/env"
+envCywfm > "$WORK/env.before"
+PATH=$bin:$PATHSAVE sh -c '. "$1/kenv-keep.sh"; kenvSaveAll debug neverset
+    kenv hw.cywfm.irq_fix=1; kenv hw.cywfm.futurevar=8; kenv -u hw.cywfm.a.b
+    kenv -u hw.cywfm.empty; kenv hw.cywfm.spaced=changed; kenv hw.cywfm.neverset=1
+    kenvRestore' sh "$TOOLS"
+envCywfm | grep -v '^hw.cywfm.neverset=' > "$WORK/env.after"
+same "kenvSaveAll: every variable of the start is back (also ones no list names)" \
+    "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+hasNot "kenvSaveAll: a name given and unset at the start is removed again" "$S/env" 'hw.cywfm.neverset='
+has "kenvSaveAll: a variable outside hw.cywfm is left alone" "$S/env" 'hw.vendor.other=untouched'
+has "kenvSaveAll: irq_fix=0 back" "$S/env" 'hw.cywfm.irq_fix=0'
+has "kenvSaveAll: a dotted name back" "$S/env" 'hw.cywfm.a.b=dotted'
+has "kenvSaveAll: a value with a space back" "$S/env" 'hw.cywfm.spaced=two words'
+reset
+printf '%s\n' 'hw.cywfm.debug=5' > "$S/env"
+PATH=$bin:$PATHSAVE sh -c '. "$1/kenv-keep.sh"; kenvSave debug; kenv hw.cywfm.debug=6
+    kenvSave debug; kenvRestore' sh "$TOOLS"
+has "kenvSave: a name saved twice keeps the first value" "$S/env" 'hw.cywfm.debug=5'
+
+# A variable that no list of the script names, left changed by something
+# else during the run (a wrapper, a module), is put back by the script.
+PATH=$bin:$PATHSAVE
+stub kldload 'echo kldload >> $S/order
+[ -z "${TMPDIR:-}" ] || ls "$TMPDIR" >> $S/tmpnames
+n=$(cat $S/loads 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/loads
+echo "kldload $*" >> $S/calls
+[ "$n" = "$(cat $S/failat 2>/dev/null)" ] && exit 1
+: > $S/modloaded
+[ -z "${MUTATE:-}" ] || { grep -v "^hw.cywfm.irq_fix=" $S/env > $S/env.n; mv $S/env.n $S/env
+    echo hw.cywfm.irq_fix=1 >> $S/env; echo hw.cywfm.futurevar=gone >> $S/env; }
+if [ -n "${SIGLOAD:-}" ] && [ "$1" = /nonexistent.ko ] && [ ! -e $S/sigsent ]; then
+	: > $S/sigsent; kill -$SIGLOAD $PPID
+fi
+exit 0'
+stub kldunload 'echo kldunload >> $S/order; echo kldunload >> $S/calls; rm -f $S/modloaded; exit 0'
+stub kldstat '[ -e $S/modloaded ]'
+reset2() { reset; rm -f "$S/modloaded"; }
+reset2
+printf '%s\n' 'hw.cywfm.irq_fix=0' 'hw.cywfm.futurevar=7' > "$S/env"
+envCywfm > "$WORK/env.before"
+MUTATE=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+envCywfm > "$WORK/env.after"
+same "reload-test: irq_fix and an unlisted variable changed during the run are back" \
+    "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+same "reload-test: that run did not touch them itself" "$(grep -c 'irq_fix\|futurevar' "$S/kenv")" 2
+irq=$TOOLS/irqfix-test.sh
+reset2
+printf '%s\n' 'hw.cywfm.irq_fix=0' 'hw.cywfm.futurevar=7' 'hw.cywfm.pm=3' > "$S/env"
+envCywfm > "$WORK/env.before"
+MUTATE=1 CYWFM_COUNTRY=GB CYWFM_STOP_AFTER=chipid CYWFM_DWELL=0 sh "$irq" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+envCywfm > "$WORK/env.after"
+same "irqfix-test: an unlisted variable changed during the run is back" \
+    "$(grep futurevar "$WORK/env.after")" "$(grep futurevar "$WORK/env.before")"
+same "irqfix-test: irq_fix back to its start value" "$(grep irq_fix "$WORK/env.after")" 'hw.cywfm.irq_fix=0'
+
+# --- CYWFM_RESTORE_BOOT: the boot module is loaded at the end --------------
+BOOT='kldload /boot/modules/cywfm.ko'
+reset2
+presetAll
+CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "restore boot off (default): the boot module is not loaded" "$(count "$S/calls" "$BOOT")" 0
+same "restore boot off (default): exit 0" "$?" 0
+reset2
+presetAll
+envCywfm > "$WORK/env.before"
+CYWFM_RESTORE_BOOT=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 2 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "restore boot: exit status 0" "$?" 0
+same "restore boot: the boot module is loaded once" "$(count "$S/calls" "$BOOT")" 1
+same "restore boot: the test module was loaded in the two cycles only" "$(count "$S/calls" 'kldload /nonexistent.ko')" 2
+same "restore boot: the boot module load is the last call" "$(tail -n 1 "$S/calls")" "$BOOT"
+before "restore boot: kenv put back before the boot module" \
+    "$(lastOf "$S/order" 'kenv hw.cywfm.card_intr=1')" "$(lastOf "$S/order" kldload)"
+has "restore boot: network again, in the log" "$LOG" 'network again after'
+has "restore boot: the log names the module" "$LOG" 'restore: kldload /boot/modules/cywfm.ko'
+envCywfm > "$WORK/env.after"
+same "restore boot: kenv as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+reset2
+presetAll
+echo 1 > "$S/failat"
+CYWFM_RESTORE_BOOT=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "restore boot, failed load: exit status 1" "$?" 1
+same "restore boot, failed load: the boot module is loaded" "$(count "$S/calls" "$BOOT")" 1
+reset2
+presetAll
+CYWFM_RESTORE_BOOT=1 CYWFM_SYNC=0 CYWFM_STAGE=ram sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "restore boot, stage not reached: exit status 1" "$?" 1
+same "restore boot, stage not reached: the boot module is loaded" "$(count "$S/calls" "$BOOT")" 1
+for sig in TERM INT HUP; do
+	reset2
+	presetAll
+	envCywfm > "$WORK/env.before"
+	SIGLOAD=$sig CYWFM_RESTORE_BOOT=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 \
+	    sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+	same "restore boot, SIG$sig: exit status 1" "$?" 1
+	same "restore boot, SIG$sig: the signal was sent" "$(test -e "$S/sigsent" && echo yes || echo no)" yes
+	hasNot "restore boot, SIG$sig: no second cycle" "$LOG" 'cycle 2: kldload'
+	same "restore boot, SIG$sig: test module, unload, boot module" \
+	    "$(grep -v '^kldunload$' "$S/calls" | tr '\n' ' ')|$(grep -c '^kldunload$' "$S/calls")" \
+	    "kldload /nonexistent.ko kldload /boot/modules/cywfm.ko |1"
+	same "restore boot, SIG$sig: the test module is unloaded before the boot module" \
+	    "$(grep -E 'kldload|kldunload' "$S/order" | tr '\n' ' ')" "kldload kldunload kldload "
+	before "restore boot, SIG$sig: kenv back after the unload, before the boot module" \
+	    "$(lastOf "$S/order" kldunload)" "$(lastOf "$S/order" 'kenv hw.cywfm.card_intr=1')"
+	before "restore boot, SIG$sig: kenv back before the boot module" \
+	    "$(lastOf "$S/order" 'kenv hw.cywfm.card_intr=1')" "$(lastOf "$S/order" kldload)"
+	envCywfm > "$WORK/env.after"
+	same "restore boot, SIG$sig: kenv as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
+	same "restore boot, SIG$sig: restore ran once" "$(grep -c 'network again after' "$LOG")" 1
+done
+reset2
+presetAll
+SIGLOAD=TERM CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 3 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "no restore boot, SIGTERM: exit status 1" "$?" 1
+same "no restore boot, SIGTERM: the boot module is not loaded" "$(count "$S/calls" "$BOOT")" 0
+has "no restore boot, SIGTERM: kenv put back" "$S/env" 'hw.cywfm.card_intr=1'
+reset2
+presetAll
+CYWFM_RESTORE_BOOT=1 CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 \
+    sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "restore boot with CYWFM_NET=1: boot module, not the test module, at the end" \
+    "$(tail -n 1 "$S/calls")" "$BOOT"
+same "restore boot with CYWFM_NET=1: one boot module load" "$(count "$S/calls" "$BOOT")" 1
+reset2
+presetAll
+CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+same "CYWFM_NET=1 alone: ends as before, no boot module load" "$(count "$S/calls" "$BOOT")" 0
+
+# --- the debug line ----------------------------------------------------------
+reset2
+CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "debug default: the first output line says debug logging is on" "$OUT" 'debug logging is on (hw.cywfm.debug=1)'
+has "debug default: the line says how to turn it off" "$OUT" 'CYWFM_DEBUG=0'
+has "debug default: still set to 1" "$S/kenv" 'hw.cywfm.debug=1'
+same "debug default: one such line" "$(grep -c 'debug logging is on' "$LOG")" 1
+reset2
+CYWFM_DEBUG=0 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+hasNot "CYWFM_DEBUG=0: no debug line" "$OUT" 'debug logging is on'
+has "CYWFM_DEBUG=0: set to 0" "$S/kenv" 'hw.cywfm.debug=0'
+has "header documents CYWFM_DEBUG=0" "$RT" 'CYWFM_DEBUG=0 for a few lines per load'
+has "header documents CYWFM_RESTORE_BOOT" "$RT" 'CYWFM_RESTORE_BOOT=1 (default off)'
 
 # --- syntax of the scripts --------------------------------------------------
 PATH=$PATHSAVE
