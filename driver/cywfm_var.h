@@ -330,6 +330,7 @@ struct cywfmSoftc {
 	struct mtx	pollMtx;	/* pollStop, pollTd, control channel */
 	struct thread	*pollTd;	/* NULL once the thread is gone */
 	bool		pollStop;
+	bool		pollEnding;	/* the thread left its loop on a fault */
 	bool		rxMore;		/* drain stopped at its bound */
 	bool		fwHalted;	/* mailbox reported a firmware trap */
 	uint8_t		txSeq;		/* next sequence number to send */

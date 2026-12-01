@@ -41,7 +41,9 @@
  *     the first round with staRun and portOpen takes rxMark (rx_packets)
  *     and sets marked.  While marked, a round with rxPackets other than
  *     rxMark clears rejoined and marked: a frame came in, so the re-join
- *     released the flow.  Frames that came in before the port opened
+ *     released the flow.  So does a marked round with the data bit clear
+ *     in the mask: the firmware released the data, whether or not a
+ *     frame came in (a tx-only flow).  Frames that came in before the port opened
  *     (the join's own EAPOL) are not counted, since the mark is taken
  *     at the opening.
  *   - When the hold ends only armed, fired and sinceMs are cleared: the

@@ -305,6 +305,34 @@ testOffAndFirst(void)
 	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
 }
 
+/* 10: a released mask while marked ends the memory, with no frame in. */
+static void
+testMaskReleased(void)
+{
+	struct cywfmFcStall s;
+	struct cywfmFcStallIn in;
+
+	fireAndRejoin(&s);
+	in = stalledOpen(20000, 5);
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.marked && s.rejoined);
+	in.fcMask = 0;			/* released; same rx_packets */
+	in.nowMs = 21000;
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
+	CHECK(!s.marked && !s.rejoined);
+	/* A later hold is a first stall again: REJOIN, not GIVE_UP. */
+	in = stalledOpen(30000, 5);
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
+	in.nowMs = 40000;
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_REJOIN);
+	/* Not marked yet: a released mask changes nothing. */
+	fireAndRejoin(&s);
+	in = stalled(20000);
+	in.fcMask = 0;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.rejoined && !s.marked);
+}
+
 int
 main(void)
 {
@@ -319,6 +347,7 @@ main(void)
 	testPortNeverOpens();
 	testMarkOnce();
 	testOffAndFirst();
+	testMaskReleased();
 	if (failures != 0) {
 		printf("test_fcstall: %d failure(s)\n", failures);
 		return (1);

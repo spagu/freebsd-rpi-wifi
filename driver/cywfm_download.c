@@ -143,7 +143,7 @@ cywfmTrapReadRun(struct cywfmSoftc *sc, struct cywfmTrapRec *tr)
 	uint32_t addr, shared, trapAddr, word;
 	unsigned int n;
 	int error, first;
-	bool found;
+	bool found, hasTrap;
 
 	first = 0;
 	found = false;
@@ -171,11 +171,12 @@ cywfmTrapReadRun(struct cywfmSoftc *sc, struct cywfmTrapRec *tr)
 	if (error != 0)
 		return (error);
 	trapAddr = 0;
+	hasTrap = false;
 	error = cywfmTrapShared(buf, CYWFM_TRAP_SHARED_LEN, sc->ramBase,
-	    sc->ramSize, tr, &trapAddr);
+	    sc->ramSize, tr, &trapAddr, &hasTrap);
 	if (error != 0)
 		return (error);
-	if (trapAddr == 0)
+	if (!hasTrap)
 		return (0);		/* an assert flagged, no trap record */
 	error = cywfmBpMemRw(sc, false, trapAddr, buf, CYWFM_TRAP_REC_LEN);
 	if (error != 0)

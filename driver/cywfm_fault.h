@@ -30,11 +30,22 @@
 #define	CYWFM_FAULT_RECOVER_MAX		10
 #define	CYWFM_FAULT_TEXT_LEN		128	/* trap record and restart text */
 
-enum cywfmFaultClass { CYWFM_FAULT_NONE = 0, CYWFM_FAULT_BUS,
-	CYWFM_FAULT_FRAMES, CYWFM_FAULT_STUCK, CYWFM_FAULT_TRAP,
-	CYWFM_FAULT_SILENT, CYWFM_FAULT_STALL };
-enum cywfmFaultAction { CYWFM_FAULT_GO_ON = 0, CYWFM_FAULT_NOTE,
-	CYWFM_FAULT_DOWN, CYWFM_FAULT_RESTART, CYWFM_FAULT_HOLD };
+enum cywfmFaultClass {
+	CYWFM_FAULT_NONE = 0,
+	CYWFM_FAULT_BUS,
+	CYWFM_FAULT_FRAMES,
+	CYWFM_FAULT_STUCK,
+	CYWFM_FAULT_TRAP,
+	CYWFM_FAULT_SILENT,
+	CYWFM_FAULT_STALL
+};
+enum cywfmFaultAction {
+	CYWFM_FAULT_GO_ON = 0,
+	CYWFM_FAULT_NOTE,
+	CYWFM_FAULT_DOWN,
+	CYWFM_FAULT_RESTART,
+	CYWFM_FAULT_HOLD
+};
 
 struct cywfmFaultIn {			/* one poll round */
 	int		pollError;	/* errno of the round, 0 */
@@ -46,10 +57,22 @@ struct cywfmFaultIn {			/* one poll round */
 	unsigned int	fcStallMs;	/* cywfmFcGuardPoll(): 0, or held ms */
 	enum cywfmFaultClass inject;	/* hw.cywfm.fault_inject, once */
 };
-struct cywfmFaultSm { unsigned int busRounds, frameRounds,
-	silentTimeouts, lastTimeouts, lastTaken, lastRefused; int lastError; };
-struct cywfmFaultCtx { bool armed, coldStart, warmReset;
-	unsigned int recoverMax, restarts; };
+struct cywfmFaultSm {
+	unsigned int	busRounds;
+	unsigned int	frameRounds;
+	unsigned int	silentTimeouts;
+	unsigned int	lastTimeouts;
+	unsigned int	lastTaken;
+	unsigned int	lastRefused;
+	int		lastError;
+};
+struct cywfmFaultCtx {
+	bool		armed;		/* a complete start, no stop yet */
+	bool		coldStart;	/* the start power-cycles the chip */
+	bool		warmReset;	/* unload_reset is set */
+	unsigned int	recoverMax;
+	unsigned int	restarts;	/* done in this load */
+};
 
 void	cywfmFaultReset(struct cywfmFaultSm *sm);
 enum cywfmFaultClass cywfmFaultStep(struct cywfmFaultSm *sm,

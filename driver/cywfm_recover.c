@@ -59,6 +59,7 @@ MTX_SYSINIT(cywfmRecMtx, &cywfmRecMtx, "cywfm rec", MTX_DEF);
 /* Under cywfmRecMtx. */
 static struct {
 	bool		armed;		/* a complete start, no stop yet */
+	bool		noted;		/* a fault only noted in this start */
 	bool		running;	/* the recovery thread exists */
 	bool		cancel;		/* unload or detach: act no more */
 	bool		again;		/* a fault came while the thread ran */
@@ -88,12 +89,15 @@ static const enum cywfmFaultClass cywfmInjectClass[] = {
 
 static int	cywfmSysctlFault(SYSCTL_HANDLER_ARGS);
 static int	cywfmSysctlInject(SYSCTL_HANDLER_ARGS);
+static int	cywfmSysctlRecover(SYSCTL_HANDLER_ARGS);
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_PROC(_hw_cywfm, OID_AUTO, fault,
     CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_MPSAFE, NULL, 0, cywfmSysctlFault,
     "A", "The last fault of this load and what followed");
-SYSCTL_INT(_hw_cywfm, OID_AUTO, recover, CTLFLAG_RWTUN, &cywfmRecoverMax, 0,
+SYSCTL_PROC(_hw_cywfm, OID_AUTO, recover,
+    CTLTYPE_INT | CTLFLAG_RWTUN | CTLFLAG_MPSAFE, &cywfmRecoverMax, 0,
+    cywfmSysctlRecover, "I",
     "Automatic restarts allowed per load, 0 to 10; 0: the interface goes "
     "down at the first fatal fault");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, restarts, CTLFLAG_RD, &cywfmRecRestarts, 0,
@@ -102,15 +106,6 @@ SYSCTL_PROC(_hw_cywfm, OID_AUTO, fault_inject,
     CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_MPSAFE, NULL, 0, cywfmSysctlInject,
     "I", "Diagnostic: the next poll round reports a fault: 1 bus, 2 frames, "
     "3 trap, 4 silent, 5 stall; only while the recovery is armed");
-
-static void
-cywfmRecMtxFini(void *arg __unused)
-{
-
-	mtx_destroy(&cywfmRecMtx);
-}
-SYSUNINIT(cywfmRecMtxFini, SI_SUB_LOCK, SI_ORDER_MIDDLE, cywfmRecMtxFini,
-    NULL);
 
 static int
 cywfmSysctlFault(SYSCTL_HANDLER_ARGS)
@@ -144,12 +139,33 @@ cywfmSysctlInject(SYSCTL_HANDLER_ARGS)
 	return (0);
 }
 
+/*
+ * hw.cywfm.recover: 0 to CYWFM_FAULT_RECOVER_MAX.  A write outside gets
+ * EINVAL; a tunable outside (set before the load) is read as 0 where it
+ * is used, cywfmRecoverCtx().
+ */
+static int
+cywfmSysctlRecover(SYSCTL_HANDLER_ARGS)
+{
+	int error, val;
+
+	val = cywfmRecoverMax;
+	error = sysctl_handle_int(oidp, &val, 0, req);
+	if (error != 0 || req->newptr == NULL)
+		return (error);
+	if (val < 0 || val > CYWFM_FAULT_RECOVER_MAX)
+		return (EINVAL);
+	cywfmRecoverMax = val;
+	return (0);
+}
+
 void
 cywfmRecoverReset(void)
 {
 
 	mtx_lock(&cywfmRecMtx);
 	cywfmRec.armed = false;
+	cywfmRec.noted = false;
 	cywfmRec.cancel = false;
 	cywfmRec.again = false;
 	cywfmRec.againHasTr = false;
@@ -161,15 +177,32 @@ cywfmRecoverReset(void)
 	atomic_store_int(&cywfmFaultInject, 0);
 }
 
+/* The beginning of cywfmStart(): an earlier start's fault is not its. */
 void
-cywfmRecoverArm(bool on)
+cywfmRecoverStartBegin(void)
 {
 
 	mtx_lock(&cywfmRecMtx);
-	cywfmRec.armed = on && !cywfmRec.cancel;
+	cywfmRec.noted = false;
+	mtx_unlock(&cywfmRecMtx);
+}
+
+/*
+ * On: false when a fault was only noted since the start began (the poll
+ * thread has ended without a recovery), so the start is not complete.
+ */
+bool
+cywfmRecoverArm(bool on)
+{
+	bool ok;
+
+	mtx_lock(&cywfmRecMtx);
+	ok = !on || !cywfmRec.noted;
+	cywfmRec.armed = on && ok && !cywfmRec.cancel;
 	mtx_unlock(&cywfmRecMtx);
 	if (!on)
 		atomic_store_int(&cywfmFaultInject, 0);
+	return (ok);
 }
 
 enum cywfmFaultClass
@@ -196,7 +229,9 @@ cywfmRecoverCtx(struct cywfmSoftc *sc, struct cywfmFaultCtx *ctx)
 	int max;
 
 	mtx_assert(&cywfmRecMtx, MA_OWNED);
-	max = MAX(0, MIN(cywfmRecoverMax, CYWFM_FAULT_RECOVER_MAX));
+	max = cywfmRecoverMax;
+	if (max < 0 || max > CYWFM_FAULT_RECOVER_MAX)
+		max = 0;		/* a tunable out of range */
 	ctx->armed = cywfmRec.armed;
 	ctx->coldStart = !sc->bus->warm && !sc->warmChip;
 	ctx->warmReset = cywfmUnloadResetSet();
@@ -224,6 +259,8 @@ cywfmRecoverPlan(struct cywfmSoftc *sc, enum cywfmFaultClass c, int detail,
 	    &ctx);
 	cywfmRec.lastClass = c;
 	cywfmRec.action = a;
+	if (a == CYWFM_FAULT_NOTE)
+		cywfmRec.noted = true;
 	if (a == CYWFM_FAULT_RESTART)
 		cywfmRecRestarts++;
 	return (a);
@@ -321,6 +358,8 @@ cywfmRecoverCycle(struct cywfmSoftc *sc, enum cywfmFaultAction action)
 	state = cywfmStart(sc);
 	mtx_lock(&cywfmRecMtx);
 	cywfmRecoverTextAfter(state, cywfmStageName());
+	if (state != CYWFM_START_DONE)
+		cywfmRec.again = false;	/* the failed-start text stays */
 	strlcpy(text, cywfmRec.text, sizeof(text));
 	c = cywfmRec.lastClass;
 	mtx_unlock(&cywfmRecMtx);

@@ -260,7 +260,8 @@ cywfmTrapSharedAddr(uint32_t word, uint32_t ramBase, uint32_t ramSize,
     uint32_t *addr)
 {
 
-	if (word == 0 || (word & 0xffff) == (~(word >> 16) & 0xffff))
+	if (word == 0 || (word & CYWFM_TRAILER_HALF_MASK) ==
+	    (~(word >> 16) & CYWFM_TRAILER_HALF_MASK))
 		return (CYWFM_TRAP_NO_POINTER);
 	if (!cywfmTrapInRam(word, CYWFM_TRAP_SHARED_LEN, ramBase, ramSize))
 		return (CYWFM_TRAP_OUTSIDE);
@@ -272,21 +273,23 @@ cywfmTrapSharedAddr(uint32_t word, uint32_t ramBase, uint32_t ramSize,
  * The shared area, buf of len bytes: version, flags, assert line and the
  * address of the trap record.  *tr is cleared and gets the assert fields
  * when the assert flag is set, even when the trap address is then
- * refused; *trapAddr is 0 unless the trap flag is set and its address
- * good.
+ * refused.  *hasTrap is true, and *trapAddr the address, only when the
+ * trap flag is set and its address good (0 is an address like another).
  */
 int
 cywfmTrapShared(const uint8_t *buf, size_t len, uint32_t ramBase,
-    uint32_t ramSize, struct cywfmTrapRec *tr, uint32_t *trapAddr)
+    uint32_t ramSize, struct cywfmTrapRec *tr, uint32_t *trapAddr,
+    bool *hasTrap)
 {
 	uint32_t flags, addr;
 
 	memset(tr, 0, sizeof(*tr));
 	*trapAddr = 0;
+	*hasTrap = false;
 	if (len < CYWFM_TRAP_SHARED_LEN)
 		return (CYWFM_TRAP_SHORT);
 	flags = cywfmLe32(buf);
-	if ((flags & 0xff) > CYWFM_SHARED_VERSION)
+	if ((flags & CYWFM_SHARED_VER_MASK) > CYWFM_SHARED_VERSION)
 		return (CYWFM_TRAP_VERSION);
 	if ((flags & (CYWFM_SHARED_ASSERT | CYWFM_SHARED_TRAP)) == 0)
 		return (CYWFM_TRAP_NONE);
@@ -300,6 +303,7 @@ cywfmTrapShared(const uint8_t *buf, size_t len, uint32_t ramBase,
 		    ramSize))
 			return (CYWFM_TRAP_OUTSIDE);
 		*trapAddr = addr;
+		*hasTrap = true;
 	}
 	return (0);
 }

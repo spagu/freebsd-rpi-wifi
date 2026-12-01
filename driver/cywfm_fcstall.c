@@ -30,7 +30,10 @@ cywfmFcStallHeldMs(const struct cywfmFcStall *s, uint64_t nowMs)
 	return (nowMs - s->sinceMs);
 }
 
-/* Re-join memory: take the mark when the port opens, clear it on a frame. */
+/*
+ * Re-join memory: take the mark when the port opens, clear it on a frame
+ * or when the firmware released the data (the mask lost the data bit).
+ */
 static void
 cywfmFcStallRx(struct cywfmFcStall *s, const struct cywfmFcStallIn *in)
 {
@@ -42,7 +45,8 @@ cywfmFcStallRx(struct cywfmFcStall *s, const struct cywfmFcStallIn *in)
 			s->rxMark = in->rxPackets;
 			s->marked = true;
 		}
-	} else if (in->rxPackets != s->rxMark) {
+	} else if ((in->fcMask & in->dataBit) == 0 ||
+	    in->rxPackets != s->rxMark) {
 		s->rejoined = false;
 		s->marked = false;
 	}
