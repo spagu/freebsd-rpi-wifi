@@ -57,7 +57,7 @@ Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`. Built on the board for `mmcbr` and `sdiob`
 - **Access point vap cycles.** Create, WPA2-PSK start, destroy, 20 times with no client: BSS started 20 of 20, channel set retries 0, `ap_bss_failed` 0.
 - **`hostapd` with WPA2-PSK, no client, `ap_up_retry` 0.** On 5 fresh vaps a first start, its stop, a repeat start and its stop: first 5 of 5, repeat 5 of 5, an open BSS after the stop 0 of 10. In later runs 1 of 5 starts was lost in one and 0 of 20 in another.
 - **`ap_up_retry` 1.** First and repeat starts 40 of 40 over 8 fresh loads (`0.22.3-t79` and `0.22.4-t81`), an open BSS after a stop 0, no double BSS start. `ap_up_retries` rose 3 + 1 times; each `started again` line was followed by exactly one BSS start. Open access point `down` and `up` 20 of 20 with the counter unchanged. Destroy and unload right after an up: no hang ([hostap-net80211.md](hostap-net80211.md), section 1.6).
-- **Station.** With `join_ie_rejoin` 1 and a matching request element, joins to the home network on 3 loads: 0 rejoins, ping 20 of 20 (one run 19 of 20). The first join attempt after a load often timed out on the 5 GHz BSS and the next attempt joined (5 of 7 loads), 8 to 12 s to an address. Holds of 15 minutes: 899 of 900 and 887 of 900 pings, no stall.
+- **Station.** With `join_ie_rejoin` 1 and a matching request element, joins to the home network on 3 loads: 0 rejoins, ping 20 of 20 (one run 19 of 20). Holds of 15 minutes: 899 of 900 and 887 of 900 pings, no stall.
 - **Kit.** A second join after a `-D` join works; the guard leaves no process behind after a `-g` run.
 - **Monitor, `channel 6 up` right after create.** On channel 6 in 20 of 20 loads without a country and 20 of 20 with `country GB`, `chan_errors` 0. Plain `tcpdump -i wlan0` on a monitor interface captures 0 frames, because the default link type of a net80211 interface is Ethernet; `-y IEEE802_11_RADIO` captures.
 - **Monitor widths, `ap_wide` 1.** `36:ht/40+` sets chanspec 0xd826, `40:ht/40-` 0xd926, `36:vht/80` 0xe02a, `36:ht/20` 0xd024; frames captured on each (404, 248, 379 and 462 in 10 s).
@@ -65,6 +65,17 @@ Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`. Built on the board for `mmcbr` and `sdiob`
 - **Monitor, frame format (commit 419733a, `0.22.2-t78` monitor code).** Channel 11, 20 s: 1006 frames, 373 beacons decoded, `[|802.11]` 0, signal on 1006, FCS right on 1006 of 1006. Channel 36, 15 s: 2587 frames, 138 beacons, FCS right on 2587 of 2587. `tcpdump -v` printed no `bad-fcs`; `hdr_*`, `no_signal`, `ctl_fw_errors` and `fc_stalls` stayed 0 ([monitor-mode.md](monitor-mode.md), section 8.11).
 - **Monitor, other channels and teardown (`0.22.1-t77`).** `hw.cywfm.monitor` 0: `wlanmode monitor` refused 1 of 1. Channels 36, 100, 52 and 120 accepted, frames on 36 only; 149 refused. 5 create, capture, destroy cycles clean; mode 3 equal to mode 1; a 900 s hold with ping 900 of 900, `fc_stalls` 0.
 - **Access point features (`0.22.0-t76`).** 5 GHz channel 36 with WPA2-PSK started 2 of 2 (chanspec 0xd024, 20 MHz); mixed WPA/WPA2 with CCMP in both elements 2 of 2; a hidden SSID with the firmware's `closednet` 1 (patched kit copy) 1 of 1; `ap_hide_live` 1: 3 hides and 3 unhides on the running BSS, `ap_hide_live_sent` 0 to 6, failed 0, no BSS restart, the beacon not checked.
+
+### Pi 4: first join and `join_wait_ms` (`0.22.5-t82`)
+
+Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`, station on the home network, the first join on 5 GHz channel 36. 20 loads, alternating between the defaults and `join_wait_ms` 1000, 10 each. All 20 loads connected (the retry often on 2.4 GHz channel 11); 0 panics or hangs. Not run: `0.22.6-t83` on the Pi 4 (compiled for `mmcbr` and `sdiob`, not loaded).
+
+| setting | loads | first join timed out | timeouts | mean time to connect | ping |
+| --- | --- | --- | --- | --- | --- |
+| defaults | 10 | 5 | 7 | 4.9 s | 50 of 50 |
+| `join_wait_ms` 1000 | 10 | 7 | 17 | 13.0 s | 48 of 50 |
+
+The pause does not help the Pi 4's first join, so `join_wait_ms` stays 0 and diagnostic ([sysctl.md](sysctl.md)). The cause of the timeouts is not known.
 
 ## Raspberry Pi Zero 2 W
 
@@ -145,7 +156,7 @@ Not run: TCP, 5 GHz, 40 and 80 MHz, DFS, a second interface, the rejoin with the
 
 ### Zero 2 W as access point: start retry (`0.22.5-t82`)
 
-Zero 2 W (FreeBSD 15.1, GENERIC) as access point with `hostapd`, WPA2, channel 1, no WMM; Pi 5 as station ([below](#pi-5-as-station-first-join-and-rejoin-0225-t82)). Built on the board, loaded, no panic or restart. Not run: a client attached to the access point while the retry works.
+Zero 2 W (FreeBSD 15.1, GENERIC) as access point with `hostapd`, WPA2, channel 1, no WMM; Pi 5 as station ([below](#pi-5-as-station-first-join-and-rejoin-0226-t83)). Built on the board, loaded, no panic or restart. Not run: a client attached to the access point while the retry works.
 
 - **`ap_up_retry` as the default.** With no sysctl set it reads 1. `hostapd` first starts 10 of 10 and restarts 10 of 10, an open BSS after a stop 0 of 20, 3 retries, no double BSS start. With `ap_up_retry` 0 the retry is off ([hostap-net80211.md](hostap-net80211.md), section 1.6).
 
@@ -222,17 +233,44 @@ Pi 5 Model B (8 GB), FreeBSD 15.0-RELEASE GENERIC arm64, module built on the boa
 - 1 bit and 400 kHz for an SDIO-only card: `mmc_xpt` raises width and clock for memory cards only. The module can raise them itself through CAM (`sdiob_bus=1`, not run).
 - No card interrupt: `sys/dev/sdio` has none; the module polls.
 - No status of a command's answer: `sdiob` returns the data byte only.
+- **Stations removed.** 0 times in 23 runs of the Pi 5 as station with `join_ie_rejoin` 1 (`0.22.6-t83` and `0.22.5-t82`); extra association events logged by the access point: 0 on `0.22.6-t83`, 6 on `0.22.5-t82`. For nearly every timed-out association attempt the access point logged the association: it answered and the station did not hear it.
 
 **Notes for runs on this board.** The USB devices on the board disconnected and came back several times in one session; the power supply was not checked. The clock starts at the firmware's build date. The board has no clock battery: after some restarts the date was in 2024, and `make` then skips files that look older than the module, so set the date before a build. The SD card writer of `tools/irqfix-test.sh` stood still for 2 s now and then even with the module unloaded (5 pauses of about 2 s in 240 s): the card or its controller driver, not the module; `CYWFM_STALL_GRACE=N` gives the writer N more seconds.
 
-### Pi 5 as station: first join and rejoin (`0.22.5-t82`)
+### Pi 5 as station: first join and rejoin (`0.22.6-t83`)
 
-Pi 5 (FreeBSD 15.0, GENERIC) as station with `wpa_supplicant` against the Zero 2 W's access point without WMM ([above](#zero-2-w-as-access-point-start-retry-0225-t82)). Nothing ran on the Pi 4. The access point never removed the station: 0 kicks in every load.
+Pi 5 (FreeBSD 15.0, GENERIC) as station with `wpa_supplicant` against the Zero 2 W's access point without WMM ([above](#zero-2-w-as-access-point-start-retry-0225-t82)), `join_ie_rejoin` 1. Loads were interleaved so that drift hits every setting. A timeout is one join that ended with authentication or association status 2. Not run: `0.22.6-t83` on the Pi 4.
 
-- **`join_ie_rejoin` 1, first series, 10 loads.** The rejoin fired exactly once in 10 of 10. 5 loads connected in 4 s; 5 took 11, 11, 14, 27 and 28 s, with authentication or association timeouts of the rejoin's join. Control with 0, 3 loads: 16 s each. Of 15 timed-out attempts the access point logged the authentication or association in 8 and nothing in 7.
-- **Second series, 26 loads, one tunable changed per group.** Loads connected in under 8 s: defaults 1 of 4, `join_down` 0 5 of 6, `join_wait_ms` 300 1 of 4, `join_wait_ms` 1000 3 of 4, `leave_disassoc` 0 0 of 4, `roam_off` 0 3 of 4. Groups of 4 to 6 loads do not separate the settings, and the baseline is worse than the first series, so the failure rate drifts. No setting stopped the timeouts; `leave_disassoc` 0 is clearly worse (the link down arrives about 2 s after the leave, after the 1000 ms bound, and the rejoin's join fails).
-- **The timeouts.** Every timed-out authentication ends 764 to 767 ms after the join was sent. No scan runs between the leave and the timed-out join (`scan_busy` 0 in 26 of 26). A join sent about 10 s after a leave worked every time. The cause is not known ([net80211-design.md](net80211-design.md), section 8).
-- **Station on the defaults, home network.** Ping 19 of 20 on the Pi 5; 20 of 20 on the Zero 2 W.
+- **`0.22.6-t83` against `0.22.5-t82`, defaults, 10 loads each, alternating.**
+
+  | | `0.22.6-t83` | `0.22.5-t82` |
+  | --- | --- | --- |
+  | loads without a timeout | 8 of 10 | 3 of 10 |
+  | rejoin's join timed out | 2 of 10 | 7 of 10 |
+  | timeouts | 2 | 23 |
+  | time to connect, clean loads | about 4.9 s | 3.9 s |
+  | time to connect, other loads | 8.3 and 8.4 s | 6.9 to 51.7 s |
+  | rejoin fired once | 10 of 10 | 10 of 10 |
+  | rejoin's join sent after the leave (median) | 1972 ms | 952 ms |
+  | extra association events logged by the access point | 0 | 6 |
+
+  Seconds in this table come from kernel time stamps (about 0.3 s), not from the supplicant log. Fisher exact test on loads without a timeout: 0.07 two-sided, so 10 loads do not prove it alone; it agrees with the 20-load result below. The access point removed the station 0 times in 23 runs.
+- **Control, `join_ie_rejoin` 0, 3 loads on `0.22.6-t83`.** 16, 15 and 15 s, no timeout: ordinary joins are unchanged.
+- **Tunables on `0.22.5-t82`, `join_ie_rejoin` 1.** `join_down` 0, `join_wait_ms` 300, `leave_disassoc` 0 and `roam_off` 0 in groups of 4 to 6 loads did not stop the timeouts; `leave_disassoc` 0 is clearly worse (4, 4, 2, 4 timeouts in 4 loads: no disassociation goes out and the link down comes about 2 s after the leave, past the 1000 ms bound). Then 8 loads each in rotated order: loads without a timeout, defaults 3 of 8 (8 timeouts), `roam_off` 0 2 of 8 (12), `join_wait_ms` 1000 7 of 8 (1), both 7 of 8 (1).
+- **Defaults against `join_wait_ms` 1000, 20 loads each.**
+
+  | | defaults | `join_wait_ms` 1000 |
+  | --- | --- | --- |
+  | loads without a timeout | 7 of 20 | 14 of 20 |
+  | rejoin's join timed out | 13 of 20 | 4 of 20 |
+  | timeouts | 29 | 10 |
+  | of them in the first join | 1 | 3 |
+  | of them in the rejoin's join | 13 | 4 |
+  | of them in later joins | 15 | 3 |
+
+  The pause helps the rejoin's join, not the first join; `0.22.6-t83` makes it at least 1000 ms for the rejoin's join only.
+- **What held in every run.** Every timed-out authentication ends 764 to 813 ms after the join was sent (the firmware's time). No scan and no other command runs between the leave and the rejoin's join (read from a `debug` 1 load: the leave, a disassociation event with reason 8, a link down with reason 2, then the join's 10 requests). A first join can time out too. The cause is not known ([net80211-design.md](net80211-design.md), section 8).
+- **Station on the defaults, home network.** Ping 19 of 20 on the Pi 5 and 20 of 20 on the Zero 2 W (`0.22.5-t82`).
 
 ## Reporting a run on another board
 

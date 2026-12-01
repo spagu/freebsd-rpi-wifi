@@ -16,7 +16,8 @@ What the module cannot do, what is not written and what has not passed on a boar
 - **Access point, mixed WPA/WPA2:** both elements must name the same single cipher ([test plan](hostap-test-plan.md)).
 - **Access point, hidden SSID:** `hidessid` on a running network restarts it unless `hw.cywfm.ap_hide_live` is 1 ([sysctl.md](sysctl.md)).
 - **Access point, switching security off:** needs `ifconfig wlan0 down up` ([hostap-net80211.md](hostap-net80211.md), section 1.5).
-- **Access point, first WPA2 join of a `cywfm` station:** `hostapd` without WMM refuses it once and the retry joins after about 16 s; `wmm_enabled=1` avoids it, and `hw.cywfm.join_ie_rejoin` 1 gives 4 s or 11 to 28 s ([net80211-design.md](net80211-design.md), section 8).
+- **Access point, first WPA2 join of a `cywfm` station:** `hostapd` without WMM refuses it once and the retry joins after about 16 s; `wmm_enabled=1` avoids it, and with `hw.cywfm.join_ie_rejoin` 1 it joins in about 5 s in 8 of 10 loads, the rest take longer ([net80211-design.md](net80211-design.md), section 8).
+- **Pi 4, first join after a load:** it often times out and a retry joins, in 5 of 10 loads on a home network that starts at 5 GHz; `hw.cywfm.join_wait_ms` does not help ([boards.md](boards.md#pi-4-first-join-and-join_wait_ms-0225-t82)).
 
 ## Untested
 
@@ -27,7 +28,7 @@ The code compiles; none of these has passed on a board.
 - **Access point on DFS channels** ([hostap-dfs.md](hostap-dfs.md)).
 - **A second interface on one chip:** an access point beside the station ([multi-vap.md](multi-vap.md)).
 - **`hw.cywfm.ap_up_retry` with a client attached** ([hostap-net80211.md](hostap-net80211.md), section 1.6).
-- **`hw.cywfm.join_ie_rejoin` on the Pi 4 and the Zero 2 W** as stations against an access point without WMM; it ran on the Pi 5 ([net80211-design.md](net80211-design.md), section 8).
+- **`hw.cywfm.join_ie_rejoin` on the Pi 4 and the Zero 2 W** as stations against an access point without WMM, and against another access point than `hostapd` on the Zero 2 W; it ran on the Pi 5 ([net80211-design.md](net80211-design.md), section 8).
 - **WEP and WPA-PSK (TKIP) as a station** on the Pi 4 and Zero 2 W; joined on the Pi 5 ([test plan](hostap-test-plan.md)).
 
 ## Not implemented
