@@ -75,7 +75,7 @@
 #include "cywfm_start.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_VERSION		"0.22.7-t84"
+#define	CYWFM_VERSION		"0.22.8-t85"
 #define	CYWFM_STAGE_LEN		32
 
 MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");
@@ -325,6 +325,8 @@ cywfmStaticsReset(void)
 	cywfmApJoinReset();
 	cywfmApStaReset();
 	cywfmGlomRxReset();
+	cywfmPollReset();
+	cywfmFrameReset();
 }
 
 /*

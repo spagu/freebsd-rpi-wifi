@@ -170,12 +170,12 @@ cywfmTrapReadRun(struct cywfmSoftc *sc, struct cywfmTrapRec *tr)
 	error = cywfmBpMemRw(sc, false, shared, buf, CYWFM_TRAP_SHARED_LEN);
 	if (error != 0)
 		return (error);
-	trapAddr = CYWFM_TRAP_READ_NOADDR;
+	trapAddr = 0;
 	error = cywfmTrapShared(buf, CYWFM_TRAP_SHARED_LEN, sc->ramBase,
 	    sc->ramSize, tr, &trapAddr);
 	if (error != 0)
 		return (error);
-	if (trapAddr == CYWFM_TRAP_READ_NOADDR)
+	if (trapAddr == 0)
 		return (0);		/* an assert flagged, no trap record */
 	error = cywfmBpMemRw(sc, false, trapAddr, buf, CYWFM_TRAP_REC_LEN);
 	if (error != 0)

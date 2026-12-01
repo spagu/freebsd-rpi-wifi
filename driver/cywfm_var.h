@@ -482,6 +482,8 @@ void	cywfmOflReset(void);		/* cywfm_offloadfw.c */
 void	cywfmApJoinReset(void);		/* cywfm_apjoin.c */
 void	cywfmApStaReset(void);		/* cywfm_apsta.c */
 void	cywfmGlomRxReset(void);		/* cywfm_glomrx.c */
+void	cywfmPollReset(void);		/* cywfm_poll.c */
+void	cywfmFrameReset(void);		/* cywfm_frame.c */
 
 /* cywfm_bus.c */
 void	cywfmBusHold(struct cywfmSoftc *sc, bool on);
@@ -618,7 +620,6 @@ int	cywfmFunc2Enable(struct cywfmSoftc *sc);
  * read and changes nothing else.
  */
 #define	CYWFM_TRAP_READ_CANDIDATES	2	/* pointer words tried */
-#define	CYWFM_TRAP_READ_NOADDR	0xffffffffu	/* no trap address flagged */
 int	cywfmTrapRead(struct cywfmSoftc *sc, struct cywfmTrapRec *tr);
 
 /* cywfm_poll.c */
@@ -643,7 +644,7 @@ void	cywfmBusSleepExit(struct cywfmSoftc *sc);
 /* cywfm_frame.c, from the poll thread only */
 int	cywfmF2Rw(struct cywfmSoftc *sc, bool write, uint8_t *buf,
 	    size_t len);
-bool	cywfmRxDrain(struct cywfmSoftc *sc);
+int	cywfmRxDrain(struct cywfmSoftc *sc, bool *more);
 void	cywfmRxDispatch(struct cywfmSoftc *sc, const struct cywfmSdpcmHdr *hdr,
 	    const uint8_t *payload, size_t payloadLen);
 void	cywfmRxTerminate(struct cywfmSoftc *sc);
