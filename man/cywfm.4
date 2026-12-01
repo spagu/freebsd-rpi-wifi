@@ -392,6 +392,17 @@ Settings of the join sequence that were varied to look for the cause of
 failed first joins on the Pi 4.
 None of them changed the rate of failures.
 Defaults 1, 1, 0, 0, 0, 0.
+.It Va join_wpa_cap
+Experiment against the refused first WPA2 join after a load.
+With 1, a join with an RSN element sets the firmware's
+.Li wpa_cap
+to the RSN capabilities of that element, or 0 when it has none, before the
+element itself.
+WPA, open and WEP joins send nothing.
+A refusal is logged once per load and the join goes on.
+Default 0.
+Live.
+Never run.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -487,6 +498,8 @@ dropped because the vap was not yet back in state INIT is started again by
 the driver.
 The start happens only if a second check 100 ms after the first still sees
 the up lost.
+A vap left in state RUN with no BSS and not running is started the same
+way when the interface is up, else moved to INIT.
 Default 0: nothing is queued.
 Read at load.
 See
@@ -509,6 +522,11 @@ make one monitor interface, the only interface of the device; the
 value is the word the driver sends with the firmware command that
 switches monitor on.
 Frames come with a radiotap header of flags, channel and signal in dBm.
+.Xr tcpdump 1
+needs
+.Fl y Cm IEEE802_11_RADIO :
+by default it opens the interface's Ethernet tap, which a monitor interface
+never feeds.
 On the BCM43430 family the firmware writes the signal, or 0, over bytes 2
 and 3 of each frame, where the duration belongs, so the FCS no longer fits
 the frame.

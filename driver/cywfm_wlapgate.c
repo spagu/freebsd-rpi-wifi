@@ -46,12 +46,25 @@ cywfmWlApGateHeld(const struct cywfmWlApGate *g, bool started)
  * Nothing but that up sets IFF_UP without starting the vap, except an up
  * still on its way: IFF_UP is set before the ioctl runs.  So the first
  * check only asks for a second one; the start waits for that.
+ *
+ * A vap left in RUN with no BSS and not running (the give-up task found a
+ * RUN queued behind the refused start, and that RUN to RUN sends nothing)
+ * takes neither an up nor a down from SIOCSIFFLAGS: the second check
+ * starts it when the interface is up, else puts it in INIT, where the
+ * next up starts it.
  */
 enum cywfmWlApRetryGo
 cywfmWlApGateRetry(const struct cywfmWlApRetry *r)
 {
 
-	if (!r->vap || !r->init || !r->adminUp || r->running || r->resume)
+	if (!r->vap || r->running || r->resume)
 		return (CYWFM_WL_APRETRY_NONE);
-	return (r->second ? CYWFM_WL_APRETRY_START : CYWFM_WL_APRETRY_AGAIN);
+	if (r->init && r->adminUp)
+		return (r->second ? CYWFM_WL_APRETRY_START :
+		    CYWFM_WL_APRETRY_AGAIN);
+	if (!r->run || r->bssUp)
+		return (CYWFM_WL_APRETRY_NONE);
+	if (!r->second)
+		return (CYWFM_WL_APRETRY_AGAIN);
+	return (r->adminUp ? CYWFM_WL_APRETRY_START : CYWFM_WL_APRETRY_INIT);
 }

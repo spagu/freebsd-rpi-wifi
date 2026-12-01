@@ -293,6 +293,8 @@ Code and tests:
 - The kernel side is `driver/cywfm_monvap.c`, with hooks of a few lines in `cywfm_mon.c`, `cywfm_wlan.c`, `cywfm_ifacerule.c`, `cywfm_wlstate.c` and `cywfm_assoc.c`.
 - All of it sits behind the loader tunable `hw.cywfm.monitor`, 0 by default.
 
+Use: capture with `tcpdump -i wlan0 -y IEEE802_11_RADIO`; a plain `tcpdump -i wlan0` opens the interface's Ethernet tap and shows no frame (measured with `0.22.3-t79`; why: 8.1, bpf default).
+
 This section also uses **[W]**: FreeBSD `releng/15.1` `sys/net80211`, fetched from the web because no 15.1 tree was on the machine this was written on (`conf/newvers.sh` 53-54: `REVISION="15.1"`, `BRANCH="RELEASE-p7"`). Line numbers are those of that fetch. The [S] tree on the Pi 4 is `RELEASE` without patches, so its lines may differ a little.
 
 ### 8.1 How net80211 offers monitor mode to a driver **[W]**
@@ -324,6 +326,9 @@ This section also uses **[W]**: FreeBSD `releng/15.1` `sys/net80211`, fetched fr
 - radiotap tap
   - What 15.1 does: `ieee80211_radiotap_rx()` puts `ic_rh` (`it_len` bytes) in front with `bpf_mtap2()`
   - Where: `ieee80211_radiotap.c` 229-247
+- bpf default
+  - What 15.1 does: each vap's ifnet has two taps, `DLT_EN10MB` from `ether_ifattach()` on `if_bpf` and `DLT_IEEE802_11_RADIO` on `iv_rawbpf`. `BIOCSETIF` binds a descriptor to the tap at `&ifp->if_bpf`, the Ethernet one, for every vap of every driver; the radiotap tap needs `BIOCSDLT` (`tcpdump -y`). A driver could change the default only by replacing the ifnet's own tap, which net80211 owns; `cywfm` does not
+  - Where: `ieee80211.c` 668, 710; `if_ethersubr.c` 1008; `ieee80211_radiotap.c` 119-121; `bpf.c` 1595, 2091-2112, 2788-2792
 - detach
   - What 15.1 does: `ieee80211_radiotap_detach()` is empty
   - Where: `ieee80211_radiotap.c` 110-113
