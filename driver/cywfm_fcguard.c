@@ -9,9 +9,9 @@
  * cywfm_fcstall.c, rules in cywfm_fcstall.h).
  *
  * The poll thread calls cywfmFcGuardPoll() once per round with no lock
- * held.  It reads the primary interface's state and queue length under
- * sc->txMtx, the mask it owns itself, and feeds the decision.  When
- * the decision fires it logs one line, counts hw.cywfm.fc_stalls and
+ * held.  It reads the primary interface's state, port and queue length
+ * under sc->txMtx, the mask it owns itself, and feeds the decision.
+ * When the decision fires it logs one line, counts hw.cywfm.fc_stalls and
  * queues the recovery on the event task's queue (sc->evTq), under
  * sc->evMtx and only while sc->evOpen: unload closes that queue before
  * net80211 goes, and cywfmEvStop() drains the recovery with it.
@@ -28,6 +28,7 @@
 #include <sys/systm.h>
 #include <sys/bus.h>
 #include <sys/kernel.h>
+#include <sys/limits.h>
 #include <sys/lock.h>
 #include <sys/mbuf.h>
 #include <sys/mutex.h>
@@ -94,12 +95,20 @@ cywfmFcGuardDrain(struct cywfmSoftc *sc)
 	taskqueue_drain(sc->evTq, &cywfmFcStallTask);
 }
 
-/* One round of the poll thread, no lock held. */
-void
+/*
+ * One round of the poll thread, no lock held.  Returns 0, or the
+ * milliseconds of a stall that outlived the guard's own re-join: then it
+ * queues no re-join, counts no fc_stalls and logs nothing, since the
+ * caller's fault line follows (docs/error-recovery.md).  It reads the
+ * port state also while a re-join waits for its first frame, so that the
+ * mark is taken even while the data flows.
+ */
+unsigned int
 cywfmFcGuardPoll(struct cywfmSoftc *sc)
 {
 	struct cywfmFcStallIn in;
 	struct cywfmIf *ifc = &sc->ifs[CYWFM_IF_PRIMARY];
+	uint64_t heldMs;
 
 	in.boundMs = cywfmFcStallMs > 0 ? (unsigned int)cywfmFcStallMs : 0;
 	in.fcMask = sc->fcMask;
@@ -107,15 +116,26 @@ cywfmFcGuardPoll(struct cywfmSoftc *sc)
 	in.nowMs = (uint64_t)sbttoms(getsbinuptime());
 	in.staRun = false;
 	in.queued = 0;
-	if (in.boundMs != 0 && (in.fcMask & in.dataBit) != 0) {
+	in.portOpen = false;
+	in.rxPackets = sc->dataStats.rxPackets;
+	if (in.boundMs != 0 && ((in.fcMask & in.dataBit) != 0 ||
+	    cywfmFcStallState.rejoined)) {
 		mtx_lock(&sc->txMtx);
 		in.staRun = ifc->ifRunning && ifc->vap != NULL &&
 		    ifc->vap->iv_opmode == IEEE80211_M_STA;
+		in.portOpen = ifc->portOpen;
 		in.queued = (unsigned int)mbufq_len(&ifc->txQ);
 		mtx_unlock(&sc->txMtx);
 	}
-	if (!cywfmFcStallStep(&cywfmFcStallState, &in))
-		return;
+	switch (cywfmFcStallStep(&cywfmFcStallState, &in)) {
+	case CYWFM_FC_STALL_NONE:
+		return (0);
+	case CYWFM_FC_STALL_GIVE_UP:
+		heldMs = cywfmFcStallHeldMs(&cywfmFcStallState, in.nowMs);
+		return (heldMs > UINT_MAX ? UINT_MAX : (unsigned int)heldMs);
+	case CYWFM_FC_STALL_REJOIN:
+		break;
+	}
 	sc->fcStalls++;
 	printf("cywfm: flow control stall: mask %#x for %ju ms with %u "
 	    "packets queued, tx %ju rx %ju, flow stops %u starts %u; "
@@ -128,4 +148,5 @@ cywfmFcGuardPoll(struct cywfmSoftc *sc)
 	if (sc->evOpen && sc->evTq != NULL)
 		taskqueue_enqueue(sc->evTq, &cywfmFcStallTask);
 	mtx_unlock(&sc->evMtx);
+	return (0);
 }

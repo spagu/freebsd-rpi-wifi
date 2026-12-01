@@ -922,7 +922,7 @@ void	cywfmFlowSet(struct cywfmSoftc *sc, uint8_t mask);
 /* cywfm_fcguard.c: flow control stall guard (hw.cywfm.fc_stall_ms) */
 void	cywfmFcGuardStart(struct cywfmSoftc *sc);
 void	cywfmFcGuardDrain(struct cywfmSoftc *sc);
-void	cywfmFcGuardPoll(struct cywfmSoftc *sc);
+unsigned int cywfmFcGuardPoll(struct cywfmSoftc *sc);
 
 /* cywfm_mon.c: monitor probe M3 (T64c), off unless hw.cywfm.mon_probe=1 */
 void	cywfmMonInit(void);
