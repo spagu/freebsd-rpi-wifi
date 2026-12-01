@@ -26,8 +26,10 @@
 #              parameters)
 #   test_wlreqie driver/cywfm_wlreqie.c (T78: the RSN or WPA element of
 #              a station's association request against the one given;
-#              the rejoin of hw.cywfm.join_ie_rejoin and the join
-#              numbers that tell a late event of the association left)
+#              the rejoin of hw.cywfm.join_ie_rejoin, the join numbers
+#              that tell an event of the association left, its link
+#              down and the wait before the rejoin's join, no second
+#              rejoin before an association is reported)
 #   test_wllink driver/cywfm_wllink.c (country, dBm, rate, power)
 #   test_wlcc  driver/cywfm_wlcc.c (T80: the country claimed in
 #              net80211's regdomain at attach, letters to ISO number)

@@ -52,9 +52,15 @@
  * 5: the first request after a load carries 0x000c, the next 0x0000).
  * Joins are numbered when their "join" command goes out (gen).  The
  * number of the join left (leftGen) marks the rejoin's own association
- * (leftGen + 1: never a second rejoin) and the join-result events that
- * still belong to the association left (while gen is leftGen the
- * rejoin's "join" command has not gone out, so they cannot be its own).
+ * (leftGen + 1: never a second rejoin) and the events that still belong
+ * to the association left (while gen is leftGen the rejoin's "join"
+ * command has not gone out, so they cannot be its own): its link up and
+ * join result are ignored, its link down is noted.  The rejoin's join
+ * waits for that link down, at most CYWFM_WL_REJOIN_DOWN_MAX_MS after
+ * the leave, then CYWFM_WL_REJOIN_SETTLE_MS more (cywfmWlRejoinWait()).
+ * A rejoin stays spent until an association is reported: a join after a
+ * failed rejoin is an ordinary one, reported whatever its check says,
+ * so failures cannot turn into a loop of leaves.
  */
 
 #ifndef _CYWFM_WLREQIE_H_
@@ -117,24 +123,36 @@ const char *cywfmWlReqIeName(enum cywfmWlReqIe kind);
 /* True for a kind counted in hw.cywfm.join_ie_differs. */
 bool	cywfmWlReqIeDiffers(enum cywfmWlReqIe kind);
 
+/* The wait between the rejoin's leave and its join, ms. */
+#define	CYWFM_WL_REJOIN_DOWN_MAX_MS	1000	/* for the link down, at most */
+#define	CYWFM_WL_REJOIN_SETTLE_MS	500	/* after the link down */
+#define	CYWFM_WL_REJOIN_STEP_MS		10	/* one look for the link down */
+
 /* The rejoin of a station's join request; zeroed at attach. */
 struct cywfmWlRejoin {
 	uint32_t	leftGen;	/* the join whose association was left */
-	bool		left;		/* leftGen holds one */
+	bool		left;		/* leftGen holds one; none reported */
 };
 
 /* What an association with a checked request gets. */
 enum cywfmWlRejoinAct {
 	CYWFM_WL_REJOIN_NO = 0,		/* reported, as without the switch */
 	CYWFM_WL_REJOIN_GO,		/* left, the same join sent again */
-	CYWFM_WL_REJOIN_AGAIN		/* the rejoin's differs too: reported */
+	CYWFM_WL_REJOIN_AGAIN,		/* the rejoin's differs too: reported */
+	CYWFM_WL_REJOIN_SPENT		/* a later join's differs: reported */
+};
+
+/* An event of the station in AUTH, against the join numbers. */
+enum cywfmWlRejoinEv {
+	CYWFM_WL_REJOIN_EV_OURS = 0,	/* the newest join's: as before */
+	CYWFM_WL_REJOIN_EV_LATE,	/* of the association left: ignored */
+	CYWFM_WL_REJOIN_EV_DOWN		/* its link down: ignored, noted */
 };
 
 /*
  * The association of join gen (security sec, request check kind), the
  * switch on or off.  GO only for WPA and WPA2, a kind counted in
- * join_ie_differs and a join that is neither the one left nor the
- * rejoin itself.
+ * join_ie_differs and no rejoin since the last association reported.
  */
 enum cywfmWlRejoinAct cywfmWlRejoinWant(const struct cywfmWlRejoin *r,
 	    bool on, enum cywfmWlSec sec, enum cywfmWlReqIe kind,
@@ -144,9 +162,32 @@ enum cywfmWlRejoinAct cywfmWlRejoinWant(const struct cywfmWlRejoin *r,
 void	cywfmWlRejoinLeft(struct cywfmWlRejoin *r, uint32_t gen);
 
 /*
- * A join-result event seen while gen is the newest join sent: true when
- * it belongs to the association left (the rejoin not sent yet).
+ * An event seen while gen is the newest join sent: true when it belongs
+ * to the association left (the rejoin not sent yet).
  */
 bool	cywfmWlRejoinLate(const struct cywfmWlRejoin *r, uint32_t gen);
+
+/* An event in AUTH while gen is the newest join; linkDown: LINK down. */
+enum cywfmWlRejoinEv cywfmWlRejoinEvent(const struct cywfmWlRejoin *r,
+	    uint32_t gen, bool linkDown);
+
+/*
+ * How long the rejoin's join still waits, ms (0: send it): sinceLeave
+ * since the leave began, sinceDown since the link down of the
+ * association left when down is set.  Without the link down at most
+ * CYWFM_WL_REJOIN_STEP_MS at a time up to the bound; with it, what is
+ * left of the settle.
+ */
+uint32_t cywfmWlRejoinWait(bool down, uint32_t sinceLeave,
+	    uint32_t sinceDown);
+
+/* True when join gen is the rejoin's own (the one after the join left). */
+bool	cywfmWlRejoinOwn(const struct cywfmWlRejoin *r, uint32_t gen);
+
+/*
+ * The association of join gen reported to net80211: a later request may
+ * rejoin.  Not for the join left (its events never get this far).
+ */
+void	cywfmWlRejoinReported(struct cywfmWlRejoin *r, uint32_t gen);
 
 #endif /* _CYWFM_WLREQIE_H_ */

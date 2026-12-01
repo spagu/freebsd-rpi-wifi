@@ -6,8 +6,9 @@
 
 /*
  * The RSN or WPA element of a station's association request against
- * the element the driver gave the firmware (T78); rules in
- * cywfm_wlreqie.h.  No kernel dependencies: tested on the host.
+ * the element the driver gave the firmware (T78), and the rejoin of
+ * hw.cywfm.join_ie_rejoin; rules in cywfm_wlreqie.h.  No kernel
+ * dependencies: tested on the host.
  */
 
 #ifndef _KERNEL
@@ -178,7 +179,7 @@ cywfmWlRejoinWant(const struct cywfmWlRejoin *r, bool on,
 		return (CYWFM_WL_REJOIN_NO);	/* left already */
 	if (gen == r->leftGen + 1)
 		return (CYWFM_WL_REJOIN_AGAIN);	/* the rejoin itself */
-	return (CYWFM_WL_REJOIN_GO);
+	return (CYWFM_WL_REJOIN_SPENT);		/* after a failed rejoin */
 }
 
 void
@@ -194,4 +195,43 @@ cywfmWlRejoinLate(const struct cywfmWlRejoin *r, uint32_t gen)
 {
 
 	return (r->left && gen == r->leftGen);
+}
+
+enum cywfmWlRejoinEv
+cywfmWlRejoinEvent(const struct cywfmWlRejoin *r, uint32_t gen,
+    bool linkDown)
+{
+
+	if (!cywfmWlRejoinLate(r, gen))
+		return (CYWFM_WL_REJOIN_EV_OURS);
+	return (linkDown ? CYWFM_WL_REJOIN_EV_DOWN : CYWFM_WL_REJOIN_EV_LATE);
+}
+
+uint32_t
+cywfmWlRejoinWait(bool down, uint32_t sinceLeave, uint32_t sinceDown)
+{
+
+	if (down)
+		return (sinceDown >= CYWFM_WL_REJOIN_SETTLE_MS ? 0 :
+		    CYWFM_WL_REJOIN_SETTLE_MS - sinceDown);
+	if (sinceLeave >= CYWFM_WL_REJOIN_DOWN_MAX_MS)
+		return (0);
+	if (CYWFM_WL_REJOIN_DOWN_MAX_MS - sinceLeave < CYWFM_WL_REJOIN_STEP_MS)
+		return (CYWFM_WL_REJOIN_DOWN_MAX_MS - sinceLeave);
+	return (CYWFM_WL_REJOIN_STEP_MS);
+}
+
+bool
+cywfmWlRejoinOwn(const struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	return (r->left && gen == r->leftGen + 1);
+}
+
+void
+cywfmWlRejoinReported(struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	if (!cywfmWlRejoinLate(r, gen))
+		r->left = false;
 }
