@@ -381,6 +381,7 @@ cywfmStart(struct cywfmSoftc *sc)
 
 	cywfmStageStopAfter = false;
 	cywfmStageCancelled = false;
+	cywfmRecoverStartBegin();
 	complete = false;
 	cywfmDiagResetStatus();
 	if (cold) {
@@ -409,9 +410,16 @@ cywfmStart(struct cywfmSoftc *sc)
 	printf("cywfm: stage %s\n", cywfmStage);
 	outcome = cywfmStartOutcome(complete, cywfmStageStopAfter,
 	    cywfmStageCancelled);
-	/* The recovery acts only on a load that reached net80211. */
-	if (outcome == CYWFM_START_DONE)
-		cywfmRecoverArm(true);
+	/*
+	 * The recovery acts only on a load that reached net80211, with its
+	 * poll thread alive: a fault noted on the way ended the thread, so
+	 * the start counts as failed (and stop mirrors it as after any).
+	 */
+	if (outcome == CYWFM_START_DONE && !cywfmRecoverArm(true)) {
+		printf("cywfm: a fault ended the poll thread during the "
+		    "start; see hw.cywfm.fault\n");
+		outcome = CYWFM_START_FAILED;
+	}
 	return (outcome);
 }
 

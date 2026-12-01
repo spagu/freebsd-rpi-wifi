@@ -69,10 +69,10 @@ Why these thresholds (design):
 
 What "down" means (design):
 
-1. The poll thread ends at the first fault of any class, so every later command fails at once with `ENXIO` instead of waiting `ctl_timeout_ms`.
+1. The poll thread ends at the first fault of any class. From the moment it leaves its loop (`sc->pollEnding`, set under `sc->pollMtx`, cleared when the thread starts) the control channel is closed: a command waiting or coming in, also during the trap record read, fails at once with `ENXIO` instead of waiting `ctl_timeout_ms`.
 2. One line is logged, for example `cywfm: trap: mailbox 0x40012, type 0x<t> epc 0x<e> pc 0x<p>; interface down, reload the module (kldunload cywfm; kldload cywfm)`. The `type`, `epc` and `pc` part is the firmware's trap record (section 7) and is left out when it cannot be read.
 3. A recovery thread runs `cywfmStop()`: net80211 detaches, `wlan0` disappears, and the chip is stopped and powered down where the board allows it, as at an unload. Then it runs `cywfmInit()`, so that the module is in the state of a load that has not started.
-4. `hw.cywfm.stage` reads `loaded` (set by `cywfmStop()`, `cywfm.c:411`), `hw.cywfm.polling` 0, and the new `hw.cywfm.fault` holds the text of the line. The counters of the failed load keep their values until the next start.
+4. `hw.cywfm.stage` reads `loaded` (set by `cywfmStop()`, `cywfm.c:411`), `hw.cywfm.polling` 0, and the new `hw.cywfm.fault` holds the text of the line. The counters of the failed load (`polls`, `rx_errors`, `ctl_timeouts`, `mailbox`, `fc_stalls`, the aggregate-frame counters) are not kept: `cywfmInit()` clears the softc and the file statics, and the recovery thread runs it after every `cywfmStop()`. After a down the only record of the fault is `hw.cywfm.fault` and the log line, which therefore carries the decisive values (the mailbox word, the trap record). Keeping the counters would need the clear to move to load and restart only, and a second `cywfmStop()` on a softc that is not cleared to be proven a no-op on both bus layers; that is not shown, so the clear stays.
 5. The operator brings it back with `kldunload cywfm; kldload cywfm` and the network start the board uses (`wlans_cywfm0` in `rc.conf`, or the README commands).
 
 The detach is also how userland learns of it: `wlan0` departs as it does at every unload, which `dhclient` and `wpa_supplicant` already go through in the reload loops (measured as a whole: reloads with the network up, [boards.md](boards.md)). What `wpa_supplicant` logs, and whether it stays running when its interface departs this way, is not checked; the board checks of section 12 record it.
@@ -92,7 +92,9 @@ The interface of `cywfm_recover.h` (design):
 
 ```c
 void	cywfmRecoverReset(void);	/* bus load or attach: none, 0 restarts, no cancel */
-void	cywfmRecoverArm(bool on);	/* end of a complete cywfmStart(); start of cywfmStop() */
+void	cywfmRecoverStartBegin(void);	/* beginning of cywfmStart(): forget a noted fault */
+bool	cywfmRecoverArm(bool on);	/* end of a complete cywfmStart(); start of cywfmStop();
+					   on is refused (false) when a fault was noted since the start began */
 int	cywfmRecoverCancel(void);	/* bus unload or detach, before cywfmStop(): 0 or EBUSY */
 void	cywfmRecoverRequest(struct cywfmSoftc *sc, enum cywfmFaultClass c,
 	    int detail, const struct cywfmTrapRec *tr);	/* poll thread, no lock held;
@@ -114,7 +116,7 @@ Changed files (design):
 - `driver/cywfm_fcguard.c`: reads `portOpen` and `rx_packets` for the decision and returns its verdict, as above.
 - `driver/cywfm_fw.h`, `driver/cywfm_fw.c`: the trap area layout and its checks (section 10).
 - `driver/cywfm_download.c`, `driver/cywfm_var.h`: `cywfmTrapRead()`.
-- `driver/cywfm.c`: `cywfmInit()` clears the softc except the fields the bus layer sets before it (`bus`, `dev`, `numFuncs`: `cywfm_mmcbr.c:219`, `cywfm_sdiob.c:393`, `458-461`); `cywfmStart()` arms the recovery when it returns `DONE`; `cywfmStop()` disarms it first.
+- `driver/cywfm.c`: `cywfmInit()` clears the softc except the fields the bus layer sets before it (`bus`, `dev`, `numFuncs`: `cywfm_mmcbr.c:219`, `cywfm_sdiob.c:393`, `458-461`); `cywfmStart()` forgets a noted fault at its beginning and arms the recovery at its end; when the arm is refused (a fault was noted on the way and the poll thread has ended) the start returns `FAILED` instead of `DONE`, and the stop mirrors apply as after any failed start; `cywfmStop()` disarms it first.
 - `driver/cywfm_mmcbr.c`: `MOD_UNLOAD` calls `cywfmRecoverCancel()` before `cywfmStop()` and returns its `EBUSY`; `MOD_LOAD` calls `cywfmRecoverReset()`.
 - `driver/cywfm_sdiob.c`: the same in detach and attach.
 - `driver/Makefile`, `tests/Makefile`: the new files.
@@ -145,7 +147,7 @@ Pi 4: the restart removes and installs the interrupt status filter through the s
 
 ## 6. Locks and threads
 
-New lock (design): `cywfmRecMtx`, a leaf, created with the module image and destroyed with it. It is never held together with another lock, and never across `kthread_add()`, `cywfmStop()`, `cywfmStart()` or `devctl_notify()`. It protects `armed`, `running`, `cancel`, `again` (a fault that came while the thread ran), `restarts` and the fault text. The order at the top of `driver/cywfm_poll.c` stays as it is; the new mutex is written there and in [development.md](development.md#locks) as a leaf beside `sc->evMtx` and `sc->txMtx`, with the lifetime "module image, like `cywfmLifeSx`". Nothing sleeps under it except `msleep()` on the mutex itself in `cywfmRecoverCancel()`.
+New lock (design): `cywfmRecMtx`, a leaf, created with the module image (`MTX_SYSINIT` also registers its destruction at the module's unload; there is no separate destroy). It is never held together with another lock, and never across `kthread_add()`, `cywfmStop()`, `cywfmStart()` or `devctl_notify()`. It protects `armed`, `noted` (a fault that was only noted since the start began), `running`, `cancel`, `again` (a fault that came while the thread ran), `restarts` and the fault text. The order at the top of `driver/cywfm_poll.c` stays as it is; the new mutex is written there and in [development.md](development.md#locks) as a leaf beside `sc->evMtx` and `sc->txMtx`, with the lifetime "module image, like `cywfmLifeSx`". Nothing sleeps under it except `msleep()` on the mutex itself in `cywfmRecoverCancel()`.
 
 The `stall` and trap record parts add no lock. The guard's re-join memory sits in its state, which only the poll thread touches (`cywfm_fcguard.c:53`). `portOpen` is read under `sc->txMtx`, which the guard already takes for `ifRunning` and the queue length (`cywfm_fcguard.c:110-116`; `portOpen` is under that lock, `cywfm_var.h:211-220`). `rx_packets` is written only on the poll thread's receive path (`cywfmDataRxDone()` from `cywfmDataInput()`, `cywfm_datapath.c:129-210`, called from `cywfmRxDispatch()`, `cywfm_frame.c:120-153`), so the guard reads it without a lock. Read; design.
 
@@ -213,7 +215,7 @@ The rule is an example; it is not shipped and has not run.
 | Name | Kind | Default | Meaning |
 | --- | --- | --- | --- |
 | `hw.cywfm.fault` | read-only string | `none` | the last fault of this load and what followed: `trap: mailbox 0x40012, type 0x<t> epc 0x<e> pc 0x<p>; down`, `trap: mailbox 0x40012, assert line <n>; down`, `trap: mailbox 0x40012; down` (no record), `silent: 3 commands without an answer; restart 1 of 2`, `bus: 10 failed polls, error 60; restarted 1 of 2`, `stall: held <ms> ms after a re-join, no frame since; down`, `stuck: a request is still in the controller; restart the board`; `; during the bring-up` for a fault before `net80211` |
-| `hw.cywfm.recover` | tunable, *live* | 0 | automatic restarts allowed per load, 0 to 10; 0 takes the interface down at the first fault |
+| `hw.cywfm.recover` | tunable, *live* | 0 | automatic restarts allowed per load, 0 to 10; 0 takes the interface down at the first fault; a write outside 0 to 10 answers `EINVAL`, and a tunable outside is read as 0 |
 | `hw.cywfm.restarts` | read-only | 0 | automatic restarts done in this load |
 | `hw.cywfm.fault_inject` | diagnostic, write | 0 | 1 `bus`, 2 `frames`, 3 `trap`, 4 `silent`, 5 `stall`: the next poll round reports that class (detail 0) without touching the chip, so an injected `trap` carries no record; only while the recovery is armed |
 
@@ -293,7 +295,7 @@ enum cywfmFcStallAct cywfmFcStallStep(struct cywfmFcStall *s,
 
 Rules added to the header comment (design):
 
-- Each round, before the hold test: while `rejoined` and not `marked`, the first round with `staRun` and `portOpen` takes `rxMark` and sets `marked`. While `marked`, a round with `rxPackets` other than `rxMark` clears `rejoined` and `marked`: a frame came in, so the re-join released the flow.
+- Each round, before the hold test: while `rejoined` and not `marked`, the first round with `staRun` and `portOpen` takes `rxMark` and sets `marked`. While `marked`, a round with `rxPackets` other than `rxMark` clears `rejoined` and `marked`: a frame came in, so the re-join released the flow. The same round with the data bit clear in the mask also clears them: the firmware released the data, whether or not a frame came in (a flow that only sends), so a later hold is a first stall again.
 - When the hold ends, only `armed`, `fired` and `sinceMs` are cleared. The re-join memory survives the station leaving `RUN`, which is what the re-join itself does. `cywfmFcStallReset()` clears everything and is called only at the start.
 - At a firing: with `rejoined` set the answer is `GIVE_UP`; otherwise it is `REJOIN`, and `rejoined` is set with `marked` cleared.
 
@@ -330,12 +332,13 @@ int	cywfmTrapPointerAddr(uint32_t ramBase, uint32_t ramSize,
 int	cywfmTrapSharedAddr(uint32_t word, uint32_t ramBase,
 	    uint32_t ramSize, uint32_t *addr);
 int	cywfmTrapShared(const uint8_t *buf, size_t len, uint32_t ramBase,
-	    uint32_t ramSize, struct cywfmTrapRec *tr, uint32_t *trapAddr);
+	    uint32_t ramSize, struct cywfmTrapRec *tr, uint32_t *trapAddr,
+	    bool *hasTrap);
 int	cywfmTrapRecord(const uint8_t *buf, size_t len,
 	    struct cywfmTrapRec *tr);
 ```
 
-All four return 0 or a `CYWFM_TRAP_*` code and decode little-endian bytes the way `cywfmNvramPack()` encodes them, so they give the same answer on any host. `cywfmTrapShared()` returns 0 with `*trapAddr` set when the trap flag is set, and 0 with only the assert fields set when just the assert flag is. Design.
+All four return 0 or a `CYWFM_TRAP_*` code and decode little-endian bytes the way `cywfmNvramPack()` encodes them, so they give the same answer on any host. `cywfmTrapShared()` returns 0 with `*hasTrap` true and `*trapAddr` set when the trap flag is set and its address good (an address of 0 is an address, so the flag and not the value says whether a record is to be read), and 0 with only the assert fields set when just the assert flag is. Design.
 
 Cases `tests/test_fault.c` covers, at 100% of the lines and branches of `cywfm_fault.c`:
 
@@ -350,6 +353,8 @@ Cases `tests/test_fault.c` covers, at 100% of the lines and branches of `cywfm_f
 9. `cywfmFaultDecide()`: `NONE` gives `GO_ON`; not armed gives `NOTE` for every class; `STUCK` gives `HOLD`; `recoverMax` 0, or `restarts` at `recoverMax`, gives `DOWN`; `BUS` and `FRAMES` without `coldStart` give `DOWN`; `TRAP`, `SILENT` and `STALL` on a warm chip with `warmReset` give `DOWN`; anything else gives `RESTART`; a `recoverMax` above `CYWFM_FAULT_RECOVER_MAX` is capped.
 10. `cywfmFaultText()`: each class and action, the restart count "n of m", the "during the bring-up" form; `trap` with a record, with an assert line only, with both, and with `tr` NULL or empty (no record part); the longest form (a record, a restart that failed at a stage, "during the bring-up") fits in `CYWFM_FAULT_TEXT_LEN`; truncation at `len` without overrun, `len` 0 and 1.
 11. `cywfmFaultName()` for every class, `stall` included, and for an unknown value.
+
+The stored text can be cut. `cywfmRecoverTextAfter()` (`cywfm_recover.c`) replaces the tail "restart N of M" by "restarted N of M" or "restart N of M <failed|stopped|cancelled> after <stage>" with `snprintf()` into the same `CYWFM_FAULT_TEXT_LEN` (128) buffer. With a trap record, an assert line and the longest stage name that tail can exceed 127 characters, and the text is then cut at 127 without overrun; the first part (class, mailbox word, record) comes first, so it is the stage that is lost. This is chosen over a longer buffer because the full detail is in the log line, which is built from the same text before the restart and not limited by the sysctl. The detail of a real `trap` is the last mailbox word (`sc->mailbox`); an injected `trap` has detail 0.
 
 Cases added to `tests/test_fcstall.c`, which keeps `cywfm_fcstall.c` at 100% of lines and branches (the existing cases stay, with `REJOIN` where they expect `true`):
 
@@ -367,7 +372,7 @@ Cases added to `tests/test_fw.c`, which keeps `cywfm_fw.c` at 100% of lines and 
 
 1. `cywfmTrapPointerAddr()`: candidate 0 is `ramBase + ramSize - 4`; candidate 1 exists only with `ramBase` 0 and `ramSize` above `CYWFM_TRAP_SR_RESERVE + 4`, and lies 64 KB lower; any other `n`, a `ramSize` below 4, and unaligned values give `NO_POINTER` or `OUTSIDE`; RAM that ends at 4 GB computes without overflow.
 2. `cywfmTrapSharedAddr()`: 0 gives `NO_POINTER`; the trailer `cywfmNvramPack()` writes, and any word whose low half is the complement of its high half, give `NO_POINTER`; an unaligned address, one below `ramBase`, and one whose 20 bytes pass the end of RAM give `OUTSIDE`; the last address that fits gives 0.
-3. `cywfmTrapShared()`: fewer than 20 bytes give `SHORT`; version 4 gives `VERSION`; versions 0 to 3 are taken; no flag gives `NONE`; the assert flag alone gives 0 with `assert` and `assertLine` set; the trap flag gives 0 and `*trapAddr`, refused with `OUTSIDE` when unaligned or when its 80 bytes leave RAM; both flags together.
+3. `cywfmTrapShared()`: fewer than 20 bytes give `SHORT`; version 4 gives `VERSION`; versions 0 to 3 are taken; no flag gives `NONE`; the assert flag alone gives 0 with `assert` and `assertLine` set; the trap flag gives 0, `*hasTrap` and `*trapAddr` (also for address 0 on a chip whose RAM starts at 0), refused with `OUTSIDE` when unaligned or when its 80 bytes leave RAM; both flags together.
 4. `cywfmTrapRecord()`: fewer than 80 bytes give `SHORT`; `type`, `epc` and `pc` come from bytes 0, 4 and 76 as little-endian words (a pattern that would read differently big-endian); the other 17 words are ignored.
 
 The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is not host-tested. That `cywfmStop()` works after a partial restart is checked on the boards (section 12).
@@ -380,6 +385,7 @@ The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is
 | The chip does not answer during a restart | the start fails at its stage (for example `cmd5`), as above | design |
 | A fault during a restart's start | the poll thread records `again`; the start fails or completes; the thread decides once more with the count already raised, so it stops at `recover` | design |
 | Unload while the thread runs | `cywfmRecoverCancel()` ends the start at its next stage and waits; `EBUSY` after 60 s in a command or 5 s in the file read; a later unload finds the thread gone | design; pattern read in `cywfm_sdiob.c:492-523` |
+| A fault noted before the start completed (the poll thread ended) | `noted` is set; the arm at the end of the start is refused and the start returns `FAILED`, so a start never reports `DONE` without a poll thread | design |
 | Unload while the poll thread records a fault | the request sees `cancel` or `pollStop` and does nothing; the unload goes on | design |
 | Unload while the poll thread reads the trap record | `cywfmPollStop()` waits for the read, at most 5 bus commands; then the request sees `pollStop` and does nothing | design |
 | Trap record: no pointer, address outside RAM, unknown version, nothing flagged | the line and `fault` without the record; with `hw.cywfm.debug` one line with the reason; the action is unchanged | design |

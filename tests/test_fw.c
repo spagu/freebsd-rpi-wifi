@@ -355,14 +355,15 @@ testTrapShared(void)
 	uint8_t buf[CYWFM_TRAP_SHARED_LEN];
 	struct cywfmTrapRec tr;
 	uint32_t trapAddr = 0xdeadbeefu;
+	bool hasTrap = true;
 	unsigned int v;
 
 	memset(buf, 0, sizeof(buf));
 	memset(&tr, 0xa5, sizeof(tr));
 	CHECK(cywfmTrapShared(buf, CYWFM_TRAP_SHARED_LEN - 1, base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_SHORT);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_SHORT);
 	CHECK(!tr.trap && !tr.assert && tr.assertLine == 0);
-	CHECK(cywfmTrapShared(buf, 0, base, size, &tr, &trapAddr) ==
+	CHECK(cywfmTrapShared(buf, 0, base, size, &tr, &trapAddr, &hasTrap) ==
 	    CYWFM_TRAP_SHORT);
 
 	/* Versions 0 to 3 are read, 4 and up are refused. */
@@ -370,22 +371,22 @@ testTrapShared(void)
 		put32(buf, CYWFM_SHARED_TRAP | v);
 		put32(buf + 4, base + 0x100);
 		CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-		    &trapAddr) == (v <= CYWFM_SHARED_VERSION ? 0 :
+		    &trapAddr, &hasTrap) == (v <= CYWFM_SHARED_VERSION ? 0 :
 		    CYWFM_TRAP_VERSION));
 	}
 	/* The flag bits above the version byte do not count as version. */
 	put32(buf, CYWFM_SHARED_TRAP | 0x100u | 3);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == 0);
+	    &trapAddr, &hasTrap) == 0);
 
 	/* No flag. */
 	put32(buf, 3);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_NONE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_NONE);
 	CHECK(!tr.trap && !tr.assert);
 	put32(buf, 0xf900u | 2);	/* every other flag */
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_NONE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_NONE);
 
 	/* Assert only: the line, no trap address. */
 	put32(buf, CYWFM_SHARED_ASSERT | 3);
@@ -395,50 +396,61 @@ testTrapShared(void)
 	put32(buf + 16, 1234);
 	trapAddr = 0xdeadbeefu;
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == 0);
+	    &trapAddr, &hasTrap) == 0);
 	CHECK(tr.assert && !tr.trap && tr.assertLine == 1234);
-	CHECK(trapAddr == 0);
+	CHECK(trapAddr == 0 && !hasTrap);
 
 	/* Trap only. */
 	put32(buf, CYWFM_SHARED_TRAP | 3);
 	put32(buf + 4, end - CYWFM_TRAP_REC_LEN);
 	put32(buf + 16, 77);
 	CHECK(cywfmTrapShared(buf, sizeof(buf) + 8, base, size, &tr,
-	    &trapAddr) == 0);
+	    &trapAddr, &hasTrap) == 0);
 	CHECK(!tr.assert && !tr.trap && tr.assertLine == 0);
-	CHECK(trapAddr == end - CYWFM_TRAP_REC_LEN);
+	CHECK(trapAddr == end - CYWFM_TRAP_REC_LEN && hasTrap);
 	/* The first address, the last that fits, one word too far. */
 	put32(buf + 4, base);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == 0 && trapAddr == base);
+	    &trapAddr, &hasTrap) == 0 && trapAddr == base);
 	put32(buf + 4, end - CYWFM_TRAP_REC_LEN + 4);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_OUTSIDE);
 	put32(buf + 4, base + 2);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_OUTSIDE);
 	put32(buf + 4, base - 4);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_OUTSIDE);
 	put32(buf + 4, 0);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_OUTSIDE);
 	put32(buf + 4, 0xfffffffcu);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_OUTSIDE);
 
 	/* Both flags; a bad trap address keeps the assert line read. */
 	put32(buf, CYWFM_SHARED_TRAP | CYWFM_SHARED_ASSERT | 3);
 	put32(buf + 4, base + 0x400);
 	put32(buf + 16, 4321);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == 0);
+	    &trapAddr, &hasTrap) == 0);
 	CHECK(tr.assert && !tr.trap && tr.assertLine == 4321);
 	CHECK(trapAddr == base + 0x400);
 	put32(buf + 4, base + 1);
 	CHECK(cywfmTrapShared(buf, sizeof(buf), base, size, &tr,
-	    &trapAddr) == CYWFM_TRAP_OUTSIDE);
+	    &trapAddr, &hasTrap) == CYWFM_TRAP_OUTSIDE);
 	CHECK(tr.assert && tr.assertLine == 4321);
+
+	/* A trap at address 0 of a chip whose RAM starts at 0 is a trap. */
+	put32(buf, CYWFM_SHARED_TRAP | 3);
+	put32(buf + 4, 0);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), 0, size, &tr, &trapAddr,
+	    &hasTrap) == 0);
+	CHECK(hasTrap && trapAddr == 0);
+	/* A refused address is no trap. */
+	put32(buf + 4, 2);
+	CHECK(cywfmTrapShared(buf, sizeof(buf), 0, size, &tr, &trapAddr,
+	    &hasTrap) == CYWFM_TRAP_OUTSIDE && !hasTrap);
 }
 
 /* The trap record: type, epc, pc at bytes 0, 4 and 76, little-endian. */

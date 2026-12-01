@@ -71,6 +71,7 @@ tests/test_monprobe
 tests/test_start
 tests/test_wlonrule
 tests/test_fcstall
+tests/test_fault
 
 # Claude Code agent worktrees
 .claude/

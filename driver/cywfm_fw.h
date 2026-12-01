@@ -92,6 +92,8 @@ struct cywfmFwLayout {
 #define	CYWFM_TRAP_REC_LEN	80	/* type, epc, cpsr, spsr, r0..r15 */
 #define	CYWFM_TRAP_SR_RESERVE	(64 * 1024)	/* 43430: pointer below it */
 #define	CYWFM_SHARED_VERSION	3	/* highest version read */
+#define	CYWFM_SHARED_VER_MASK	0xffu	/* version byte of the flags */
+#define	CYWFM_TRAILER_HALF_MASK	0xffffu	/* half of the NVRAM trailer */
 #define	CYWFM_SHARED_ASSERT	0x0200u
 #define	CYWFM_SHARED_TRAP	0x0400u
 
@@ -124,7 +126,8 @@ int	cywfmTrapPointerAddr(uint32_t ramBase, uint32_t ramSize,
 int	cywfmTrapSharedAddr(uint32_t word, uint32_t ramBase,
 	    uint32_t ramSize, uint32_t *addr);
 int	cywfmTrapShared(const uint8_t *buf, size_t len, uint32_t ramBase,
-	    uint32_t ramSize, struct cywfmTrapRec *tr, uint32_t *trapAddr);
+	    uint32_t ramSize, struct cywfmTrapRec *tr, uint32_t *trapAddr,
+	    bool *hasTrap);
 int	cywfmTrapRecord(const uint8_t *buf, size_t len,
 	    struct cywfmTrapRec *tr);
 

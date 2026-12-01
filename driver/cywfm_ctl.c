@@ -84,7 +84,7 @@ static bool
 cywfmCtlOpen(const struct cywfmSoftc *sc)
 {
 
-	return (sc->pollTd != NULL && !sc->pollStop);
+	return (sc->pollTd != NULL && !sc->pollStop && !sc->pollEnding);
 }
 
 /* From the poll thread: a frame on the control channel. */

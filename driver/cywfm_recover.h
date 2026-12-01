@@ -35,8 +35,14 @@ struct cywfmSoftc;
 /* Bus load or attach: no fault, 0 restarts, no cancel. */
 void	cywfmRecoverReset(void);
 
-/* The end of a complete cywfmStart() (on); the start of cywfmStop() (off). */
-void	cywfmRecoverArm(bool on);
+/* The beginning of cywfmStart(): forgets a fault noted by an earlier start. */
+void	cywfmRecoverStartBegin(void);
+
+/*
+ * The end of a complete cywfmStart() (on); the start of cywfmStop() (off).
+ * On is refused (false) when a fault was noted since cywfmStart() began.
+ */
+bool	cywfmRecoverArm(bool on);
 
 /* Bus unload or detach, before cywfmStop(): 0 or EBUSY. */
 int	cywfmRecoverCancel(void);

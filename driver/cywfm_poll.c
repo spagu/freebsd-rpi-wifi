@@ -46,10 +46,10 @@
  * too: the poll thread takes it to move a packet out of the transmit
  * queue, also with sc->pollMtx held, and nothing is taken under it.
  * cywfmRecMtx (cywfm_recover.c) is a leaf lock as well: it guards the
- * recovery state (armed, running, cancel, restarts, the fault text), it
- * is never held together with another lock and never across a thread
- * start, cywfmStop(), cywfmStart() or a notification, and it lives as
- * long as the module image, like cywfmLifeSx.  The poll thread takes it
+ * recovery state (armed, noted, running, cancel, restarts, the fault
+ * text), it is never held together with another lock and never across a
+ * thread start, cywfmStop(), cywfmStart() or a notification, and it lives
+ * as long as the module image, like cywfmLifeSx.  The poll thread takes it
  * only inside cywfmRecoverRequest(), with no other lock held, after the
  * last round and before it clears sc->pollTd.
  * Above all of them, the sysctl handlers hold the lifetime gate
@@ -275,9 +275,17 @@ cywfmPollThread(void *arg)
 		mtx_unlock(&sc->pollMtx);
 		/* The decision is arithmetic on this thread's own state. */
 		fault = cywfmFaultStep(&sm, &in, &detail);
+		/* A real trap: the mailbox word is the only detail so far. */
+		if (fault == CYWFM_FAULT_TRAP && in.inject != fault)
+			detail = (int)sc->mailbox;
 		mtx_lock(&sc->pollMtx);
-		if (fault != CYWFM_FAULT_NONE)
+		if (fault != CYWFM_FAULT_NONE) {
+			/* Callers get ENXIO now, not after the record read. */
+			sc->pollEnding = true;
+			wakeup(&sc->ctlDone);
+			wakeup(&sc->ctlBusy);
 			break;
+		}
 		wait = cywfmTxWait(sc, cywfmPollTicks(cywfmPollMs, 1),
 		    cywfmPollTicks(cywfmPollTxMs, 0));
 		wait = cywfmBusSleepWait(sc, wait);
@@ -296,7 +304,6 @@ cywfmPollThread(void *arg)
 		tr = NULL;
 		if (fault == CYWFM_FAULT_TRAP && in.inject != fault &&
 		    !cywfmRequestStuck(sc)) {
-			memset(&trapRec, 0, sizeof(trapRec));
 			(void)cywfmTrapRead(sc, &trapRec);
 			if (trapRec.trap || trapRec.assert)
 				tr = &trapRec;
@@ -341,6 +348,7 @@ cywfmPollStart(struct cywfmSoftc *sc)
 	mtx_lock(&sc->pollMtx);
 	sc->ctlTxLen = 0;
 	sc->pollStop = false;
+	sc->pollEnding = false;
 	cywfmPolling = 1;
 	mtx_unlock(&sc->pollMtx);
 	cywfmCardIntrStart(sc);		/* the bus is still the caller's */
