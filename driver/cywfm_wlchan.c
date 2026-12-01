@@ -100,6 +100,12 @@ cywfmWlChanspecDecode(uint32_t chanspec, unsigned *ctl, unsigned *centre,
 	if (c == 0 || sb >= n || c <= 2 * (n - 1) ||
 	    (b != 0 && b != CYWFM_WL_CHSPEC_BAND_5G))
 		return (CYWFM_WL_BAD_CHAN);
+	/* 2.4 GHz has no 80 or 160 MHz channel (as in cywfmWlChanspecBw()). */
+	if (b == 0 && n > 2)
+		return (CYWFM_WL_BAD_CHAN);
+	/* The control channel can pass the centre's 255 (160 MHz, sideband 7). */
+	if (c - 2 * (n - 1) + 4 * sb >= CYWFM_WL_CHAN_NUM)
+		return (CYWFM_WL_BAD_CHAN);
 	*ctl = c - 2 * (n - 1) + 4 * sb;
 	*centre = c;
 	*width = 20 * n;
@@ -124,7 +130,7 @@ cywfmWlWideAdd(struct cywfmWlWide *w, uint32_t chanspec)
 	unsigned ctl, centre, width;
 
 	if (cywfmWlChanspecDecode(chanspec, &ctl, &centre, &width, &band) !=
-	    CYWFM_WL_OK || width > 80 || ctl >= CYWFM_WL_CHAN_NUM) {
+	    CYWFM_WL_OK || width > 80) {
 		w->nOther++;
 		return;
 	}

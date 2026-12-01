@@ -166,7 +166,8 @@ cywfmSdiobRwExtended(struct cywfmSoftc *sc, bool write, uint8_t func,
 	size_t done, piece, pieceMax;
 	int error;
 
-	if (func >= CYWFM_SDIOB_FUNCS || addr > CYWFM_SDIO_MAX_ADDR)
+	if (func >= CYWFM_SDIOB_FUNCS || addr > CYWFM_SDIO_MAX_ADDR ||
+	    len == 0 || len > CYWFM_XFER_MAX)
 		return (EINVAL);
 	pieceMax = cywfmSdiobPiece(func);
 	if (pieceMax == 0) {

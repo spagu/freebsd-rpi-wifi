@@ -176,9 +176,12 @@ cywfmJoinDiagResult(struct cywfmSoftc *sc, unsigned status)
 	n = cywfmWlCountersDiff(cywfmCntBefore, cywfmCntAfter, cntLen, d,
 	    nitems(d));
 	line[0] = '\0';
-	for (i = 0; i < MIN(n, nitems(d)); i++)
+	for (i = 0; i < MIN(n, nitems(d)); i++) {
+		if (pos >= sizeof(line))
+			break;
 		pos += snprintf(line + pos, sizeof(line) - pos, " %u:%+d",
 		    d[i].off, (int32_t)d[i].delta);
+	}
 	printf("cywfm: join counters, authentication status %u: %zu "
 	    "changed%s\n", status, n, line);
 }

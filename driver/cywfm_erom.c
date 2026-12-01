@@ -229,6 +229,19 @@ cywfmCoreFind(const struct cywfmCore *cores, size_t numCores, uint16_t id)
 	return (NULL);
 }
 
+/*
+ * A core whose registers and wrapper the driver touches needs both
+ * regions: the EROM of a damaged or odd chip can list a core with
+ * wrappers announced and none found, and the reset and state registers
+ * would then be written at offset 0 of the backplane.
+ */
+bool
+cywfmCoreUsable(const struct cywfmCore *core)
+{
+
+	return (core != NULL && core->base != 0 && core->wrap != 0);
+}
+
 /* Short name of a core for the log; parts of other designers are "other". */
 const char *
 cywfmCoreName(const struct cywfmCore *core)

@@ -110,6 +110,13 @@ cywfmCoresScan(struct cywfmSoftc *sc)
 		printf("cywfm: chip common, 802.11 or SDIO core missing\n");
 		return (ENXIO);
 	}
+	if (!cywfmCoreUsable(cywfmCoreFind(sc->cores, n,
+	    CYWFM_CORE_CHIPCOMMON)) || !cywfmCoreUsable(sc->d11Core) ||
+	    !cywfmCoreUsable(sc->sdioCore)) {
+		printf("cywfm: chip common, 802.11 or SDIO core has no "
+		    "register or wrapper region\n");
+		return (ENXIO);
+	}
 	return (cywfmCpuSelect(sc));
 }
 
@@ -137,6 +144,12 @@ cywfmCpuSelect(struct cywfmSoftc *sc)
 			    "Cortex-R4, or a Cortex-M3 with a memory core\n");
 			return (ENXIO);
 		}
+	}
+	if (!cywfmCoreUsable(sc->cpuCore) ||
+	    (sc->memCore != NULL && !cywfmCoreUsable(sc->memCore))) {
+		printf("cywfm: CPU or memory core has no register or "
+		    "wrapper region\n");
+		return (ENXIO);
 	}
 	printf("cywfm: CPU %s\n", sc->cpuOps->name);
 	return (0);

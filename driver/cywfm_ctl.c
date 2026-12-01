@@ -46,9 +46,11 @@
 
 #define	CYWFM_CTL_TIMEOUT_MAX	10000	/* ms */
 #define	CYWFM_CTL_IF_LOG	4	/* index mismatches logged */
+#define	CYWFM_CTL_DROP_LOG	8	/* dropped control frames logged */
 
 static int	cywfmCtlTimeoutMs = 1000;
 static u_int	cywfmCtlIfMismatch;
+static u_int	cywfmCtlDropLogged;	/* zero again at each load */
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, ctl_timeout_ms, CTLFLAG_RWTUN,
@@ -92,6 +94,10 @@ cywfmCtlAnswer(struct cywfmSoftc *sc, const uint8_t *buf, size_t len)
 	if (res != CYWFM_BCDC_OK) {
 		sc->ctlDropped++;
 		mtx_unlock(&sc->pollMtx);
+		if (cywfmCtlDropLogged >= CYWFM_CTL_DROP_LOG && !cywfmDebug)
+			return;
+		if (cywfmCtlDropLogged < CYWFM_CTL_DROP_LOG)
+			cywfmCtlDropLogged++;
 		if (res == CYWFM_BCDC_SHORT)
 			printf("cywfm: control frame of %zu bytes dropped\n",
 			    len);
