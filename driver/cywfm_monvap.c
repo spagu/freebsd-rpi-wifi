@@ -177,6 +177,8 @@ cywfmMonVapAttach(struct ieee80211com *ic)
 
 	atomic_store_rel_int(&cywfmMonVapOn, 0);
 	atomic_store_rel_int(&cywfmMonRtapChan, 0);
+	cywfmMonVapChan = 0;
+	cywfmMonVapChanErr = 0;
 	memset(&cywfmMonVs, 0, sizeof(cywfmMonVs));
 	if (cywfmMonVapMode() == 0)
 		return;

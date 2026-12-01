@@ -130,6 +130,9 @@ cywfmEapolInit(struct cywfmSoftc *sc)
 	u_int i;
 
 	TASK_INIT(&cywfmEapolTask, 0, cywfmEapolRun, sc);
+	atomic_store_int(&cywfmEapolHeld, 0);
+	atomic_store_int(&cywfmEapolPassed, 0);
+	atomic_store_int(&cywfmEapolStale, 0);
 	for (i = 0; i < CYWFM_IF_MAX; i++) {
 		sc->ifs[i].eapolHeld = NULL;
 		sc->ifs[i].eapolHeldAt = 0;

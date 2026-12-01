@@ -38,6 +38,19 @@ static struct {
 
 static struct cywfmWlOflPlan cywfmOflPlan;	/* task only */
 
+/*
+ * cywfmInit(): the chip is new, so no table, filter or keep-alive is on
+ * in it, no ND answer was seen and the counters start again.
+ */
+void
+cywfmOflReset(void)
+{
+
+	memset(&cywfmOfl, 0, sizeof(cywfmOfl));
+	memset(&cywfmOflPlan, 0, sizeof(cywfmOflPlan));
+	memset(&cywfmOflStats, 0, sizeof(cywfmOflStats));
+}
+
 /* Send the plan's steps in order; 0 or the first error, *done sent. */
 static int
 cywfmOflRun(struct cywfmSoftc *sc, const char *what, size_t *done, bool nd)

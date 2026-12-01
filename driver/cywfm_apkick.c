@@ -258,6 +258,8 @@ cywfmApKickAttach(struct cywfmSoftc *sc, struct ieee80211com *ic)
 	mtx_init(&cywfmApCmdMtx, "cywfm ap cmds", NULL, MTX_DEF);
 	TASK_INIT(&cywfmApCmdTask, 0, cywfmApCmdRun, sc);
 	cywfmApCmdHead = cywfmApCmdCount = 0;
+	atomic_store_int(&cywfmApKicks, 0);
+	atomic_store_int(&cywfmApCmdDropped, 0);
 	cywfmApSendMgmtSaved = ic->ic_send_mgmt;
 	ic->ic_send_mgmt = cywfmApSendMgmt;
 }

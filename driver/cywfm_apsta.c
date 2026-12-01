@@ -67,6 +67,14 @@ static u_int	cywfmApLeaves;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, ap_leaves, CTLFLAG_RD, &cywfmApLeaves, 0,
     "Access point: stations removed after a leave event");
 
+/* cywfmInit(): the counter of a new load. */
+void
+cywfmApStaReset(void)
+{
+
+	cywfmApLeaves = 0;
+}
+
 /* A BSS runs: vap in RUN and the firmware's BSS up.  Vap held. */
 bool
 cywfmApBssRuns(struct ieee80211vap *vap)

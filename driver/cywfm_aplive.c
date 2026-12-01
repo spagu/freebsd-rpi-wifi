@@ -173,4 +173,5 @@ cywfmApLiveAttach(struct cywfmSoftc *sc)
 {
 
 	TASK_INIT(&cywfmApLiveTask, 0, cywfmApLiveRun, sc);
+	cywfmApHideSent = cywfmApHideFails = 0;
 }

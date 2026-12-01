@@ -806,6 +806,11 @@ cywfmAssocAttach(struct cywfmSoftc *sc)
 	cywfmJoinLast = 0;
 	cywfmJoinIeLen = 0;
 	cywfmJoinGen = 0;
+	atomic_store_rel_int(&cywfmJoinRefused, 0);
+	atomic_store_rel_int(&cywfmRejoinDownAt, 0);
+	cywfmJoinIeDiffers = 0;
+	cywfmJoinIeRejoins = 0;
+	cywfmJoinUnsolicited = 0;
 	memset(&cywfmRejoin, 0, sizeof(cywfmRejoin));
 	cywfmInfraSet = false;
 }

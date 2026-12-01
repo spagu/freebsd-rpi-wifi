@@ -63,6 +63,14 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, ap_join_bad, CTLFLAG_RD, &cywfmApJoinBad,
     0, "Access point: joins refused (elements malformed or cut, no node, "
     "no association ID, BSS restarted)");
 
+/* cywfmInit(): the counters of a new load. */
+void
+cywfmApJoinReset(void)
+{
+
+	cywfmApJoins = cywfmApRejoins = cywfmApJoinBad = 0;
+}
+
 /* Refuse a join: log why, remove the station in the firmware. */
 static void
 cywfmApJoinRefuse(const uint8_t *addr, uint16_t reason, const char *why)

@@ -462,6 +462,26 @@ void	cywfmInit(struct cywfmSoftc *sc);
 enum cywfmStartState cywfmStart(struct cywfmSoftc *sc);
 int	cywfmStop(struct cywfmSoftc *sc);
 
+/*
+ * File statics that hold the state of one load (log budgets, "first
+ * one" latches, values read from the chip, counters), each file's own;
+ * cywfmInit() calls them all so that a start after a stop begins as a
+ * start after kldload does.  Called with no lock held, nothing started.
+ */
+void	cywfmCtlReset(void);		/* cywfm_ctl.c */
+void	cywfmEvReset(void);		/* cywfm_events.c */
+void	cywfmEvHandlersReset(void);	/* cywfm_evhandlers.c */
+void	cywfmDataReset(void);		/* cywfm_datapath.c */
+void	cywfmRxSeqReset(void);		/* cywfm_rxseq.c */
+void	cywfmSrReset(void);		/* cywfm_srsetup.c */
+void	cywfmWideReset(void);		/* cywfm_wide.c */
+void	cywfmWideChanReset(void);	/* cywfm_widechan.c */
+void	cywfmHsReset(void);		/* cywfm_hsbus.c */
+void	cywfmOflReset(void);		/* cywfm_offloadfw.c */
+void	cywfmApJoinReset(void);		/* cywfm_apjoin.c */
+void	cywfmApStaReset(void);		/* cywfm_apsta.c */
+void	cywfmGlomRxReset(void);		/* cywfm_glomrx.c */
+
 /* cywfm_bus.c */
 void	cywfmBusHold(struct cywfmSoftc *sc, bool on);
 bool	cywfmRequestStuck(struct cywfmSoftc *sc);

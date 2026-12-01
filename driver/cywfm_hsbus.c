@@ -70,6 +70,15 @@ cywfmHsSetWhy(enum cywfmHsWhy why)
 	strlcpy(cywfmHs.why, cywfmHsWhyName(why), sizeof(cywfmHs.why));
 }
 
+/* cywfmInit(): the high-speed state of a new load. */
+void
+cywfmHsReset(void)
+{
+
+	memset(&cywfmHs, 0, sizeof(cywfmHs));
+	cywfmHsSetWhy(CYWFM_HS_OFF);
+}
+
 /* Card side: the bus speed register with or without the enable code. */
 static int
 cywfmHsCard(struct cywfmSoftc *sc, bool hs)

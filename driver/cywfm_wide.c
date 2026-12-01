@@ -64,6 +64,19 @@ static struct cywfmWlWide cywfmWideList;	/* cywfmWideMtx */
 static struct cywfmWlWideCaps cywfmWideOffer;	/* from the first read */
 static bool	cywfmWideOfferSet;
 
+/* cywfmInit(): nothing read from the firmware yet.  Not under a vap. */
+void
+cywfmWideReset(void)
+{
+
+	mtx_lock(&cywfmWideMtx);
+	memset(&cywfmWideList, 0, sizeof(cywfmWideList));
+	strlcpy(cywfmWideCounts, "not read", sizeof(cywfmWideCounts));
+	mtx_unlock(&cywfmWideMtx);
+	memset(&cywfmWideOffer, 0, sizeof(cywfmWideOffer));
+	cywfmWideOfferSet = false;
+}
+
 /* The feature is on (hw.cywfm.ap_wide 1).  Any context. */
 bool
 cywfmWideOn(void)

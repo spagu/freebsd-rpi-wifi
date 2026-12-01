@@ -260,6 +260,7 @@ cywfmApFollowAttach(struct cywfmSoftc *sc)
 {
 
 	TASK_INIT(&cywfmApFollowTask, 0, cywfmApFollowRun, sc);
+	cywfmAp2Follows = cywfmAp2Restores = 0;
 }
 
 /* After ieee80211_ifdetach(): every vap has gone. */

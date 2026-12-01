@@ -267,6 +267,8 @@ cywfmOffloadAttach(struct cywfmSoftc *sc)
 	cywfmOflTag = EVENTHANDLER_REGISTER(ifaddr_event_ext,
 	    cywfmOflAddrEvent, NULL, EVENTHANDLER_PRI_ANY);
 	atomic_store_rel_int(&cywfmOflApOn, 0);
+	cywfmOflWasRun = false;
+	cywfmOflRetries = 0;
 	cywfmOflUp = true;
 }
 

@@ -38,8 +38,17 @@
 #define	CYWFM_SEQ_LOG		32	/* early and shared lines per load */
 #define	CYWFM_SEQ_LOG_BAD	32	/* lost and seen-before lines */
 
-static u_int	cywfmSeqLogged;		/* zero again at each load */
+static u_int	cywfmSeqLogged;		/* zero again at each cywfmInit() */
 static u_int	cywfmSeqBadLogged;
+
+/* cywfmInit(): the log budgets of a new load. */
+void
+cywfmRxSeqReset(void)
+{
+
+	cywfmSeqLogged = 0;
+	cywfmSeqBadLogged = 0;
+}
 
 /* A lost or seen-before frame, with what was held when it came. */
 static void

@@ -53,6 +53,9 @@
 
 #define	CYWFM_EV_TYPES	256	/* event types logged once each (T54) */
 
+/* Event types logged once; event task only; cleared by cywfmInit(). */
+static uint32_t cywfmEvSeen[CYWFM_EV_TYPES / 32];
+
 /* A handler; slot: the interface the event's bsscfg belongs to (T54). */
 typedef void cywfmEvHandler(struct cywfmSoftc *, const struct cywfmEvQEntry *,
     int);
@@ -221,18 +224,25 @@ cywfmEvScanDone(struct cywfmSoftc *sc __unused,
 static void
 cywfmEvIfNote(const struct cywfmEvent *ev)
 {
-	static uint32_t seen[CYWFM_EV_TYPES / 32];
 
 	if (ev->ifIdx == 0 && ev->bssIdx == 0 && ev->bcdcIf == 0)
 		return;
 	if (ev->type < CYWFM_EV_TYPES) {
-		if ((seen[ev->type / 32] & 1u << ev->type % 32) != 0)
+		if ((cywfmEvSeen[ev->type / 32] & 1u << ev->type % 32) != 0)
 			return;
-		seen[ev->type / 32] |= 1u << ev->type % 32;
+		cywfmEvSeen[ev->type / 32] |= 1u << ev->type % 32;
 	}
 	printf("cywfm: event %u (%s) on interface %u, bsscfg %u, BCDC "
 	    "interface %u (first one of its type other than 0)\n", ev->type,
 	    cywfmEventName(ev->type), ev->ifIdx, ev->bssIdx, ev->bcdcIf);
+}
+
+/* cywfmInit(): every event type is "first" again. */
+void
+cywfmEvHandlersReset(void)
+{
+
+	memset(cywfmEvSeen, 0, sizeof(cywfmEvSeen));
 }
 
 void

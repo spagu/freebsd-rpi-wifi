@@ -344,6 +344,7 @@ cywfmApAttach(struct cywfmSoftc *sc)
 	cywfmApDfsAttach(sc);
 	cywfmApLocAttach();
 	memset(&cywfmAp, 0, sizeof(cywfmAp));
+	cywfmApStarts = cywfmApFails = 0;
 	cywfmApStarted = false;
 	cywfmApHeld = false;
 	atomic_store_rel_int(&cywfmApUp, 0);

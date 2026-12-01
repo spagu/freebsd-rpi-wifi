@@ -29,6 +29,14 @@ SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, bus_sleep_sr, CTLFLAG_RD, &cywfmBusSleepSr,
     0, "Save/restore engine: -1 not probed, 0 not there or failed, 1 set up");
 
+/* cywfmInit(): the engine is not probed at a new load. */
+void
+cywfmSrReset(void)
+{
+
+	cywfmBusSleepSr = -1;
+}
+
 /* Read the register that tells whether the engine is there. */
 static int
 cywfmSrRead(struct cywfmSoftc *sc, enum cywfmSrProbe *probe, uint32_t *reg)
