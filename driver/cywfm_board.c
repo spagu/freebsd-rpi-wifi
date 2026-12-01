@@ -73,8 +73,8 @@ static const struct cywfmBoard cywfmBoards[] = {
 	},
 	{
 		/*
-		 * Any board not listed, the Pi 3 among them: the hardware
-		 * of the Pi 4 entry, no tuning default.
+		 * Any board not listed: the hardware of the Pi 4 entry, no
+		 * tuning default.
 		 */
 		.name = "unlisted board, Raspberry Pi 4 pins",
 		.freeCardPins = true,
