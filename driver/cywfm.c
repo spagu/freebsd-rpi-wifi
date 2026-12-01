@@ -244,7 +244,7 @@ cywfmBringUp(struct cywfmSoftc *sc)
 		return (false);
 	if (cywfmReadChipId(sc) != 0 || !cywfmStageDone("chipid"))
 		return (false);
-	/* T56: high speed with hw.cywfm.bus_hs=1, checked by the chip ID. */
+	/* High speed when hw.cywfm.bus_hs or the board profile asks. */
 	if (!cywfmHsUp(sc))
 		return (false);
 

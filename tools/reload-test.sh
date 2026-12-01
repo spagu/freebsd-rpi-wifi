@@ -57,7 +57,9 @@
 # error counters) and the run ends with a "summary:" block: loads passed
 # of loads run, and the TCP rate per direction (tx: the board sends, rx:
 # it receives) as median, lowest and highest in Mbit/s.  A run without
-# them logs what it logged before.
+# them logs what it logged before.  A load counts as passed when it
+# reached the stage and, with CYWFM_TCP, gave a rate both ways: the error
+# counters of the state lines are not judged here, the reader checks them.
 #
 # usage: [CYWFM_SYNC=0] [CYWFM_DEBUG=0] [CYWFM_STAGE=s] [CYWFM_STOP_AFTER=s]
 #        [CYWFM_SCAN=1 [CYWFM_COUNTRY=XX]]

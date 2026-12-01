@@ -20,7 +20,7 @@
 #   CYWFM_CARD_INTR   hw.cywfm.card_intr    (default unset: board profile)
 #   CYWFM_F2_BLOCK    hw.cywfm.f2_block     (default unset: board profile)
 #   CYWFM_BUS_HS      hw.cywfm.bus_hs       (default unset: board profile)
-#   CYWFM_DWELL      seconds the module stays loaded, polling, with the
+#   CYWFM_DWELL       seconds the module stays loaded, polling, with the
 #                     writer checked every 2 s (default 2)
 #
 # From stage `poll' on (iteration 5) each cycle also records the frame
