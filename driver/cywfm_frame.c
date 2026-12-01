@@ -65,6 +65,15 @@ CTASSERT(CYWFM_F2_BLOCK_SIZE <= CYWFM_XFER_MAX);
 static u_int	cywfmRxLogged;	/* zero again at each load */
 static u_int	cywfmRxRefused;	/* refused headers logged, same */
 
+/* cywfmInit(): the log budgets of a new load. */
+void
+cywfmFrameReset(void)
+{
+
+	cywfmRxLogged = 0;
+	cywfmRxRefused = 0;
+}
+
 /*
  * Move len bytes between buf and the function 2 FIFO: in byte-mode
  * transfers of one block, or, with block mode on (sc->f2BlockMax,
@@ -154,10 +163,11 @@ cywfmRxDispatch(struct cywfmSoftc *sc, const struct cywfmSdpcmHdr *hdr,
 
 /*
  * Read one frame.  Returns 0 for a frame, ENOENT when the chip has
- * none, another error when the frame was refused or the bus failed.
+ * none, another error when the frame was refused or the bus failed;
+ * *refused is true for a refusal (the bus worked), false otherwise.
  */
 static int
-cywfmRxFrame(struct cywfmSoftc *sc)
+cywfmRxFrame(struct cywfmSoftc *sc, bool *refused)
 {
 	uint8_t *buf = (uint8_t *)sc->rxBuf;
 	struct cywfmSdpcmHdr hdr;
@@ -165,6 +175,7 @@ cywfmRxFrame(struct cywfmSoftc *sc)
 	size_t off, len;
 	int error;
 
+	*refused = false;
 	error = cywfmF2Rw(sc, false, buf, CYWFM_SDPCM_HDR_LEN);
 	if (error != 0)
 		return (error);
@@ -183,6 +194,7 @@ cywfmRxFrame(struct cywfmSoftc *sc)
 			    cywfmSdpcmResultName(res));
 		}
 		cywfmRxTerminate(sc);
+		*refused = true;
 		return (EIO);
 	}
 	/* Whole words: the parser keeps hdr.len within the buffer, a word
@@ -192,34 +204,45 @@ cywfmRxFrame(struct cywfmSoftc *sc)
 	if (error != 0)
 		return (error);
 	res = cywfmSdpcmPayload(&hdr, hdr.len, &off, &len);
-	if (res != CYWFM_SDPCM_OK)
+	if (res != CYWFM_SDPCM_OK) {
+		*refused = true;
 		return (EIO);
+	}
 	cywfmRxDispatch(sc, &hdr, buf + off, len);
-	if (hdr.chan == CYWFM_SDPCM_CHAN_GLOM && hdr.glomDesc)
-		return (cywfmGlomRx(sc, &hdr, buf));
+	if (hdr.chan == CYWFM_SDPCM_CHAN_GLOM && hdr.glomDesc) {
+		error = cywfmGlomRx(sc, &hdr, buf);
+		/* cywfmGlomRx(): EIO is a refusal, any other error the bus. */
+		*refused = (error == EIO);
+		return (error);
+	}
 	return (0);
 }
 
 /*
  * Read frames until the chip has none left or CYWFM_RX_BOUND were read.
- * Returns true when it stopped at the bound, so more may be waiting.
+ * *more is true when it stopped at the bound, so more may be waiting.
+ * Returns 0, or the error of a frame that failed on the bus, which makes
+ * the round a failed poll; a refused frame (rx_errors) is no bus error.
  */
-bool
-cywfmRxDrain(struct cywfmSoftc *sc)
+int
+cywfmRxDrain(struct cywfmSoftc *sc, bool *more)
 {
+	bool refused;
 	int error, n;
 
+	*more = false;
 	for (n = 0; n < CYWFM_RX_BOUND; n++) {
 		sc->rxPollFrames = n + 1;
-		error = cywfmRxFrame(sc);
+		error = cywfmRxFrame(sc, &refused);
 		if (error == ENOENT)
-			return (false);
+			return (0);
 		if (error != 0) {
 			sc->rxErrors++;
-			return (false);
+			return (refused ? 0 : error);
 		}
 	}
-	return (true);
+	*more = true;
+	return (0);
 }
 
 /* Send the frame of the control slot if there is one and a credit. */

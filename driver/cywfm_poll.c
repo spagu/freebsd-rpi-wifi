@@ -45,6 +45,13 @@
  * takes the slot lock only with no lock held.  sc->txMtx (cywfm_ifnet.c) is a leaf lock
  * too: the poll thread takes it to move a packet out of the transmit
  * queue, also with sc->pollMtx held, and nothing is taken under it.
+ * cywfmRecMtx (cywfm_recover.c) is a leaf lock as well: it guards the
+ * recovery state (armed, running, cancel, restarts, the fault text), it
+ * is never held together with another lock and never across a thread
+ * start, cywfmStop(), cywfmStart() or a notification, and it lives as
+ * long as the module image, like cywfmLifeSx.  The poll thread takes it
+ * only inside cywfmRecoverRequest(), with no other lock held, after the
+ * last round and before it clears sc->pollTd.
  * Above all of them, the sysctl handlers hold the lifetime gate
  * (cywfmLifeSx in cywfm.c, T29i) shared, so that these locks exist while
  * they use them; this thread never takes the gate.
@@ -67,16 +74,17 @@
 #include <sys/time.h>
 
 #include "cywfm_chip.h"
+#include "cywfm_fault.h"
 #include "cywfm_glom.h"
+#include "cywfm_recover.h"
 #include "cywfm_sdpcm.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_POLL_MAX_ERRORS	10	/* failed polls in a row */
 #define	CYWFM_POLL_MS_MAX	1000
 #define	CYWFM_MBOX_LOG		8	/* mailbox words logged */
 #define	CYWFM_TX_WINDOW_INIT	1	/* one credit until the chip says */
 
-static u_int	cywfmMboxLogged;	/* zero again at each load */
+static u_int	cywfmMboxLogged;	/* zero again at each load, cywfmPollReset() */
 static int	cywfmPollMs = 10;
 static int	cywfmPollTxMs = 1;
 static int	cywfmPolling;
@@ -125,6 +133,14 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, tx_frames, CTLFLAG_RD, &cywfmSc.txFrames,
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, mailbox, CTLFLAG_RD, &cywfmSc.mailbox, 0,
     "Last mailbox word from the firmware");
 
+/* cywfmInit(): the log budget of a new load. */
+void
+cywfmPollReset(void)
+{
+
+	cywfmMboxLogged = 0;
+}
+
 /* Read the firmware's mailbox word and acknowledge it. */
 static int
 cywfmMailbox(struct cywfmSoftc *sc)
@@ -159,7 +175,8 @@ static int
 cywfmPollOnce(struct cywfmSoftc *sc)
 {
 	uint32_t base = sc->sdioCore->base, status;
-	int error;
+	int error, rxError, txError;
+	bool more;
 
 	error = cywfmBpRead32(sc, base + CYWFM_SDIOD_INTSTATUS, &status);
 	if (error != 0)
@@ -179,12 +196,29 @@ cywfmPollOnce(struct cywfmSoftc *sc)
 		if (error != 0)
 			return (error);
 	}
-	if ((status & CYWFM_SDIOD_INT_FRAME) != 0 || sc->rxMore)
-		sc->rxMore = cywfmRxDrain(sc);
-	error = cywfmTxControl(sc);
-	if (error != 0)
-		return (error);
-	return (cywfmTxData(sc));
+	/* A bus error in the frames fails the round, after the sends. */
+	rxError = 0;
+	if ((status & CYWFM_SDIOD_INT_FRAME) != 0 || sc->rxMore) {
+		rxError = cywfmRxDrain(sc, &more);
+		sc->rxMore = more;
+	}
+	txError = cywfmTxControl(sc);
+	if (txError != 0)
+		return (txError);
+	txError = cywfmTxData(sc);
+	return (txError != 0 ? txError : rxError);
+}
+
+/* Frames taken from the chip, all channels: rx_control to rx_other. */
+static u_int
+cywfmPollFramesTaken(const struct cywfmSoftc *sc)
+{
+	u_int n, taken;
+
+	taken = sc->rxOther;
+	for (n = 0; n < nitems(sc->rxChan); n++)
+		taken += sc->rxChan[n];
+	return (taken);
 }
 
 /* ms as ticks, rounded up; ms is kept within lo and the largest interval. */
@@ -200,10 +234,19 @@ static void
 cywfmPollThread(void *arg)
 {
 	struct cywfmSoftc *sc = arg;
+	struct cywfmFaultSm sm;
+	struct cywfmFaultIn in;
+	struct cywfmTrapRec trapRec;
+	const struct cywfmTrapRec *tr;
+	enum cywfmFaultClass fault;
 	sbintime_t start;
-	int error, errors, wait;
+	unsigned int fcStallMs;
+	int detail, error, wait;
 
-	errors = 0;
+	cywfmFaultReset(&sm);
+	fault = CYWFM_FAULT_NONE;
+	detail = 0;
+	in.inject = CYWFM_FAULT_NONE;
 	mtx_lock(&sc->pollMtx);
 	while (!sc->pollStop) {
 		mtx_unlock(&sc->pollMtx);
@@ -215,23 +258,26 @@ cywfmPollThread(void *arg)
 			cywfmBusSleepAfter(sc, error);
 		} else if (error == EJUSTRETURN)
 			error = 0;
-		if (error != 0)
-			errors++;
-		else
-			errors = 0;
 		sc->pollUs = (u_int)sbttous(sbinuptime() - start);
 		sc->polls++;
 		cywfmCardIntrRearm(sc);		/* no lock held, T55 */
-		cywfmFcGuardPoll(sc);		/* no lock held */
-		if (cywfmRequestStuck(sc))
-			errors = CYWFM_POLL_MAX_ERRORS;
+		fcStallMs = cywfmFcGuardPoll(sc);	/* no lock held */
+		in.pollError = error;
+		in.stuck = cywfmRequestStuck(sc);
+		in.framesTaken = cywfmPollFramesTaken(sc);
+		in.framesRefused = sc->rxErrors;
+		in.fcStallMs = fcStallMs;
+		in.inject = cywfmRecoverInjected();
 		mtx_lock(&sc->pollMtx);
 		cywfmChipStateServe(sc);
-		if (errors == CYWFM_POLL_MAX_ERRORS) {
-			printf("cywfm: polling stopped after %d failed polls\n",
-			    errors);
+		in.fwHalted = sc->fwHalted;
+		in.ctlTimeouts = sc->ctlTimeouts;
+		mtx_unlock(&sc->pollMtx);
+		/* The decision is arithmetic on this thread's own state. */
+		fault = cywfmFaultStep(&sm, &in, &detail);
+		mtx_lock(&sc->pollMtx);
+		if (fault != CYWFM_FAULT_NONE)
 			break;
-		}
 		wait = cywfmTxWait(sc, cywfmPollTicks(cywfmPollMs, 1),
 		    cywfmPollTicks(cywfmPollTxMs, 0));
 		wait = cywfmBusSleepWait(sc, wait);
@@ -240,6 +286,29 @@ cywfmPollThread(void *arg)
 	}
 	mtx_unlock(&sc->pollMtx);
 	cywfmBusSleepExit(sc);		/* awake for the shut-down */
+	if (fault != CYWFM_FAULT_NONE) {
+		/*
+		 * No lock held, sc->pollTd still set: cywfmStop() waits for
+		 * this thread, so nothing below runs after the module could
+		 * be unloaded.  The trap record only for a real trap, and
+		 * not when a request is already stuck in the controller.
+		 */
+		tr = NULL;
+		if (fault == CYWFM_FAULT_TRAP && in.inject != fault &&
+		    !cywfmRequestStuck(sc)) {
+			memset(&trapRec, 0, sizeof(trapRec));
+			(void)cywfmTrapRead(sc, &trapRec);
+			if (trapRec.trap || trapRec.assert)
+				tr = &trapRec;
+		}
+		/* A read that left a request in the controller: stuck. */
+		if (cywfmRequestStuck(sc)) {
+			fault = CYWFM_FAULT_STUCK;
+			detail = 0;
+			tr = NULL;
+		}
+		cywfmRecoverRequest(sc, fault, detail, tr);
+	}
 	mtx_lock(&sc->pollMtx);
 	cywfmPolling = 0;
 	sc->pollTd = NULL;
