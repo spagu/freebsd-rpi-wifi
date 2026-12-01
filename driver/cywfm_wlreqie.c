@@ -116,7 +116,7 @@ cywfmWlReqIeCompare(const uint8_t *given, size_t givenLen,
 		return;
 	}
 	c->givenCaps = cywfmWlReqCaps(given, givenLen, &givenOff);
-	res =cywfmWlReqIeFind(req, reqLen, cut, &at, &len);
+	res = cywfmWlReqIeFind(req, reqLen, cut, &at, &len);
 	if (res != CYWFM_WL_OK) {
 		c->kind = res == CYWFM_WL_NO_IE ? CYWFM_WL_REQIE_NONE :
 		    CYWFM_WL_REQIE_BAD;
@@ -164,14 +164,34 @@ cywfmWlReqIeDiffers(enum cywfmWlReqIe kind)
 	return (kind == CYWFM_WL_REQIE_CAPS || kind == CYWFM_WL_REQIE_OTHER);
 }
 
-bool
-cywfmWlJoinWpaCap(const uint8_t *ie, size_t len, uint32_t *cap)
+enum cywfmWlRejoinAct
+cywfmWlRejoinWant(const struct cywfmWlRejoin *r, bool on,
+    enum cywfmWlSec sec, enum cywfmWlReqIe kind, uint32_t gen)
 {
-	struct cywfmWlRsnFields f;
 
-	*cap = 0;
-	if (cywfmWlRsnFields(ie, len, &f) != CYWFM_WL_OK)
-		return (false);
-	*cap = f.caps;
-	return (true);
+	if (!on || (sec != CYWFM_WL_SEC_WPA && sec != CYWFM_WL_SEC_WPA2) ||
+	    !cywfmWlReqIeDiffers(kind))
+		return (CYWFM_WL_REJOIN_NO);
+	if (!r->left)
+		return (CYWFM_WL_REJOIN_GO);
+	if (gen == r->leftGen)
+		return (CYWFM_WL_REJOIN_NO);	/* left already */
+	if (gen == r->leftGen + 1)
+		return (CYWFM_WL_REJOIN_AGAIN);	/* the rejoin itself */
+	return (CYWFM_WL_REJOIN_GO);
+}
+
+void
+cywfmWlRejoinLeft(struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	r->leftGen = gen;
+	r->left = true;
+}
+
+bool
+cywfmWlRejoinLate(const struct cywfmWlRejoin *r, uint32_t gen)
+{
+
+	return (r->left && gen == r->leftGen);
 }

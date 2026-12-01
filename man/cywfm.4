@@ -392,14 +392,17 @@ Settings of the join sequence that were varied to look for the cause of
 failed first joins on the Pi 4.
 None of them changed the rate of failures.
 Defaults 1, 1, 0, 0, 0, 0.
-.It Va join_wpa_cap
-Experiment against the refused first WPA2 join after a load.
-With 1, a join with an RSN element sets the firmware's
-.Li wpa_cap
-to the RSN capabilities of that element, or 0 when it has none, before the
-element itself.
-WPA, open and WEP joins send nothing.
-A refusal is logged once per load and the join goes on.
+.It Va join_ie_rejoin
+Workaround for the refused first WPA2 join after a load.
+With 1, a WPA or WPA2 association whose request carried another RSN or WPA
+element than the one
+.Xr wpa_supplicant 8
+gave is not reported: the station leaves and sends the same join once more,
+and the second association is reported whatever its request holds.
+Open and WEP joins never.
+Needs
+.Va assoc_info
+1.
 Default 0.
 Live.
 Never run.
@@ -668,6 +671,13 @@ Needs
 The check reads the elements of the request from byte 0.
 Host-tested and compiled on the Pi 4 for both bus layers,
 .Sy not run
+on a board.
+.It Va hw.cywfm.join_ie_rejoins
+Associations that
+.Va hw.cywfm.join_ie_rejoin
+1 left and joined again, at most one per join request.
+Each one is logged.
+.Sy Not run
 on a board.
 .It Va hw.cywfm.country_claim
 Where the regdomain of
