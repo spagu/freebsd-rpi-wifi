@@ -25,10 +25,11 @@
  * no open restart of a BSS that ran with security (hostapd clears
  * privacy and its element before it takes the interface down) until
  * the interface has been down.  Both send nothing and move the vap to
- * INIT through the give-up task.  With hw.cywfm.ap_up_retry 1, every
- * move out of RUN or into INIT queues the retry check (design 1.6, T79):
- * an interface-up net80211 dropped because the vap was not in INIT is
- * started again, after a second look (cywfm_aptry.c).
+ * INIT through the give-up task.  With hw.cywfm.ap_up_retry 1 (the
+ * default), every move out of RUN or into INIT queues the retry check
+ * (design 1.6, T79): an interface-up net80211 dropped because the vap
+ * was not in INIT is started again, after a second look
+ * (cywfm_aptry.c).
  *
  * Context: cywfmApNewState() runs from iv_newstate in net80211's task
  * with the com lock held; it copies what a start needs under the lock,
