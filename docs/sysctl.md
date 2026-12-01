@@ -66,6 +66,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `leave_disassoc` | 1 | 1: `DISASSOC` to the firmware when the network is left; 0: none (diagnostic); *live* |
 | `leave_wait_ms` | 0 | wait after that `DISASSOC` before the next command, 0 to 2000 ms; diagnostic; *live* |
 | `join_wait_ms` | 0 | wait after a join's `UP` before the join is sent, 0 to 2000 ms; diagnostic; *live* |
+| `join_wpa_cap` | 0 | experiment: 1 sets the firmware's `wpa_cap` to the RSN capabilities of `wpa_supplicant`'s RSN element (0 without the field) before `wpaie`; nothing for WPA, open or WEP joins; a refusal is logged once; *live*; never run |
 | `join_counters` | 0 | 1: log the firmware's frame counters that changed during each join; diagnostic; *live* |
 | `init_set` | 0 | diagnostic: a mask of settings other drivers send at start; read at load |
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
@@ -80,7 +81,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `ap_scb_authorize` | 0 | access point, WPA2: 1 sends `SET_SCB_AUTHORIZE` or `SET_SCB_DEAUTHORIZE` to the firmware; *live*; never run |
 | `ap_wide` | 0 | 1 offers 40 and 80 MHz channels at 5 GHz; the monitor interface took them on the Pi 4, the access point never ran; loader tunable only |
 | `ap_hide_live` | 0 | access point: 1 applies `hidessid` to a running BSS without restarting it; *live*; run once on the Zero 2 W |
-| `ap_up_retry` | 0 | access point: 1 starts again an interface-up that net80211 dropped; run on the Pi 4; loader tunable only |
+| `ap_up_retry` | 0 | access point: 1 starts again an interface-up that net80211 dropped, or a vap left in RUN with no BSS; run on the Pi 4; loader tunable only |
 | `ap_cac_max` | 660 | access point on a radar channel (never run): seconds a start may wait for the channel to be in service, 0 no limit; *live* |
 | `ap2_absorb` | 1 | second interface (never run): 1 absorbs net80211's parking of a vap; *live* |
 | `ap2_follow` | 1 | second interface: 1 restarts the access point on the station's channel after a station join; *live*; never run |
@@ -193,7 +194,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   A monitor interface (`monitor` 1 or 3) uses the same table. `ifconfig wlan0 channel 36:ht/40+`, `40:ht/40-` or `36:vht/80` then sets a 40 or 80 MHz chanspec (measured on the Pi 4: 0xd826, 0xd926, 0xe02a, frames on each), and a plain `channel 36` may be promoted to HT40+ by ifconfig (`36:a` or `36:ht/20` keep 20 MHz). With 0 the monitor interface is 20 MHz only and `/40` or `/80` are dropped by ifconfig ([monitor-mode.md](monitor-mode.md) 8.12).
 
-- `ap_up_retry`: 1 starts again an interface-up that net80211 dropped because the vap was not yet back in INIT. A first check after each move of the access point vap to INIT only arms a second one 100 ms later, and the second starts the vap only if it still sees the up lost; each start is one line `is up but net80211 dropped its start` and one count in `ap_up_retries`. 0: nothing is queued. Read at load. Measured on the Pi 4 with 1 on 3 fresh loads: 15 of 15 first starts, `ap_up_retries` 3, each followed by exactly one BSS start ([hostap-net80211.md](hostap-net80211.md), section 1.6).
+- `ap_up_retry`: 1 starts again an interface-up that net80211 dropped because the vap was not yet back in INIT. A first check after each move of the access point vap to INIT only arms a second one 100 ms later, and the second starts the vap only if it still sees the up lost; each start is one line `is up but net80211 dropped its start` and one count in `ap_up_retries`. A give-up task that leaves the vap alone queues the first check too. A vap left in RUN with no BSS and not running is started the same way when the interface is up, else moved to INIT with the line `is down, in RUN with no BSS: to INIT`. 0: nothing is queued. Read at load. Measured on the Pi 4 with 1 on 3 fresh loads: 15 of 15 first starts, `ap_up_retries` 3, each followed by exactly one BSS start ([hostap-net80211.md](hostap-net80211.md), section 1.6).
 
 - `ap_hide_live`: Host-tested in `tests/test_wlaplive.c`; run once with the setting at 1 on the Zero 2 W (measured).
 
@@ -531,7 +532,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Station join: No status 6 event has occurred since the fix.
 
-  `join_ie_differs` counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. The check reads the elements from byte 0 (host-tested and compiled; not run on a board). Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
+  `join_ie_differs` counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. The check reads the elements from byte 0 (run on the Pi 5). Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
 
   `join_unsolicited` counts authentication, association or reassociation events with status 6, `unsolicited`, that came during a join and were ignored instead of ending it. Each one is logged `cywfm: join: <event> status 6 (unsolicited) ignored, the join goes on (N so far)`. The rule is in [net80211-design.md](net80211-design.md#join-events).
 

@@ -163,3 +163,15 @@ cywfmWlReqIeDiffers(enum cywfmWlReqIe kind)
 
 	return (kind == CYWFM_WL_REQIE_CAPS || kind == CYWFM_WL_REQIE_OTHER);
 }
+
+bool
+cywfmWlJoinWpaCap(const uint8_t *ie, size_t len, uint32_t *cap)
+{
+	struct cywfmWlRsnFields f;
+
+	*cap = 0;
+	if (cywfmWlRsnFields(ie, len, &f) != CYWFM_WL_OK)
+		return (false);
+	*cap = f.caps;
+	return (true);
+}

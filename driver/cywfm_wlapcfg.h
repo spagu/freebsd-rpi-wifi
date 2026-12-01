@@ -225,17 +225,20 @@ enum cywfmWlApGo cywfmWlApGateRun(const struct cywfmWlApGate *g);
 bool	cywfmWlApGateHeld(const struct cywfmWlApGate *g, bool started);
 
 /*
- * A hostap vap that has just entered INIT, seen from the retry check
- * (net80211 1.6).  vap: the driver's slot still holds it (no destroy, no
- * unload); init: iv_state INIT with no transition queued; adminUp:
- * IFF_UP on its ifnet; running: IFF_DRV_RUNNING; resume:
- * IEEE80211_FEXT_RESUME (a suspend net80211 undoes itself); second: this
- * is the late check, CYWFM_WL_AP_RETRY_MS after a first one that asked
- * for it.
+ * A hostap vap seen from the retry check (net80211 1.6).  vap: the
+ * driver's slot still holds it (no destroy, no unload); init: iv_state
+ * INIT and settled (no transition queued or running: iv_nstate_n 0,
+ * iv_nstate equal to iv_state); run: iv_state RUN and settled; bssUp:
+ * the firmware's BSS runs (cywfmApGen()); adminUp: IFF_UP on its ifnet;
+ * running: IFF_DRV_RUNNING; resume: IEEE80211_FEXT_RESUME (a suspend
+ * net80211 undoes itself); second: this is the late check,
+ * CYWFM_WL_AP_RETRY_MS after a first one that asked for it.
  */
 struct cywfmWlApRetry {
 	bool	vap;
 	bool	init;
+	bool	run;
+	bool	bssUp;
 	bool	adminUp;
 	bool	running;
 	bool	resume;
@@ -251,18 +254,23 @@ struct cywfmWlApRetry {
 enum cywfmWlApRetryGo {
 	CYWFM_WL_APRETRY_NONE = 0,	/* nothing lost: leave the vap */
 	CYWFM_WL_APRETRY_AGAIN,		/* look once more, later */
-	CYWFM_WL_APRETRY_START		/* the up was lost: start the vap */
+	CYWFM_WL_APRETRY_START,		/* the up was lost: start the vap */
+	CYWFM_WL_APRETRY_INIT		/* stuck in RUN, down: to INIT */
 };
 
 #define	CYWFM_WL_AP_RETRY_MS	100	/* first check to the second */
 
 /*
- * NONE unless the interface is up and its vap sits in INIT, idle and not
- * running (an up net80211 dropped, or one still on its way through the
- * ioctl); then AGAIN from the first check, START from the second: the
- * caller starts the vap as SIOCSIFFLAGS would have,
+ * INIT: NONE unless the interface is up and its vap sits in INIT,
+ * settled and not running (an up net80211 dropped, or one still on its
+ * way through the ioctl); then AGAIN from the first check, START from
+ * the second: the caller starts the vap as SIOCSIFFLAGS would have,
  * ieee80211_start_locked().  An up the ioctl handled in between set
  * IFF_DRV_RUNNING, a down cleared IFF_UP: the second check is NONE.
+ * RUN, settled, no BSS, not running (no ioctl moves such a vap): AGAIN
+ * from the first check; the second gives START with IFF_UP, else INIT
+ * (the caller asks net80211 for INIT, as the lost down would have).  A
+ * running vap, a BSS, a resume or no vap: NONE.
  */
 enum cywfmWlApRetryGo cywfmWlApGateRetry(const struct cywfmWlApRetry *r);
 

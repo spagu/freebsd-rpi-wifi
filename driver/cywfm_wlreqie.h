@@ -43,6 +43,13 @@
  * request elements (events.c, wpa_supplicant_event_associnfo()): the
  * first RSN element with at least 2 bytes, or vendor element with at
  * least 6 bytes starting 00:50:f2, type 1, version 1 (WPA).
+ *
+ * "wpa_cap" (hw.cywfm.join_wpa_cap, an experiment): a firmware variable
+ * read on the Pi 5 as 0x8c after load, 0xc after the first join; its low
+ * bits are the 0x000c of the first request.  No public driver sets it
+ * (bcmdhd, brcmfmac, bwfm(4) read for it).  With the tunable at 1 a join
+ * sets it to the capabilities of wpa_supplicant's RSN element before
+ * "wpaie" (cywfmWlJoinWpaCap()).
  */
 
 #ifndef _CYWFM_WLREQIE_H_
@@ -104,5 +111,14 @@ const char *cywfmWlReqIeName(enum cywfmWlReqIe kind);
 
 /* True for a kind counted in hw.cywfm.join_ie_differs. */
 bool	cywfmWlReqIeDiffers(enum cywfmWlReqIe kind);
+
+/*
+ * The firmware's "wpa_cap" for a join whose "wpaie" is ie (len bytes):
+ * true with *cap the RSN capabilities of that element, 0 when it ends
+ * before the field.  False, *cap 0, when nothing is to be sent: no
+ * element (open, WEP), a WPA vendor element, an RSN element that does
+ * not parse (the join refuses it before, cywfmWlRsnSecurity()).
+ */
+bool	cywfmWlJoinWpaCap(const uint8_t *ie, size_t len, uint32_t *cap);
 
 #endif /* _CYWFM_WLREQIE_H_ */

@@ -23,7 +23,11 @@
  *   ioctl (2617) with no lock between: simUpFlag() and simUpIoctl() are
  *   separate steps, simUp() is both at once;
  * - ieee80211_start_locked() of a running vap still kicks the state
- *   machine (ieee80211_proto.c 1987-2019): every start counts.
+ *   machine (ieee80211_proto.c 1987-2019): every start counts;
+ * - a RUN asked for while the vap is in RUN (create_ibss() of a second
+ *   SCAN, ieee80211_node.c 933) sends nothing (cywfmApNewState());
+ * - the give-up task leaves a vap with a transition queued alone and,
+ *   with retryOn, queues the retry check instead (cywfm_aptry.c).
  * Called from test_wlapcfg.c.
  */
 
@@ -67,6 +71,8 @@ struct sim {
 	bool		retryOn;	/* hw.cywfm.ap_up_retry */
 	int		retries;	/* hw.cywfm.ap_up_retries */
 	int		starts;		/* ieee80211_start_locked() calls */
+	int		inits;		/* INIT asked for by the second check */
+	int		bssStarts;	/* BSS starts sent to the firmware */
 };
 
 static void
@@ -194,6 +200,7 @@ simEnterRun(struct sim *s)
 		return;
 	}
 	s->bss = true;
+	s->bssStarts++;
 	s->bssSec = g.sec != CYWFM_WL_SEC_OPEN;
 	if (!s->bssSec)
 		s->openSeen = true;
@@ -208,6 +215,8 @@ simRetry(struct sim *s, bool second)
 
 	r.vap = s->vap;
 	r.init = s->state == S_INIT && !simPending(s);
+	r.run = s->state == S_RUN && !simPending(s);
+	r.bssUp = s->bss;
 	r.adminUp = s->up;
 	r.running = s->running;
 	r.resume = s->resume;
@@ -219,6 +228,10 @@ simRetry(struct sim *s, bool second)
 	case CYWFM_WL_APRETRY_START:
 		s->retries++;
 		simStart(s);
+		break;
+	case CYWFM_WL_APRETRY_INIT:
+		s->inits++;
+		simPush(s, T_INIT);
 		break;
 	case CYWFM_WL_APRETRY_NONE:
 		break;
@@ -267,8 +280,9 @@ simStep(struct sim *s)
 		s->state = S_SCAN;
 		simPush(s, T_RUN);
 		break;
-	case T_RUN:
-		simEnterRun(s);
+	case T_RUN:			/* RUN to RUN sends nothing */
+		if (s->state != S_RUN)
+			simEnterRun(s);
 		break;
 	case T_INIT:
 		simEnterInit(s);
@@ -301,7 +315,10 @@ simSettle(struct sim *s)
 	}
 }
 
-/* The give-up task (taskqueue_thread): INIT from RUN, nothing queued. */
+/*
+ * The give-up task (taskqueue_thread): INIT from RUN, nothing queued;
+ * else the retry check, which looks once the queue has run.
+ */
 static void
 simGiveUp(struct sim *s)
 {
@@ -309,8 +326,12 @@ simGiveUp(struct sim *s)
 	if (!s->giveUp)
 		return;
 	s->giveUp = false;
-	if (s->vap && s->state == S_RUN && !simPending(s))
+	if (!s->vap)
+		return;
+	if (s->state == S_RUN && !simPending(s))
 		simPush(s, T_INIT);
+	else if (s->retryOn)
+		simPush(s, T_RETRY);
 }
 
 /* hostapd from bsd_init() to its element (hostapd.c 1568-1650). */
@@ -352,6 +373,47 @@ testRetryTable(void)
 		CHECK(cywfmWlApGateRetry(&x) == CYWFM_WL_APRETRY_NONE);
 		x = r;
 		x.resume = true;
+		CHECK(cywfmWlApGateRetry(&x) == CYWFM_WL_APRETRY_NONE);
+		x = r;
+		x.bssUp = true;		/* INIT with a BSS: not ours to judge */
+		CHECK(cywfmWlApGateRetry(&x) == (i == 0 ?
+		    CYWFM_WL_APRETRY_AGAIN : CYWFM_WL_APRETRY_START));
+	}
+}
+
+/* RUN with no BSS, idle, not running: up or not, two looks. */
+static void
+testRetryTableRun(void)
+{
+	struct cywfmWlApRetry r = { .vap = true, .run = true,
+	    .adminUp = true };
+	struct cywfmWlApRetry x;
+	int i;
+
+	CHECK(cywfmWlApGateRetry(&r) == CYWFM_WL_APRETRY_AGAIN);
+	r.second = true;
+	CHECK(cywfmWlApGateRetry(&r) == CYWFM_WL_APRETRY_START);
+	r.adminUp = false;
+	CHECK(cywfmWlApGateRetry(&r) == CYWFM_WL_APRETRY_INIT);
+	r.second = false;
+	CHECK(cywfmWlApGateRetry(&r) == CYWFM_WL_APRETRY_AGAIN);
+	for (i = 0; i < 4; i++) {
+		r.second = (i & 1) != 0;
+		r.adminUp = (i & 2) != 0;
+		x = r;
+		x.bssUp = true;		/* a BSS runs: no second start */
+		CHECK(cywfmWlApGateRetry(&x) == CYWFM_WL_APRETRY_NONE);
+		x = r;
+		x.running = true;
+		CHECK(cywfmWlApGateRetry(&x) == CYWFM_WL_APRETRY_NONE);
+		x = r;
+		x.resume = true;
+		CHECK(cywfmWlApGateRetry(&x) == CYWFM_WL_APRETRY_NONE);
+		x = r;
+		x.vap = false;
+		CHECK(cywfmWlApGateRetry(&x) == CYWFM_WL_APRETRY_NONE);
+		x = r;
+		x.run = false;		/* SCAN, or a transition queued */
 		CHECK(cywfmWlApGateRetry(&x) == CYWFM_WL_APRETRY_NONE);
 	}
 }
@@ -646,11 +708,136 @@ testGoneDuringRetry(void)
 	CHECK(s.retries == 0 && !s.running);
 }
 
+/*
+ * The lost starts of the Zero 2 W (0.22.3-t79, 4 of 20): hostapd's
+ * element restarts the vap (a second REINIT), its down lands after the
+ * first REINIT pass (INIT discarded, running cleared), two SCANs each
+ * ask for RUN.  The first RUN meets the gate (not up and running), the
+ * give-up task runs while the second RUN is queued and does nothing, the
+ * second RUN is RUN to RUN.  Ends with the give-up done: the vap in RUN,
+ * no BSS, nothing queued but the retry check (retryOn).
+ */
+static void
+runWedge(struct sim *s, bool retryOn)
+{
+
+	simInit(s, retryOn);
+	simHostapdSetup(s, true);
+	simUp(s);
+	simReset(s);			/* the element: REINIT twice */
+	simStep(s);			/* first REINIT pass: INIT, SCAN */
+	simDown(s);			/* discarded, running cleared */
+	CHECK(!s->running && simQueued(s, T_SCAN));
+	while (!s->giveUp && simStep(s))
+		;
+	CHECK(s->state == S_RUN && !s->bss && simQueued(s, T_RUN));
+	simGiveUp(s);			/* a RUN queued: no INIT */
+	CHECK(!simQueued(s, T_INIT));
+}
+
+static void
+testRunWedge(void)
+{
+	struct sim s;
+
+	/* 0.22.3: the vap stays in RUN, up and not running, for good. */
+	runWedge(&s, false);
+	simUp(&s);			/* hostapd's up: RUN, dropped */
+	simSettle(&s);
+	CHECK(s.state == S_RUN && s.up && !s.running && !s.bss);
+	CHECK(s.retries == 0 && s.bssStarts == 0 && !simPending(&s));
+	simDown(&s);			/* hostapd's stop: not running, dropped */
+	simUp(&s);
+	simSettle(&s);
+	CHECK(s.state == S_RUN && !s.bss && s.retries == 0);
+	/* With the retry: started once, from RUN. */
+	runWedge(&s, true);
+	simUp(&s);
+	simDrain(&s);			/* RUN to RUN, then the first check */
+	CHECK(s.late && !s.running && s.retries == 0);
+	simLate(&s);
+	CHECK(s.running && s.retries == 1);
+	simSettle(&s);
+	CHECK(s.bss && s.bssSec && s.bssStarts == 1 && s.retries == 1);
+	CHECK(s.running && s.inits == 0 && !s.openSeen);
+	/* Nothing left to do: no second start. */
+	simGiveUp(&s);
+	simSettle(&s);
+	CHECK(s.bssStarts == 1 && s.retries == 1);
+}
+
+/* hostapd's up comes after both checks, or between them. */
+static void
+testRunWedgeUpLate(void)
+{
+	struct sim s;
+
+	/* After: the second check puts the vap in INIT, the up starts it. */
+	runWedge(&s, true);
+	simSettle(&s);
+	CHECK(s.inits == 1 && s.state == S_INIT && !s.bss && !s.running);
+	CHECK(s.retries == 0 && !s.late);
+	simUp(&s);
+	simSettle(&s);
+	CHECK(s.bss && s.bssStarts == 1 && s.retries == 0 && s.inits == 1);
+	/* Between: the first sees it down, the second up. */
+	runWedge(&s, true);
+	simDrain(&s);
+	CHECK(s.late && !s.up);
+	simUp(&s);			/* dropped: RUN */
+	CHECK(!s.running);
+	simSettle(&s);
+	CHECK(s.bss && s.bssStarts == 1 && s.retries == 1 && s.inits == 0);
+}
+
+/* hostapd stops, or the vap goes, while the wedge is being checked. */
+static void
+testRunWedgeStopOrGone(void)
+{
+	struct sim s;
+
+	/* Stop between the checks: INIT, no BSS, none open. */
+	runWedge(&s, true);
+	simUp(&s);
+	simDrain(&s);
+	CHECK(s.late);
+	simDown(&s);			/* IFF_UP cleared; nothing running */
+	simSettle(&s);
+	CHECK(s.state == S_INIT && !s.bss && !s.openSeen && s.retries == 0);
+	CHECK(s.inits == 1 && s.bssStarts == 0);
+	/* Destroy between the checks: the second is cancelled. */
+	runWedge(&s, true);
+	simUp(&s);
+	simDrain(&s);
+	simDestroy(&s);
+	simSettle(&s);
+	CHECK(!s.bss && s.retries == 0 && s.inits == 0);
+	/* Unload: the drained second check finds no vap. */
+	runWedge(&s, true);
+	simUp(&s);
+	simDrain(&s);
+	s.vap = false;
+	simLate(&s);
+	CHECK(!s.bss && !s.late && s.retries == 0 && s.inits == 0);
+	/* Destroy before the give-up task: it finds no vap, queues nothing. */
+	runWedge(&s, true);
+	s.giveUp = true;
+	s.vap = false;
+	while (simStep(&s))
+		;
+	simGiveUp(&s);
+	CHECK(!simQueued(&s, T_RETRY) && !s.late);
+}
+
 int
 wlapcfg5Run(void)
 {
 
 	testRetryTable();
+	testRetryTableRun();
+	testRunWedge();
+	testRunWedgeUpLate();
+	testRunWedgeStopOrGone();
 	testDownThenUpAfterInit();
 	testLostUp();
 	testUpInWindow();
