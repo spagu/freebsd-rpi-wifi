@@ -141,8 +141,8 @@ cywfmSysctlInject(SYSCTL_HANDLER_ARGS)
 
 /*
  * hw.cywfm.recover: 0 to CYWFM_FAULT_RECOVER_MAX.  A write outside gets
- * EINVAL; a tunable outside (set before the load) is read as 0 where it
- * is used, cywfmRecoverCtx().
+ * EINVAL.  The kernel loads the tunable through this handler too, so a
+ * tunable outside is refused and the default 0 stays.
  */
 static int
 cywfmSysctlRecover(SYSCTL_HANDLER_ARGS)
@@ -231,7 +231,7 @@ cywfmRecoverCtx(struct cywfmSoftc *sc, struct cywfmFaultCtx *ctx)
 	mtx_assert(&cywfmRecMtx, MA_OWNED);
 	max = cywfmRecoverMax;
 	if (max < 0 || max > CYWFM_FAULT_RECOVER_MAX)
-		max = 0;		/* a tunable out of range */
+		max = 0;		/* defence only: the handler refuses it */
 	ctx->armed = cywfmRec.armed;
 	ctx->coldStart = !sc->bus->warm && !sc->warmChip;
 	ctx->warmReset = cywfmUnloadResetSet();

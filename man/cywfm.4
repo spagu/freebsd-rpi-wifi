@@ -24,7 +24,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd November 30, 2026
+.Dd December 1, 2026
 .Dt CYWFM 4
 .Os
 .Sh NAME
@@ -300,6 +300,11 @@ station in state
 this long, in ms, the station leaves the network and
 .Xr wpa_supplicant 8
 joins again.
+A stall that outlives the guard's own re-join, with no data frame received
+since the port opened, is not joined again: it is reported as fault
+.Li stall
+(see
+.Va hw.cywfm.fault ) .
 0 switches it off.
 Default 10000.
 Live.
@@ -329,6 +334,35 @@ Interval of the link statistics read in state
 0 off, at most 60000 ms.
 Default 1000.
 Live.
+.It Va recover
+Restarts the module may make by itself per load after a fatal fault, 0 to 10.
+Default 0: no automatic restart.
+The interface then goes down with one log line, and the module stays loaded
+and can be unloaded.
+1 to 10: that many restarts are allowed per load.
+A restart detaches
+.Li cywfm0 ,
+stops the chip and runs the bring-up again, and the count is in
+.Va hw.cywfm.restarts .
+.Li wlan0
+is gone after it, and userland creates it again
+.Pq see Sx EXAMPLES .
+A chip the module did not power-cycle at start is not restarted for the
+classes
+.Li bus
+and
+.Li frames ,
+and with
+.Va unload_reset
+other than 0 for no class.
+A
+.Xr sysctl 8
+write outside 0 to 10 is refused with
+.Er EINVAL ;
+a loader tunable outside it is read as 0.
+Live.
+Compiled for both bus layers on the Pi 4 and for the Zero 2 W, and the
+decision is host-tested; not run on a board.
 .El
 .Pp
 Diagnostic tunables, not needed in normal use:
@@ -627,6 +661,20 @@ or
 with the last stage that completed.
 Compiled,
 .Sy never run .
+.It Va hw.cywfm.fault
+Text of the last fault of this load and what followed;
+.Li none
+before the first.
+After the interface went down the counters of the failed load are cleared,
+so this text and the log line are the only record of the fault.
+The classes and the forms of the text are under
+.Sx DIAGNOSTICS .
+Read-only.
+Compiled, not run on a board.
+.It Va hw.cywfm.restarts
+Automatic restarts done in this load, 0 at each load.
+Read-only.
+Compiled, not run on a board.
 .It Va hw.cywfm.board
 First
 .Li compatible
@@ -673,6 +721,29 @@ only on an error or with
 .Pp
 Diagnostic variables:
 .Bl -tag -width indent
+.It Va hw.cywfm.fault_inject
+Test aid: write 1 for
+.Li bus ,
+2
+.Li frames ,
+3
+.Li trap ,
+4
+.Li silent
+or 5
+.Li stall ,
+and the next poll round reports that class without touching the chip.
+An injected
+.Li trap
+carries no trap record.
+0 clears it.
+A write of 1 to 5 is refused with
+.Er EBUSY
+while the recovery is not armed, that is, before the bring-up reached
+.Li net80211
+and after the stop began, and a value above 5 with
+.Er EINVAL .
+Compiled, not run on a board.
 .It Va hw.cywfm.fw_get
 Write a firmware variable name to read it and log it; read the variable for
 the result.
@@ -999,6 +1070,27 @@ sysctl hw.cywfm.debug=1
 sysctl hw.cywfm.fw_get=cap
 dmesg | grep cywfm:
 .Ed
+.Pp
+Allow two automatic restarts per load, in
+.Xr loader.conf 5 :
+.Bd -literal -offset indent
+hw.cywfm.recover="2"
+.Ed
+.Pp
+Create
+.Li wlan0
+again after each restart with a
+.Xr devd.conf 5
+rule:
+.Bd -literal -offset indent
+notify 100 {
+	match "system"	"cywfm";
+	match "type"	"RESTARTED";
+	action "ifconfig wlan0 create wlandev cywfm0 && service netif start wlan0";
+};
+.Ed
+.Pp
+The rule is an example; it is not shipped and has not run.
 .Sh DIAGNOSTICS
 All messages begin with
 .Dq cywfm: .
@@ -1072,7 +1164,102 @@ The module touched nothing and loads as with 0.
 .It "cywfm: GIO bank 0 changed outside bit 28: before 0xN after 0xN"
 A read-back after a write of the power line showed another bit changed.
 The line is put back high if it reads low, and the load stops.
+.It "cywfm: <fault text>"
+A fault of the poll thread after the bring-up reached
+.Li net80211 .
+The same text is in
+.Va hw.cywfm.fault .
+With the interface going down for good, the line ends in
+.Dq : reload the module (kldunload cywfm; kldload cywfm) .
+.It "cywfm: no recovery thread (error N)"
+The thread for the restart could not be started; the interface stays as the
+fault left it, and
+.Va hw.cywfm.fault
+ends in
+.Dq ; no recovery thread .
+.It "cywfm: the recovery thread is still in the stage after ... not unloading, try again"
+An unload came while a restart was running, and the thread was still in a
+command after 60 s.
+The unload answers
+.Er EBUSY
+and the thread ends at its next stage, so the next attempt succeeds.
+A restart that is reading the firmware files makes it answer after 5 s,
+with a line that says so.
 .El
+.Pp
+Faults and their text.
+Each text is one class and what followed.
+.Bl -tag -width indent
+.It Li bus: 10 failed polls, error N
+Ten poll rounds in a row failed with errno N.
+.It Li frames: 10 polls with refused frames and none valid
+Ten poll rounds in a row refused frames and took none.
+.It Li trap: ...
+The firmware halted.
+The text is
+.Li trap: mailbox 0xN
+with the mailbox word for a real halt, or
+.Li trap: firmware halted
+for an injected one, and gains
+.Li , type 0xN epc 0xN pc 0xN
+and
+.Li , assert line N
+when the module could read the firmware's trap record from the shared area.
+A record that cannot be read or does not hold a trap leaves it out.
+.It Li silent: 3 commands without an answer
+Three firmware commands timed out with no frame received in between.
+.It Li stall: held N ms after a re-join, no frame since
+The flow control guard re-joined and the hold went on for N ms, with no data
+frame received since the port opened.
+.It Li stuck: a request is still in the controller
+A request to the bus controller did not finish.
+Nothing can be done but wait for the controller: the module takes the
+interface down, the stop answers
+.Er EBUSY ,
+and the board has to be restarted.
+.El
+.Pp
+After the class comes
+.Li ; down
+(no restart: the limit is reached, or
+.Va recover
+is 0, or the chip is not restarted for this class),
+.Li ; restart N of M
+(a restart is running; it becomes
+.Li ; restarted N of M
+when it succeeded and
+.Li ; restart N of M failed after STAGE
+when it did not),
+.Li ; restart the board
+(only
+.Li stuck )
+or
+.Li ; during the bring-up
+(the recovery was not armed yet, and nothing was done).
+.Pp
+.Xr devctl 4
+notifications, with system
+.Li cywfm ,
+subsystem
+.Li chip
+and data
+.Li class=<class> ,
+tell
+.Xr devd 8 :
+type
+.Li DOWN
+when the interface went down for good,
+.Li RESTARTED
+after a restart that reached
+.Li net80211
+and
+.Li HOLD
+for
+.Li stuck .
+A restart whose start failed ends as
+.Li DOWN .
+All of this is compiled for both bus layers on the Pi 4 and for the Zero 2 W,
+the decision and the text are host-tested, and none of it has run on a board.
 .Pp
 A mailbox word
 .Pq Dq cywfm: mailbox 0xN ,
@@ -1101,15 +1288,18 @@ The SSID only appears with
 at 1, and keys are never logged.
 .Sh SEE ALSO
 .Xr kenv 1 ,
+.Xr devctl 4 ,
 .Xr net80211 4 ,
 .Xr sdhci 4 ,
 .Xr wlan 4 ,
 .Xr wlan_ccmp 4 ,
 .Xr wlan_tkip 4 ,
 .Xr wlan_wep 4 ,
+.Xr devd.conf 5 ,
 .Xr loader.conf 5 ,
 .Xr rc.conf 5 ,
 .Xr wpa_supplicant.conf 5 ,
+.Xr devd 8 ,
 .Xr ifconfig 8 ,
 .Xr kldload 8 ,
 .Xr kldxref 8 ,

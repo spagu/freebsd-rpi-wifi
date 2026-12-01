@@ -56,7 +56,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `irq_fix` | 1 | filter the interrupt status that the stock `sdhci_bcm` driver passes to the generic handler |
 | `poll_ms` | 10 | poll thread interval, 1 to 1000 ms; *live* |
 | `poll_tx_ms` | 1 | interval while packets wait for a transmit credit, 0 to 1000 ms; *live* |
-| `fc_stall_ms` | 10000 | flow control stall guard, 0 off, 1 to 2147483647 ms; *live* |
+| `fc_stall_ms` | 10000 | flow control stall guard, 0 off, 1 to 2147483647 ms; a stall that outlives the guard's own re-join, with no data frame received since the port opened, is reported as fault `stall`; *live* |
 | `ctl_timeout_ms` | 1000 | wait for a firmware command's answer, 1 to 10000 ms; *live* |
 | `ev_dump` | 0 | dump the next N event frames in hex (up to 1024 bytes each); counts down; *live* |
 | `assoc_info` | 1 | read `assoc_info` and the association elements after an association |
@@ -72,6 +72,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
 | `country` | empty | two-letter country code sent at load, before the channel list is read; wins over the firmware's own country in net80211's regdomain |
 | `link_ms` | 1000 | interval of the link statistics read in state `RUN` (0 off, at most 60000 ms); *live* |
+| `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; compiled, not run on a board |
 | `ap_bssid_bcast` | 0 | access point: BSSID sent with `SET_SSID` (1 `ff:ff:ff:ff:ff:ff`, 0 zero); *live*; never run |
 | `ap_sec_vars` | 0 | access point: 1 sets `auth`, `wsec` and `wpa_auth` as variables at a BSS start; *live*; never run |
 | `ap_wme_off_always` | 0 | access point: 1 sends `wme_bss_disable` 1 for every RSN element; *live*; never run |
@@ -152,7 +153,13 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   It does not apply to an access point, an idle link or a join before `RUN`. The time counts from the latest of the stop, `RUN` and the first queued packet.
 
+  If the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time: the fault is `stall` (see `recover`). Compiled, not run on a board.
+
   Run on the Pi 4 only, never on the Zero 2 W or the Pi 5. 5 ms is a test value that fires on ordinary TCP stops. See [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard).
+
+- `recover`: How many times the module may restart the chip by itself in one load after a fatal fault: the bus stopped working (`bus`, `frames`), the firmware halted (`trap`) or stopped answering (`silent`), or a re-join did not release the data the firmware held (`stall`). A restart detaches `cywfm0`, stops the chip and runs the bring-up again, and `restarts` counts it. `wlan0` is gone afterwards and userland creates it again; the `RESTARTED` notification below lets `devd` do it.
+
+  With 0 the module logs one line at the first fatal fault, takes the interface down and stays loaded; it can be unloaded and loaded again. The fault `stuck` (a request is still in the controller) is never restarted: the stop answers `EBUSY` and the board has to be restarted. A chip the module did not power-cycle at start is not restarted for `bus` or `frames`, and with `unload_reset` other than 0 for no class. An unload during a restart succeeds, or answers `EBUSY` with a log line and ends the thread at its next stage, so the next attempt succeeds. Compiled for both bus layers on the Pi 4 and for the Zero 2 W; the decision and the text are host-tested; none of it has run on a board.
 
 - `assoc_info`: Without it firmware 7.45.286 stopped the data path 2.5 s after the key in 4 of 5 cycles.
 
@@ -266,6 +273,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `sysctl hw.cywfm.fw_get=<number>[/<len>][+<hex bytes>]` | send one of the firmware's get commands by number |
 | `sysctl hw.cywfm.mon_set=<0, 1 or 3>` | monitor probe M3: send command 108 (`SET_MONITOR`) and read 107 back; only with `mon_probe=1` |
 | `sysctl hw.cywfm.chip_state` | log one line of chip registers, read by the poll thread |
+| `sysctl hw.cywfm.fault_inject=<1 to 5>` | test aid: the next poll round reports that fault class (1 `bus`, 2 `frames`, 3 `trap`, 4 `silent`, 5 `stall`) without touching the chip; 0 clears it; `EBUSY` while the recovery is not armed (before the bring-up reached `net80211`, after the stop began), `EINVAL` above 5 |
 
 ### Notes on commands
 
@@ -326,6 +334,8 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
   Read by name only: `sysctl hw.cywfm` skips it. Without a poll thread it answers `no poll thread`. Before the attach (`sdiob`: module loaded, no card), after the unload or detach, and from the start of the unload it fails with `ENXIO` and touches nothing.
 
   On a chip that keeps its power the same line is logged at load (after the core scan) and at unload (after the CPU halt).
+
+- `fault_inject`: An injected `trap` carries no trap record. The injected fault takes the same path as a real one: the decision, the log line, the notification and, with `recover` above 0, the restart. Compiled, not run on a board.
 
 ### Long answers
 
@@ -451,6 +461,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Monitor interface (run on the Zero 2 W, the Pi 4 and the Pi 5) | `mon.delivered`, `mon.mgmt`, `mon.ctrl`, `mon.data`, `mon.ext`, `mon.bytes`, `mon.len_max`, and the others listed in the notes |
 | Pi 5 power line (compiled, never run) | `pi5_wl_on_state` |
 | Bluetooth coexistence | `btc_mode` |
+| Error recovery (compiled, not run on a board) | `fault`, `restarts` |
 
 ### Notes on read-only values
 
@@ -585,6 +596,31 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
   CYW43455 only: `mon.hdr_short` (refused, shorter than the receive status header), `mon.hdr_len` (refused, the header's length neither the frame nor up to 2 more), `mon.hdr_err` (delivered, the header's error word not 0), `mon.hdr_chan_other` (delivered, the header's channel not the set one). All four 0 on the Pi 4.
 
 - Pi 5 power line: `pi5_wl_on_state` is what `pi5_wl_on` did at this load: `off`; `not used: <reason>` (the first guard that failed); `checked: data 0x… dir 0x…` (mode 1, the words of GIO bank 0); `cycled: data 0x…` (mode 2, the data word after the line went high); `failed: before 0x… after 0x…` (a read-back showed a change outside bit 28; the bring-up stopped). Bus `mmcbr` only.
+
+- Error recovery: `fault` is the text of the last fault of this load and what followed, `none` before the first; `restarts` is the number of automatic restarts in this load, 0 at each load. After `down` the counters of the failed load are cleared, so `fault` and the log line are the only record of the fault. The text is one class and one ending:
+
+  | Class | Text | Found when |
+  | --- | --- | --- |
+  | `bus` | `bus: 10 failed polls, error N` | ten poll rounds in a row failed with errno N |
+  | `frames` | `frames: 10 polls with refused frames and none valid` | ten poll rounds in a row refused frames and took none |
+  | `trap` | `trap: mailbox 0xN` for a real halt, `trap: firmware halted` for an injected one, then `, type 0xN epc 0xN pc 0xN` and `, assert line N` when the trap record in the firmware's shared area could be read | the firmware reported a halt |
+  | `silent` | `silent: 3 commands without an answer` | three commands timed out with no frame received in between |
+  | `stall` | `stall: held N ms after a re-join, no frame since` | the flow control guard's re-join did not release the data |
+  | `stuck` | `stuck: a request is still in the controller` | a request to the bus controller did not finish |
+
+  Endings: `; down` (no restart: `recover` is 0, its limit is reached, or the chip is not restarted for this class); `; restart N of M`, which becomes `; restarted N of M` after a restart that reached `net80211` and `; restart N of M failed after <stage>` after one that did not; `; restart the board` (`stuck`); `; during the bring-up` (the recovery was not armed yet, nothing was done); `; no recovery thread` (the thread could not be started).
+
+  Each fault is logged as `cywfm: <text>`, and a `DOWN` is followed by `: reload the module (kldunload cywfm; kldload cywfm)`. It also sends `devctl_notify("cywfm", "chip", <type>, "class=<class>")`, which `devd(8)` sees as system `cywfm`, subsystem `chip`, with `<type>` `DOWN` (the interface went down for good, also after a restart whose start failed), `RESTARTED` (a restart reached `net80211`) or `HOLD` (`stuck`), and `<class>` one of `bus`, `frames`, `trap`, `silent`, `stall`, `stuck`. A rule that creates `wlan0` again:
+
+  ```
+  notify 100 {
+  	match "system"	"cywfm";
+  	match "type"	"RESTARTED";
+  	action "ifconfig wlan0 create wlandev cywfm0 && service netif start wlan0";
+  };
+  ```
+
+  The rule is an example; it is not shipped and has not run. Everything here is compiled for both bus layers on the Pi 4 and for the Zero 2 W, the decision and the text are host-tested, and none of it has run on a board. Design: [error-recovery.md](error-recovery.md).
 
 - Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode read at load, -1 when not read. The module never writes it ([bt-coex.md](bt-coex.md)).
 

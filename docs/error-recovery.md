@@ -1,12 +1,14 @@
 # Error recovery
 
-What the module does when the bus fails, a firmware command gets no answer or the firmware stops, and what it should do instead. Sections 1 and 2 describe the module as it is, sections 3 to 11 are the design, and section 12 gives the order of the work and the board checks. Nothing in sections 3 to 12 is built.
+What the module does when the bus fails, a firmware command gets no answer or the firmware stops. Sections 1 and 2 describe the module before the recovery was built, sections 3 to 11 describe the recovery, and section 12 gives the order of the work and the board checks.
+
+Status: built and compiled for `mmcbr` and `sdiob` on the Pi 4 and for the Zero 2 W, 0 warnings. The decision, the stall memory and the trap record parsing are host-tested at 100% of lines and branches. The thread, the mutex, the sysctls and the chip reads are not host-tested. No board check has run: nothing here has been loaded on a board.
 
 Every statement carries one of these marks:
 
 - read: in the source, with file and line (`driver/` files of this tree; Linux `brcmfmac` by file and function);
 - measured: on a board, with the document that holds the run;
-- design: decided here, not built;
+- design: decided here and built; compiled, not run on a board (the parts named in the status above are also host-tested);
 - not checked: an assumption that a step of the plan has to confirm.
 
 The flow control stall and its guard are described in [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard); this document refers to that section and does not repeat it.
@@ -70,7 +72,7 @@ Why these thresholds (design):
 What "down" means (design):
 
 1. The poll thread ends at the first fault of any class. From the moment it leaves its loop (`sc->pollEnding`, set under `sc->pollMtx`, cleared when the thread starts) the control channel is closed: a command waiting or coming in, also during the trap record read, fails at once with `ENXIO` instead of waiting `ctl_timeout_ms`.
-2. One line is logged, for example `cywfm: trap: mailbox 0x40012, type 0x<t> epc 0x<e> pc 0x<p>; interface down, reload the module (kldunload cywfm; kldload cywfm)`. The `type`, `epc` and `pc` part is the firmware's trap record (section 7) and is left out when it cannot be read.
+2. One line is logged, for example `cywfm: trap: mailbox 0x40012, type 0x<t> epc 0x<e> pc 0x<p>; down: reload the module (kldunload cywfm; kldload cywfm)`. The `type`, `epc` and `pc` part is the firmware's trap record (section 7) and is left out when it cannot be read.
 3. A recovery thread runs `cywfmStop()`: net80211 detaches, `wlan0` disappears, and the chip is stopped and powered down where the board allows it, as at an unload. Then it runs `cywfmInit()`, so that the module is in the state of a load that has not started.
 4. `hw.cywfm.stage` reads `loaded` (set by `cywfmStop()`, `cywfm.c:411`), `hw.cywfm.polling` 0, and the new `hw.cywfm.fault` holds the text of the line. The counters of the failed load (`polls`, `rx_errors`, `ctl_timeouts`, `mailbox`, `fc_stalls`, the aggregate-frame counters) are not kept: `cywfmInit()` clears the softc and the file statics, and the recovery thread runs it after every `cywfmStop()`. After a down the only record of the fault is `hw.cywfm.fault` and the log line, which therefore carries the decisive values (the mailbox word, the trap record). Keeping the counters would need the clear to move to load and restart only, and a second `cywfmStop()` on a softc that is not cleared to be proven a no-op on both bus layers; that is not shown, so the clear stays.
 5. The operator brings it back with `kldunload cywfm; kldload cywfm` and the network start the board uses (`wlans_cywfm0` in `rc.conf`, or the README commands).
@@ -214,14 +216,14 @@ The rule is an example; it is not shipped and has not run.
 
 | Name | Kind | Default | Meaning |
 | --- | --- | --- | --- |
-| `hw.cywfm.fault` | read-only string | `none` | the last fault of this load and what followed: `trap: mailbox 0x40012, type 0x<t> epc 0x<e> pc 0x<p>; down`, `trap: mailbox 0x40012, assert line <n>; down`, `trap: mailbox 0x40012; down` (no record), `silent: 3 commands without an answer; restart 1 of 2`, `bus: 10 failed polls, error 60; restarted 1 of 2`, `stall: held <ms> ms after a re-join, no frame since; down`, `stuck: a request is still in the controller; restart the board`; `; during the bring-up` for a fault before `net80211` |
+| `hw.cywfm.fault` | read-only string | `none` | the last fault of this load and what followed: `trap: mailbox 0x40012, type 0x<t> epc 0x<e> pc 0x<p>; down`, `trap: mailbox 0x40012, assert line <n>; down`, `trap: mailbox 0x40012; down` (no record), `trap: firmware halted; down` (an injected trap: no mailbox word, no record), `silent: 3 commands without an answer; restart 1 of 2`, `bus: 10 failed polls, error 60; restarted 1 of 2`, `stall: held <ms> ms after a re-join, no frame since; down`, `stuck: a request is still in the controller; restart the board`; `; during the bring-up` for a fault before `net80211`; `restart 1 of 2 failed after <stage>` when the restart's start did not complete; `; no recovery thread` appended when the thread could not be started. The log line is `cywfm: <text>`, followed by `: reload the module (kldunload cywfm; kldload cywfm)` for `; down` |
 | `hw.cywfm.recover` | tunable, *live* | 0 | automatic restarts allowed per load, 0 to 10; 0 takes the interface down at the first fault; a write outside 0 to 10 answers `EINVAL`, and a tunable outside is read as 0 |
 | `hw.cywfm.restarts` | read-only | 0 | automatic restarts done in this load |
-| `hw.cywfm.fault_inject` | diagnostic, write | 0 | 1 `bus`, 2 `frames`, 3 `trap`, 4 `silent`, 5 `stall`: the next poll round reports that class (detail 0) without touching the chip, so an injected `trap` carries no record; only while the recovery is armed |
+| `hw.cywfm.fault_inject` | diagnostic, write | 0 | 1 `bus`, 2 `frames`, 3 `trap`, 4 `silent`, 5 `stall`: the next poll round reports that class (detail 0) without touching the chip, so an injected `trap` carries no mailbox word and no record; only while the recovery is armed |
 
 `hw.cywfm.fc_stall_ms` keeps its name, default and range. Its description gains one sentence: when the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time; the fault is `stall`. Design.
 
-`hw.cywfm.recover` is how many times the driver may restart the chip by itself in one load after a fatal error (the bus stopped working, the firmware halted or stopped answering, or a re-join did not release the data the firmware held). A restart detaches `cywfm0`, stops the chip and runs the bring-up again; `wlan0` has to be created again. With 0, the default, the driver detaches the interface and stops the chip at the first fatal error, logs one line, and stays loaded until it is unloaded. `hw.cywfm.fault` describes the last error; after a firmware trap it includes the firmware's trap type, exception address and program counter when the driver could read them. When this is built, [sysctl.md](sysctl.md) and `man/cywfm.4` list the four names and the added sentence of `fc_stall_ms`, and DIAGNOSTICS describes each form of the `fault` text.
+`hw.cywfm.recover` is how many times the driver may restart the chip by itself in one load after a fatal error (the bus stopped working, the firmware halted or stopped answering, or a re-join did not release the data the firmware held). A restart detaches `cywfm0`, stops the chip and runs the bring-up again; `wlan0` has to be created again. With 0, the default, the driver detaches the interface and stops the chip at the first fatal error, logs one line, and stays loaded until it is unloaded. `hw.cywfm.fault` describes the last error; after a firmware trap it includes the firmware's trap type, exception address and program counter when the driver could read them. [sysctl.md](sysctl.md) and `man/cywfm.4` list the four names and the added sentence of `fc_stall_ms`, and DIAGNOSTICS describes each form of the `fault` text.
 
 ## 10. Part testable on the host
 
@@ -383,7 +385,7 @@ The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is
 | --- | --- | --- |
 | Firmware file missing during a restart | the start fails at stage `firmware` with the paths tried in the log, as at a load (`cywfm.c:354`); the module stays as after such a load; `fault` ends in `restart 1 of 2 failed after ram` (text of `cywfmStartText()`, `cywfm_start.c:76-87`) | read; design |
 | The chip does not answer during a restart | the start fails at its stage (for example `cmd5`), as above | design |
-| A fault during a restart's start | the poll thread records `again`; the start fails or completes; the thread decides once more with the count already raised, so it stops at `recover` | design |
+| A fault during a restart's start | the poll thread records `again`; when the start completes, the thread decides once more with the count already raised, so it stops at `recover`; when the start fails, `again` is dropped and the text of the failed restart stays | design |
 | Unload while the thread runs | `cywfmRecoverCancel()` ends the start at its next stage and waits; `EBUSY` after 60 s in a command or 5 s in the file read; a later unload finds the thread gone | design; pattern read in `cywfm_sdiob.c:492-523` |
 | A fault noted before the start completed (the poll thread ended) | `noted` is set; the arm at the end of the start is refused and the start returns `FAILED`, so a start never reports `DONE` without a poll thread | design |
 | Unload while the poll thread records a fault | the request sees `cancel` or `pollStop` and does nothing; the unload goes on | design |
@@ -395,11 +397,11 @@ The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is
 | The re-join never reaches `RUN` again | the guard does not fire again (it needs `RUN`, `cywfm_fcstall.h:22-24`), so there is no `stall`; the station stays with `wpa_supplicant`, as today | read; design |
 | `stuck` | the thread's `cywfmStop()` detaches net80211 and returns `EBUSY`; the thread ends without `cywfmInit()`; `kldunload` keeps answering `EBUSY` until the controller gives the request back, as today | read (`cywfm.c:391-402`); design |
 | `kthread_add()` fails | one line `no recovery thread (error N)`; the poll thread has ended and net80211 is not detached; `fault` says so; a reload brings it back | design |
-| Fault before the start completed | not armed: only the text; the start fails through its own path, unchanged | design |
+| Fault in a start that fails at its own stage | not armed: only the text; the start fails through its own path, unchanged | design |
 
 ## 12. Order of the work and board checks
 
-Steps 3, 4 and 5 are written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
+Steps 1 to 7 are done and compiled; the board checks below have not run. Steps 3, 4 and 5 were written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
 
 | Step | Files | Check | Board |
 | --- | --- | --- | --- |

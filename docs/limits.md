@@ -28,6 +28,7 @@ The code compiles; none of these has passed on a board.
 - **Access point on DFS channels** ([hostap-dfs.md](hostap-dfs.md)).
 - **A second interface on one chip:** an access point beside the station ([multi-vap.md](multi-vap.md)).
 - **`hw.cywfm.ap_up_retry` with a client attached** ([hostap-net80211.md](hostap-net80211.md), section 1.6).
+- **Error recovery:** the fault classes, the restart and the trap record ([error-recovery.md](error-recovery.md)).
 - **`hw.cywfm.join_ie_rejoin` on the Pi 4 and the Zero 2 W** as stations against an access point without WMM, and against another access point than `hostapd` on the Zero 2 W; it ran on the Pi 5 ([net80211-design.md](net80211-design.md), section 8).
 - **`hw.cywfm.card_intr` as the Pi 4 default:** compiled and host-tested; the 20 loads on the current module that a default needs have not run ([board-defaults.md](board-defaults.md)).
 - **WEP and WPA-PSK (TKIP) as a station** on the Pi 4 and Zero 2 W; joined on the Pi 5 ([test plan](hostap-test-plan.md)).

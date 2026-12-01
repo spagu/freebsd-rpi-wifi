@@ -1,6 +1,6 @@
 # Test matrix
 
-Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.7-t84` (README badge): built on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7), 0 errors, 0 warnings, and not loaded on any board. The newest module loaded on a board is `0.22.6-t83`, on the Zero 2 W (15.1). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.8-t85` (README badge): built on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7), 0 errors, 0 warnings, and not loaded on any board. The newest module loaded on a board is `0.22.6-t83`, on the Zero 2 W (15.1). Cells not named below are from earlier runs, named in the run key.
 
 The newest runs:
 
@@ -108,6 +108,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Card interrupt (`card_intr`) | · | ✓ | · | ✓ | n/a | · | — |
 | Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | · | · | · | · | · | · | · |
 | Bus sleep (`bus_sleep`) | · | ✓ | · | n/a | ✓ | · | · |
+| Error recovery (`recover`, `fault`, `fault_inject`) | · | · | · | · | · | · | · |
 | Flow control stall guard (`fc_stall_ms`) | · | ✓ | · | · | · | · | · |
 | Poll pacing while the firmware holds the data | · | ◐ | · | · | · | · | · |
 | `sdiob` bus layer stages | n/a | n/a | n/a | n/a | n/a | n/a | ◐ |
@@ -160,6 +161,7 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - `ap_hide_live` stays ◐: with the setting at 0 `hidessid` restarted the BSS (`ap_gen` 1 to 3) and the client was gone for 4 s and 3.5 s (d20); beacon and probe response are still not told apart.
   - The AP join lines were whole: 0 of 24 cut (d21).
 - Code of `0.22.0` and later that did not run:
+  - `0.22.8-t85`: compiled on the Pi 4 for `mmcbr` and `sdiob` and on the Zero 2 W, 0 warnings, host-tested (100% of lines and branches in `cywfm_fault.c`, `cywfm_fcstall.c`, `cywfm_fw.c`), not loaded on any board. It holds error recovery (row "Error recovery": the six fault classes, `recover`, `fault_inject`, the trap record, the `stall` class of the flow control guard), the clean state at `cywfmInit()`, and `tools/kenv-keep.sh` for the two test scripts (host-tested with stub commands).
   - `0.22.7-t84`: compiled on the Pi 4 for `mmcbr` and `sdiob`, host-tested, not loaded on any board. It holds the board profile defaults (the card interrupt on by default on the Pi 4 Model B, row "Board defaults"), the checks of the chip core table and of chanspec bounds, the limits on repeated log lines, and the changes to `tools/reload-test.sh` and `tools/irqfix-test.sh` (host-tested with stub commands, not run on a board). The `card_intr` runs in the run key are on older modules.
   - `0.22.6-t83`: ran as station on the Pi 5 against the Zero 2 W's access point (e14); compiled on the Pi 4 for `mmcbr` and `sdiob`, not loaded. Not run: the Pi 4 on this version; the rejoin against an access point other than `hostapd` on the Zero 2 W; the rejoin as a station on the Pi 4 and the Zero 2 W against an access point without WMM; `ap_up_retry` with a client attached; `sdiob`.
   - `0.22.6-t83` also started the Zero 2 W from `rc.conf` after one reboot (d24); the 15.0 archive's module was built on the Pi 5, 0 errors, 0 warnings, and not loaded.
@@ -262,21 +264,21 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 - **Access point:** d13, d14, d16, d17, d20 on the Zero 2 W (15.1) with the client side e7, e8, e10, e11 (Pi 5, 15.0); the Pi 5 as access point (open) e8; the Pi 4 as access point (b13, b16): the BSS started and stopped, no client joined; d21 and e12 for the later joins. [hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10.
 - **Scan of TKIP-only, WEP and mixed-TKIP networks, station TKIP and WEP, open network:** e10, e7, e11, e12 (Pi 5).
 - **`ap_hide_live`, no open BSS after `hostapd` stops:** d16, b12, b13, d20, b16.
-- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`.
+- **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`; error recovery (`recover`, `fault_inject`, the trap record).
 
 ## What the table shows
 
-The two tables hold 63 feature rows and 7 configurations: 441 cells. The six rows without code (five known limits and one not implemented) are not counted.
+The two tables hold 64 feature rows and 7 configurations: 448 cells. The six rows without code (five known limits and one not implemented) are not counted.
 
 | Result | Cells |
 | --- | --- |
 | ✓ run and passed | 114 |
 | ◐ partly run | 46 |
 | ✗ run and failed | 2 |
-| · code in the module, never run there | 250 |
+| · code in the module, never run there | 257 |
 | n/a | 28 |
 | — no code | 1 |
 
-Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 44; P4 15.1 27 / 15 / 0 / 18; Z 15.0 14 / 0 / 0 / 43; Z 15.1 31 / 16 / 0 / 9; P5 15.0 25 / 11 / 1 / 22; P5 15.1 0 / 0 / 0 / 61; P5 MMC 1 / 3 / 1 / 53. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
+Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 45; P4 15.1 27 / 15 / 0 / 19; Z 15.0 14 / 0 / 0 / 44; Z 15.1 31 / 16 / 0 / 10; P5 15.0 25 / 11 / 1 / 23; P5 15.1 0 / 0 / 0 / 62; P5 MMC 1 / 3 / 1 / 54. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
 
-162 cells have a run behind them. Of the 63 rows, 6 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.
+162 cells have a run behind them. Of the 64 rows, 7 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.

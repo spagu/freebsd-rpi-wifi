@@ -37,7 +37,7 @@ Both drivers decide per chip number, after reading the PMU revision (`bwfm_chip_
 - Linux reads this after function 2 is ready, at the point where it would otherwise restore the saved clock request (`brcmf_sdio_download_firmware()` end) **[L]**; OpenBSD the same in `bwfm_sdio_preinit()` **[O]**. `cywfm` reads it at the same point, just before the poll thread starts.
 - Chip revision 6 of the CYW43455 and revision 1 of the 43430 are the ones these boards carry ([R], `chip 17221 rev 6`, `chip 43430 rev 1` in the load logs). The bit and the register are set on the CYW43455 (Pi 4 and Pi 5) and 0 on the 43430 (Zero 2 W), where the module keeps the HT clock forced (section 9) **[R]**.
 - The SDIO core is revision 21 on both chips ([R], load logs); KSO exists from revision 12 (`brcmf_sdio_kso_init()` **[L]**, `bwfm_sdio_attach()` **[O]**).
-- Linux reserves the last 64 KB of RAM on the 43430 for the engine when it reads the firmware's shared area (`srsize`, `brcmf_chip_socram_ramsize()`) **[L]**. `cywfm` does not read the shared area; the NVRAM still goes to the end of RAM as Linux places it **[L]**.
+- Linux reserves the last 64 KB of RAM on the 43430 for the engine when it reads the firmware's shared area (`srsize`, `brcmf_chip_socram_ramsize()`) **[L]**. `cywfm` reads the shared area only for the firmware's trap record after a halt (`hw.cywfm.fault`, [error-recovery.md](error-recovery.md)), not for this; the NVRAM still goes to the end of RAM as Linux places it **[L]**.
 
 ## 3. Registers and bits
 
