@@ -4,7 +4,7 @@
  * Copyright (c) 2026 spagu
  */
 
-/* Host-side tests for driver/cywfm_intr.c (card interrupt, T55). */
+/* Host-side tests for driver/cywfm_intr.c (card interrupt). */
 
 #include <stdio.h>
 

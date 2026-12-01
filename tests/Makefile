@@ -4,7 +4,7 @@
 #   test_sdio  driver/cywfm_sdio.c, driver/cywfm_cccr.c
 #   test_chip  driver/cywfm_chip.c
 #   test_irq   driver/cywfm_irq.c
-#   test_intr  driver/cywfm_intr.c (SDIO card interrupt, T55)
+#   test_intr  driver/cywfm_intr.c (SDIO card interrupt)
 #   test_board driver/cywfm_board.c (board profiles, firmware by board)
 #   test_erom  driver/cywfm_erom.c, with the EROM captured from the chip
 #              (fixtures/cyw43455-erom.inc, fixtures/bcm43430-erom.inc)
@@ -14,9 +14,9 @@
 #   test_sdpcmseq driver/cywfm_sdpcmseq.c (receive order); with
 #              test_sdpcmseq2.c the sequences of sdpcmseq_cases.h, with
 #              test_sdpcmseq3.c driver/cywfm_seqring.c (last frames)
-#   test_glom  driver/cywfm_glom.c (aggregated receive frames, T57)
+#   test_glom  driver/cywfm_glom.c (aggregated receive frames)
 #   test_bcdc  driver/cywfm_bcdc.c; with driver/cywfm_sdpcm.c a long
-#              control frame end to end (T43d)
+#              control frame end to end
 #   test_event driver/cywfm_event.c, with event frames captured from the
 #              chip (fixtures/cyw43455-events.inc)
 #   test_data  driver/cywfm_data.c
@@ -24,56 +24,55 @@
 #              from the chip (fixtures/cyw43455-events.inc)
 #   test_wlkey driver/cywfm_wlkey.c (join, key and disassociation
 #              parameters)
-#   test_wlreqie driver/cywfm_wlreqie.c (T78: the RSN or WPA element of
+#   test_wlreqie driver/cywfm_wlreqie.c (the RSN or WPA element of
 #              a station's association request against the one given;
 #              the rejoin of hw.cywfm.join_ie_rejoin, the join numbers
 #              that tell an event of the association left, its link
 #              down and the wait before the rejoin's join, no second
 #              rejoin before an association is reported)
 #   test_wllink driver/cywfm_wllink.c (country, dBm, rate, power)
-#   test_wlcc  driver/cywfm_wlcc.c (T80: the country claimed in
+#   test_wlcc  driver/cywfm_wlcc.c (the country claimed in
 #              net80211's regdomain at attach, letters to ISO number)
 #   test_wlchan driver/cywfm_wlchan.c (chanspec encoder and decoder, the
-#              "chanspecs" list, wide channel offer; T53)
-#   test_wldfs driver/cywfm_wldfs.c (DFS status and the host's steps; T53)
+#              "chanspecs" list, wide channel offer)
+#   test_wldfs driver/cywfm_wldfs.c (DFS status and the host's steps)
 #   test_wlap  driver/cywfm_wlap.c, driver/cywfm_wlapsta.c (access point:
 #              association request elements, channel, port rules, events,
 #              station commands)
 #   test_wlapcfg driver/cywfm_wlapsec.c, driver/cywfm_wlapcfg.c (access
 #              point: security, BSS start and stop settings); with
 #              test_wlapcfg2.c the plans of bsscfg 0 against
-#              fixtures/wlapcfg-primary.inc (written before T54 step 5
+#              fixtures/wlapcfg-primary.inc (written before the second interface
 #              by wlapcfg_golden.c) and those of a second interface;
-#              with test_wlapcfg3.c WPA-PSK and WPA/WPA2 mixed (T62);
+#              with test_wlapcfg3.c WPA-PSK and WPA/WPA2 mixed;
 #              with test_wlapcfg4.c driver/cywfm_wlapgate.c (whether a
 #              move into RUN starts the BSS: ifnet down, security
 #              removed from a running secured BSS); with test_wlapcfg5.c
-#              its retry of an interface-up net80211 dropped (T79)
-#              and of a vap left in RUN with no BSS (T79b)
+#              its retry of an interface-up net80211 dropped
+#              and of a vap left in RUN with no BSS
 #   test_wlaplive driver/cywfm_wlaplive.c (which request on a running BSS
 #              the firmware takes live: hidessid as closednet)
 #   test_fwprobe driver/cywfm_fwprobe.c (the hw.cywfm.fw_get request text)
 #   test_wlif  driver/cywfm_wlif.c, driver/cywfm_wlifmap.c (second
-#              firmware interface, T54: bsscfg prefix, interface_create,
+#              firmware interface: bsscfg prefix, interface_create,
 #              IF event, address, interface map)
 #   test_wlmvap driver/cywfm_wlmvap.c (station and access point on one
-#              chip, T54 steps 4-5: newstate calls, join rules, follow)
-#   test_hs    driver/cywfm_hs.c (bus speed register, high-speed decision;
-#              T56)
-#   test_sleep driver/cywfm_srcap.c, driver/cywfm_sleep.c (bus sleep,
-#              T58: save/restore engine registers, state machine)
-#   test_wlofl driver/cywfm_wlofl.c (T61: ARP and ND offload, packet
+#              chip: newstate calls, join rules, follow)
+#   test_hs    driver/cywfm_hs.c (bus speed register, high-speed decision)
+#   test_sleep driver/cywfm_srcap.c, driver/cywfm_sleep.c (bus sleep:
+#              save/restore engine registers, state machine)
+#   test_wlofl driver/cywfm_wlofl.c (ARP and ND offload, packet
 #              filter and keep-alive plans)
-#   test_monprobe driver/cywfm_monprobe.c (T64c: the hw.cywfm.mon_set
+#   test_monprobe driver/cywfm_monprobe.c (the hw.cywfm.mon_set
 #              rules, the data channel frame classes, the log rate)
 #   test_monframe driver/cywfm_monframe.c, driver/cywfm_monhdr.c,
-#              driver/cywfm_monrtap.c (T64d: monitor vap, the 802.11
+#              driver/cywfm_monrtap.c (monitor vap, the 802.11
 #              frame parser in both formats, the 43455's receive status
 #              header, counters, radiotap); with driver/cywfm_bcdc.c
 #              for its little-endian reader
-#   test_start driver/cywfm_start.c (T29d: start thread of bus sdiob,
+#   test_start driver/cywfm_start.c (start thread of bus sdiob,
 #              its steps, outcome, detach wait and hw.cywfm.start text)
-#   test_wlonrule driver/cywfm_wlonrule.c (T45g: hw.cywfm.pi5_wl_on mode,
+#   test_wlonrule driver/cywfm_wlonrule.c (hw.cywfm.pi5_wl_on mode,
 #              guards, data word, read-back checks, timing, state text)
 #   test_fcstall driver/cywfm_fcstall.c (flow control stall guard: when
 #              hw.cywfm.fc_stall_ms fires, and when it gives up after its

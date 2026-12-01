@@ -87,8 +87,8 @@ testBuild(void)
 }
 
 /*
- * T54: the interface index in bits 12-15 of the flags.  Index 0 gives
- * the bytes of every command before T54 (testBuild()); 15 is the last
+ * the interface index in bits 12-15 of the flags.  Index 0 gives
+ * the bytes of every command before the index existed (testBuild()); 15 is the last
  * one, 16 is refused.  Parsed back by cywfmBcdcParse().
  */
 static void
@@ -118,7 +118,7 @@ testBuildIf(void)
 }
 
 /*
- * T43d: a buffer longer than a command carries goes out cut at 1518
+ * a buffer longer than a command carries goes out cut at 1518
  * bytes with its whole length announced; the limits of data and buffer.
  */
 static void

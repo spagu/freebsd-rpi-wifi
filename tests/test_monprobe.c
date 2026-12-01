@@ -5,7 +5,7 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_monprobe.c (T64c): the rules of
+ * Host-side tests for driver/cywfm_monprobe.c: the rules of
  * hw.cywfm.mon_set, the classes of data channel frames, the counters and
  * the log rate.
  */

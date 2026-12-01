@@ -5,7 +5,7 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_wlmvap.c (T54 steps 4-5): every
+ * Host-side tests for driver/cywfm_wlmvap.c: every
  * class of iv_newstate call for one vap, the station and the access
  * point of the second interface (direct calls of markwaiting and
  * wakeupwaiting, the normal path, an address change), the join rules
@@ -143,7 +143,7 @@ testJoin(void)
 	struct cywfmWlMvJoinIn in;
 	const char *why;
 
-	/* No access point: the join of before T54. */
+	/* No access point: the join as it was with one interface. */
 	joinIn(&in, false);
 	cywfmWlMvJoin(&in, &out, &why);
 	CHECK(out.full && out.pm == 2 && out.roamOff == 0 && !out.stopAp);

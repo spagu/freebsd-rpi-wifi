@@ -4,7 +4,7 @@
  * Copyright (c) 2026 spagu
  */
 
-/* Host-side tests for driver/cywfm_hs.c (T56, high-speed bus). */
+/* Host-side tests for driver/cywfm_hs.c (high-speed bus). */
 
 #include <stdio.h>
 #include <string.h>

@@ -217,7 +217,7 @@ testElements(void)
 }
 
 /*
- * T74: a record of an access point with Privacy and a WPA (TKIP) element,
+ * a record of an access point with Privacy and a WPA (TKIP) element,
  * and one with Privacy and no security element (WEP), both with HT
  * elements as the firmware's own beacon carries, pass the checks and
  * keep Privacy and the WPA element in the frame.
@@ -561,7 +561,7 @@ testNames(void)
 	    "security not supported") == 0);
 	CHECK(strcmp(cywfmWlResultName((enum cywfmWlResult)99),
 	    "unknown result") == 0);
-	/* T74: a start waits for these two, every other result is final. */
+	/* a start waits for these two, every other result is final. */
 	CHECK(cywfmWlResultWaits(CYWFM_WL_NO_IE));
 	CHECK(cywfmWlResultWaits(CYWFM_WL_NO_SSID));
 	CHECK(!cywfmWlResultWaits(CYWFM_WL_OK));

@@ -355,7 +355,7 @@ testRsnSecurity(void)
 	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 }
 
-/* T78: the AKM, the capabilities and where they sit. */
+/* the AKM, the capabilities and where they sit. */
 static void
 testRsnFields(void)
 {
@@ -421,7 +421,7 @@ testKeys(void)
 	CHECK(getLe32(buf + 112) == 2 && getLe32(buf + 116) == 2);
 	CHECK(zero(buf, 156, 164));
 
-	/* T62: an access point's TKIP keys keep the PTK order, no swap. */
+	/* an access point's TKIP keys keep the PTK order, no swap. */
 	CHECK(cywfmWlKey(buf, sizeof(buf), 0, CYWFM_WL_ALGO_TKIP, key, 32,
 	    bssid, false, true, &len) == CYWFM_WL_OK);
 	CHECK(getLe32(buf) == 0 && getLe32(buf + 4) == 32);

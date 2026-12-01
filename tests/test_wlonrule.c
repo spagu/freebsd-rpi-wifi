@@ -5,7 +5,7 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_wlonrule.c (T45g): the mode of
+ * Host-side tests for driver/cywfm_wlonrule.c: the mode of
  * hw.cywfm.pi5_wl_on, the guards, the data word that changes only the
  * line's bit, the read-back checks, the timing and the state text.
  */

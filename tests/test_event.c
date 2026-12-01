@@ -288,7 +288,7 @@ testMaskAp(void)
 	memset(mask, 0, sizeof(mask));
 	CHECK(cywfmEventMaskSet(mask, sizeof(mask), CYWFM_E_LINK));
 	CHECK(cywfmEventMaskAp(mask, sizeof(mask)));
-	/* 4; 8, 10; 16 (kept), 23; 64, 65, 66; 80 (17: station mask, T62b). */
+	/* 4; 8, 10; 16 (kept), 23; 64, 65, 66; 80 (17: station mask). */
 	CHECK(mask[0] == 0x10 && mask[1] == 0x05 && mask[2] == 0x81);
 	CHECK(mask[8] == 0x07 && mask[10] == 0x01);
 	for (i = 3; i < sizeof(mask); i++) {
@@ -330,7 +330,7 @@ testStaIes(void)
 	CHECK(!cywfmEventStaIes(&ev, 8, &iesLen));
 }
 
-/* A Michael failure: group or pairwise by the flag, addresses (T62b). */
+/* A Michael failure: group or pairwise by the flag, addresses. */
 static void
 testMic(void)
 {

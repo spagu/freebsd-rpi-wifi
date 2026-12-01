@@ -96,8 +96,8 @@ testTxFrame(void)
 }
 
 /*
- * T54: interface 0 gives the headers of the code before T54 byte for
- * byte (captured from it: sequence 9, priority 5, 60 bytes); interface
+ * Interface 0 gives the headers of the code before the interface index
+ * byte for byte (captured from it: sequence 9, priority 5, 60 bytes); interface
  * 1 differs in byte 2 of the BCDC header only; 16 is refused.
  */
 static void
@@ -134,7 +134,7 @@ testRxPacket(void)
 	CHECK(cywfmDataRxPacket(buf, len, &off, &pktLen, &ifIdx) ==
 	    CYWFM_DATA_OK);
 	CHECK(off == 12 && pktLen == 42 && ifIdx == 3);
-	/* T54: the interface index, bits 0-3 of byte 2. */
+	/* the interface index, bits 0-3 of byte 2. */
 	buf[2] = 0xf1;
 	CHECK(cywfmDataRxPacket(buf, len, &off, &pktLen, &ifIdx) ==
 	    CYWFM_DATA_OK && ifIdx == 1);
@@ -252,7 +252,7 @@ testAccounting(void)
 	cywfmDataRxDone(&st, 98, CYWFM_RXD_NOMBUF);
 	CHECK(st.rxPackets == 1 && st.rxBytes == 98);
 	CHECK(st.rxDrop[CYWFM_RXD_NOMBUF] == 1);
-	/* T64d: 802.3 for a monitor vap, the last reason, has its own slot. */
+	/* 802.3 for a monitor vap, the last reason, has its own slot. */
 	cywfmDataRxDone(&st, 98, CYWFM_RXD_MONITOR);
 	CHECK(st.rxDrop[CYWFM_RXD_MONITOR] == 1 && st.rxPackets == 1);
 	CHECK(CYWFM_RXD_MONITOR + 1 == CYWFM_RXD_NUM);

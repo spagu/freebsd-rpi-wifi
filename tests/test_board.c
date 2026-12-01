@@ -73,7 +73,7 @@ testFind(void)
 	    pi5->hostMemStart == 0x1001100000ull);
 	CHECK(cywfmBoardFind("raspberrypi,5-compute-module")->sdiobOnly);
 	CHECK(cywfmBoardFind("raspberrypi,500")->sdiobOnly);
-	/* WL_ON on GIO bank 0, pin 28 (T45g); only the Pi 5 Model B. */
+	/* WL_ON on GIO bank 0, pin 28; only the Pi 5 Model B. */
 	CHECK(pi5->gioBase == 0x107d508500ull && pi5->gioWlOnPin == 28);
 	CHECK(cywfmBoardFind("raspberrypi,5-compute-module")->gioBase == 0);
 	CHECK(cywfmBoardFind("raspberrypi,500")->gioBase == 0);

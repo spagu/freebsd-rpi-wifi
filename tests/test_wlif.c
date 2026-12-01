@@ -6,7 +6,7 @@
 
 /*
  * Host-side tests for driver/cywfm_wlif.c and driver/cywfm_wlifmap.c
- * (T54): the bsscfg prefix of per-BSS variables, the interface_create
+ * (second firmware interface): the bsscfg prefix of per-BSS variables, the interface_create
  * structures (hand-built from the layout of Linux fwil_types.h), the IF
  * event, the second address and the interface map.
  */

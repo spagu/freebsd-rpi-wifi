@@ -8,7 +8,7 @@
  * Frame sequences for the receive order tracker (driver/cywfm_sdpcmseq.c)
  * beyond the ones captured on the boards, used by test_sdpcmseq2.c.  The
  * wire order they follow is in docs/glom.md, section 2: a control frame
- * passes queued single frames with its own number (T36), or passes an
+ * passes queued single frames with its own number, or passes an
  * aggregate the firmware is still filling with the number of the frame
  * numbered before it (the aggregate's last subframe, or a control frame
  * just before it), and its own number never comes (TM1, TM4).  Each
@@ -52,9 +52,9 @@ static const struct seqCase seqCases[] = {
 	{ "two controls, one aggregate", 100,
 	    SEQ(C(104), C(108), G(100), D(101), D(102), D(103), D(104),
 	    D(106), D(107), D(108), G(110), D(111)), 2, 0, 0, 2 },
-	/* wire: a control frame of the T36 kind is held when another
+	/* wire: an early control frame is held when another
 	   passes the aggregate after the single frames. */
-	{ "T36 control, then one passing an aggregate", 20,
+	{ "early control, then one passing an aggregate", 20,
 	    SEQ(C(23), C(28), D(20), D(21), D(22), G(24), D(25), D(26),
 	    D(27), D(28), G(30), D(31)), 2, 0, 0, 1 },
 	/* wire: the early number belongs to the aggregate after next. */

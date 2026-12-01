@@ -4,7 +4,7 @@
  * Copyright (c) 2026 spagu
  */
 
-/* Host-side tests for driver/cywfm_wlcc.c (T80: country claimed at attach). */
+/* Host-side tests for driver/cywfm_wlcc.c (country claimed at attach). */
 
 #include <stdio.h>
 #include <string.h>

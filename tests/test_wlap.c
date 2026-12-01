@@ -131,7 +131,7 @@ testChan(void)
 	CHECK(CH20(165, a, true) == CYWFM_WL_OK);
 	CHECK(CH20(177, a, true) == CYWFM_WL_OK);
 	CHECK(CH20(36, a, false) == CYWFM_WL_BAD_CHAN);
-	/* DFS channels: the firmware's list and marks decide (T53). */
+	/* DFS channels: the firmware's list and marks decide. */
 	CHECK(CH20(52, a, true) == CYWFM_WL_OK);
 	CHECK(CH20(100, a, true) == CYWFM_WL_OK);
 	CHECK(CH20(144, a, true) == CYWFM_WL_OK);
@@ -146,7 +146,7 @@ testChan(void)
 	CHECK(chanOk(36, 38, 20, a, true, NULL) == CYWFM_WL_BAD_CHAN);
 }
 
-/* T53: 40 and 80 MHz only when the firmware listed them. */
+/* 40 and 80 MHz only when the firmware listed them. */
 static void
 testChanWide(void)
 {
@@ -272,7 +272,7 @@ testEvents(void)
 	CHECK(kind(16, 0, 4, 0) == CYWFM_WL_AP_EV_BSS_DOWN);
 	CHECK(kind(65, 0, 0, 0) == CYWFM_WL_AP_EV_BSS_DOWN);
 	CHECK(kind(80, 0, 0, 0) == CYWFM_WL_AP_EV_BSS_DOWN);
-	/* MIC error: not the access point code's since T62b (cywfm_mic.c). */
+	/* MIC error: not the access point code's (cywfm_mic.c). */
 	CHECK(kind(17, 0, 0, 0) == CYWFM_WL_AP_EV_IGNORE);
 	CHECK(kind(66, 0, 0, 0) == CYWFM_WL_AP_EV_LOG);
 	CHECK(kind(69, 0, 0, 0) == CYWFM_WL_AP_EV_IGNORE);

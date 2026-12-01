@@ -5,12 +5,12 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_wlapcfg.c, T54, linked into
+ * Host-side tests for driver/cywfm_wlapcfg.c (the second interface's plans), linked into
  * test_wlapcfg (one binary, so that gcov counts the file once): the plans of bsscfg
  * 0 (one access point alone) stay byte for byte those written to
  * fixtures/wlapcfg-primary.inc before the second interface's plans
  * were added, with no step marked per BSS; the start and stop plans of
- * a second interface (T54 step 5): no DOWN, apsta or SET_REGULATORY,
+ * a second interface: no DOWN, apsta or SET_REGULATORY,
  * security as per-BSS variables, the stop by the empty SET_SSID alone.
  */
 

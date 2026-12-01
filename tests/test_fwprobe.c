@@ -37,7 +37,7 @@ parse(const char *s)
 	return (cywfmFwProbeParse(text, &probe));
 }
 
-/* The three forms that were there before (T41-T43b). */
+/* The three forms that were there first. */
 static void
 testOldForms(void)
 {
@@ -71,7 +71,7 @@ testOldForms(void)
 	    probe.kind == CYWFM_FWPROBE_GET);
 	CHECK(parse("x:00 11") == CYWFM_FWPROBE_OK &&
 	    probe.kind == CYWFM_FWPROBE_GET);
-	/* The set form does not cut the name (T42). */
+	/* The set form does not cut the name. */
 	CHECK(parse("abcdefghijklmnopqrstuvwxyz0123456789:00") ==
 	    CYWFM_FWPROBE_OK && strlen(probe.name) == 36);
 
@@ -115,7 +115,7 @@ testCmdForm(void)
 	CHECK(parse("159/484+50000000") == CYWFM_FWPROBE_OK);
 	CHECK(probe.cmd == 159 && probe.outLen == 484 && probe.inLen == 4);
 	CHECK(probe.in[0] == 0x50 && probe.in[1] == 0);
-	/* T43e: up to the control path's limit, 128 stations of ASSOCLIST. */
+	/* up to the control path's limit, 128 stations of ASSOCLIST. */
 	CHECK(CYWFM_FWPROBE_OUT_MAX == 8192);
 	CHECK(parse("159/1") == CYWFM_FWPROBE_OK && probe.outLen == 1);
 	CHECK(parse("159/485") == CYWFM_FWPROBE_OK && probe.outLen == 485);
@@ -188,7 +188,7 @@ testNames(void)
 	    "unknown result") == 0);
 }
 
-/* T54: "@n" on every form, cut off before the form is parsed. */
+/* "@n" on every form, cut off before the form is parsed. */
 static void
 testAtForm(void)
 {
@@ -223,7 +223,7 @@ testAtForm(void)
 }
 
 /*
- * T54: interface_create creates an interface although it is a get, and
+ * interface_create creates an interface although it is a get, and
  * interface_remove deletes one: refused in every form, with or without
  * "@n"; a longer or shorter name passes.
  */

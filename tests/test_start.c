@@ -5,8 +5,8 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_start.c (start thread on sdiob, T29d;
- * detach during the file read, T29j; lifetime of the locks, T29i).
+ * Host-side tests for driver/cywfm_start.c (start thread on sdiob;
+ * detach during the file read; lifetime of the locks).
  */
 
 #include <errno.h>
@@ -67,7 +67,7 @@ testDetach(void)
 	CHECK(cywfmDetachNext(true, false, 0, 0, 5000) == CYWFM_DETACH_BUSY);
 }
 
-/* T29j: a thread inside firmware_get() gets the shorter limit. */
+/* a thread inside firmware_get() gets the shorter limit. */
 static void
 testDetachFiles(void)
 {
@@ -92,7 +92,7 @@ testDetachFiles(void)
 	    CYWFM_DETACH_BUSY_FILES);
 }
 
-/* T29i: the lifetime of the locks and the gate's answer. */
+/* the lifetime of the locks and the gate's answer. */
 static void
 testLife(void)
 {

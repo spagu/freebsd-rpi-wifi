@@ -5,7 +5,7 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_wlchan.c (T53): the chanspec encoder
+ * Host-side tests for driver/cywfm_wlchan.c: the chanspec encoder
  * and decoder, the "chanspecs" list with crafted answers, the
  * per-channel marks and the offer of wide channels.
  */

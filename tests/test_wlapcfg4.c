@@ -98,7 +98,7 @@ testSecuredToSecured(void)
 	simLeave(&v);
 	CHECK(v.held);
 	CHECK(simRun(&v) == CYWFM_WL_APGO_START && v.held);
-	/* WPA2 to WPA/WPA2 mixed (T62): still secured. */
+	/* WPA2 to WPA/WPA2 mixed: still secured. */
 	simLeave(&v);
 	v.wpa1 = true;
 	CHECK(simRun(&v) == CYWFM_WL_APGO_START && v.held);

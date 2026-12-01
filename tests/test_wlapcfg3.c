@@ -5,7 +5,7 @@
  */
 
 /*
- * Host-side tests for T62 in driver/cywfm_wlapsec.c and
+ * Host-side tests in driver/cywfm_wlapsec.c and
  * driver/cywfm_wlapcfg.c: an access point with WPA-PSK (WPA1 alone,
  * from hostapd's WPA element) and with WPA/WPA2 mixed (both elements):
  * the security values, the exact security steps of the start, and every
@@ -43,7 +43,7 @@ static const uint8_t mixRsn[] = {
 
 /* hostapd's elements with two pairwise ciphers in each (wpa_pairwise=
  * CCMP TKIP, rsn_pairwise=CCMP TKIP): hostapd writes CCMP first, the
- * firmware's own elements list TKIP first (Pi 5 run v4b, T73). */
+ * firmware's own elements list TKIP first (Pi 5 run v4b). */
 static const uint8_t wpaTwo[] = {
 	221, 26, 0x00, 0x50, 0xf2, 1, 1, 0, 0x00, 0x50, 0xf2, 2,
 	2, 0, 0x00, 0x50, 0xf2, 4, 0x00, 0x50, 0xf2, 2,
@@ -156,7 +156,7 @@ testMixed(void)
 	uint8_t rsn[sizeof(mixRsn)];
 	uint8_t wpa[sizeof(wpaIe)];
 
-	/* T73: wpa_pairwise=TKIP, rsn_pairwise=CCMP (the Pi 5 run v4b):
+	/* wpa_pairwise=TKIP, rsn_pairwise=CCMP (the Pi 5 run v4b):
 	 * wsec 6 would list TKIP and CCMP in both elements, hostapd's own
 	 * list TKIP and CCMP: the client fails at message 3: refused. */
 	bssWpa(&b, wpaIe, sizeof(wpaIe), mixRsn, sizeof(mixRsn));

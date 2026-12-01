@@ -10,7 +10,7 @@
  * one line with the SET_SSID parameters in hex.  tests/test_wlapcfg2.c
  * compares this text with fixtures/wlapcfg-primary.inc, which was
  * written by the same code against cywfm_wlapcfg.c as it was before
- * T54 step 5 (tests/Makefile, target wlapcfg-golden): the plans of
+ * the second interface was added (tests/Makefile, target wlapcfg-golden): the plans of
  * interface 0 must stay byte for byte what they were.
  */
 

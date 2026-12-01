@@ -142,7 +142,7 @@ testParseInvalid(void)
 	CHECK(off == 99 && len == 99);
 }
 
-/* T43d: per-channel limits after a parse with the control limit. */
+/* per-channel limits after a parse with the control limit. */
 static void
 testChanFits(void)
 {

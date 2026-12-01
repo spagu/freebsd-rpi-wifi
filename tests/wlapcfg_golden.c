@@ -7,7 +7,7 @@
 /*
  * Writes fixtures/wlapcfg-primary.inc: the plans of wlapcfg_cases.h as C
  * string literals.  Run once against cywfm_wlapcfg.c as it was before
- * T54 step 5 (`make wlapcfg-golden` at that commit); the file is kept,
+ * the second interface was added (`make wlapcfg-golden` at that commit); the file is kept,
  * and tests/test_wlapcfg2.c compares the current plans with it.
  */
 
@@ -21,7 +21,7 @@ main(void)
 	unsigned n;
 	size_t i;
 
-	printf("/* Written by tests/wlapcfg_golden.c before T54 step 5. */\n");
+	printf("/* Written by tests/wlapcfg_golden.c before the second interface. */\n");
 	for (n = 0; n < WLAPCFG_CASES; n++) {
 		printf("/* case %u: result %d */\n\"", n,
 		    (int)casesPlan(n, &plan));

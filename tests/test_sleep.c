@@ -147,7 +147,7 @@ testCycle(void)
 }
 
 /*
- * With the card interrupt (T58b): cywfmBusSleepBefore() passes "the chip
+ * With the card interrupt: cywfmBusSleepBefore() passes "the chip
  * signalled" as work, so a long check interval does not delay what the
  * chip starts.  The interrupt wakes at once, not as a look, restarts the
  * idle time, and the chip sleeps again only after the idle time.

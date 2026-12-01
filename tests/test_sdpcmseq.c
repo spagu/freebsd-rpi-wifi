@@ -6,7 +6,7 @@
 
 /*
  * Host-side tests for driver/cywfm_sdpcmseq.c (receive order): the
- * sequences captured on the boards (T36, glom_rx 1).  The sequences the
+ * sequences captured on the boards (glom_rx 1).  The sequences the
  * wire rules allow beyond them, and the candidates a board run must
  * confirm, are in test_sdpcmseq2.c, linked into the same binary; the
  * ring of the last frames (driver/cywfm_seqring.c) in test_sdpcmseq3.c.
@@ -56,7 +56,7 @@ notedOn(struct cywfmSdpcmSeq *track, uint8_t seq, uint8_t chan,
 	    lost == wantLost);
 }
 
-/* The same on one channel, as the sequences of T36 were written. */
+/* The same on one channel, as the captured sequences were written. */
 static bool
 noted(struct cywfmSdpcmSeq *track, uint8_t seq, enum cywfmSdpcmOrder want,
     unsigned wantLost)
@@ -117,7 +117,7 @@ testOrderGlom(void)
 	CHECK(notedOn(&t, 166, CTL, CYWFM_SDPCM_SEQ_OK, 0));
 	CHECK(notedOn(&t, 167, GLM, CYWFM_SDPCM_SEQ_OK, 0));
 
-	/* Aggregate after an early control frame of the T36 kind: the
+	/* Aggregate after an early control frame: the
 	   numbers before it, then the one after it; nothing shared. */
 	t.next = 174;
 	CHECK(notedOn(&t, 175, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));

@@ -5,7 +5,7 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_wlofl.c (T61): the address table
+ * Host-side tests for driver/cywfm_wlofl.c: the address table
  * (dedupe, overflow, comparison), the ARP and neighbour discovery
  * offload plans (on, addresses again, off, a forged table too long),
  * the packet filter value and its rule set, the keep-alive value and
@@ -256,7 +256,7 @@ testKeepAlive(void)
 	CHECK(cywfmWlKeepAliveMs(4000000) == CYWFM_WL_KEEP_MS_MAX);
 }
 
-/* T61b: the gate of the offload task, every input and the order. */
+/* the gate of the offload task, every input and the order. */
 static void
 testGate(void)
 {

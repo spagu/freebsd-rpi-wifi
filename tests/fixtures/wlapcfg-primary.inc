@@ -1,4 +1,4 @@
-/* Written by tests/wlapcfg_golden.c before T54 step 5. */
+/* Written by tests/wlapcfg_golden.c before the second interface. */
 /* case 0: result 0 */
 "2 0 mpc 0 1\n"
 "2 0 arp_ol 0 1\n"

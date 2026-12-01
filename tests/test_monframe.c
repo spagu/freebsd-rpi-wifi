@@ -6,7 +6,7 @@
 
 /*
  * Host-side tests for driver/cywfm_monframe.c, driver/cywfm_monhdr.c and
- * driver/cywfm_monrtap.c (T64d, monitor vap M4): the parser of a
+ * driver/cywfm_monrtap.c (monitor vap M4): the parser of a
  * delivered 802.11 frame in both formats, its counters, the signal in
  * bytes 2-3 (BARE) or in the receive status header (RXSTS), the FCS left
  * out (BARE) or kept (RXSTS), the hand-off rule and the radiotap header.

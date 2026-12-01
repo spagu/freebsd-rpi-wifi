@@ -19,8 +19,8 @@
 
 static int failures;
 
-int	wlapcfg2Run(void);	/* test_wlapcfg2.c: T54 plans */
-int	wlapcfg3Run(void);	/* test_wlapcfg3.c: T62 WPA-PSK, mixed */
+int	wlapcfg2Run(void);	/* test_wlapcfg2.c: second interface plans */
+int	wlapcfg3Run(void);	/* test_wlapcfg3.c: WPA-PSK, mixed */
 int	wlapcfg4Run(void);	/* test_wlapcfg4.c: the start gate */
 int	wlapcfg5Run(void);	/* test_wlapcfg5.c: the lost up's retry */
 
@@ -122,7 +122,7 @@ testSecurity(void)
 	CHECK(cywfmWlApSecurity(&b, &sec) == CYWFM_WL_UNSUPPORTED);
 	b.auth = CYWFM_WL_AUTH_OPEN;
 	b.wpa1 = true;
-	/* T62: WPA1 is offered; hostapd's element has not come yet. */
+	/* WPA1 is offered; hostapd's element has not come yet. */
 	CHECK(cywfmWlApSecurity(&b, &sec) == CYWFM_WL_NO_IE);
 	CHECK(secOf(rsnIe, sizeof(rsnIe), &sec) == CYWFM_WL_OK);
 	CHECK(sec.sec == CYWFM_WL_SEC_WPA2 && sec.set.wsec == 4 &&
@@ -307,7 +307,7 @@ testStartBad(void)
 	b.ssidLen = 33;
 	CHECK(cywfmWlApConfig(&b, &plan) == CYWFM_WL_BAD_SSID);
 	/*
-	 * T74: an empty SSID is a wait whatever else is missing, so that
+	 * an empty SSID is a wait whatever else is missing, so that
 	 * no refusal is counted for a start hostapd has not finished.
 	 */
 	setBss(&b, NULL, 0);

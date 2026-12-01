@@ -2,21 +2,19 @@
 
 A built `cywfm.ko` for cards prepared without a compiler on the board ([docs/install-card.md](../docs/install-card.md)). `tools/prepare-card.sh` and `tools/prepare-card.ps1` take the module from here and check it against `SHA256` first.
 
-| Directory | Module version | Built on | SHA-256 |
+| Directory | Module | Built on | SHA-256 |
 | --- | --- | --- | --- |
-| `freebsd-15.0-arm64/` | `0.16.1-t36` | FreeBSD 15.0-RELEASE-p13, GENERIC arm64 (`kern.osreldate` 1500068), on a Raspberry Pi Zero 2 W, from the driver sources of the commit that brought this file | `9fc84b49b0a58c76397d6629c3c968c01f7497d760a138a84e0fda2326bb9bbf` |
+| `freebsd-15.0-arm64/` | an older build, before the Pi 5 board profile | FreeBSD 15.0-RELEASE-p13, GENERIC arm64 (`kern.osreldate` 1500068), on a Raspberry Pi Zero 2 W | `9fc84b49b0a58c76397d6629c3c968c01f7497d760a138a84e0fda2326bb9bbf` |
 
-The file is the one that ran on the Zero 2 W: two boots from `rc.conf` and TCP runs ([docs/boards.md](../docs/boards.md)). It was copied from `/boot/modules` of that board and its SHA-256 compared on both sides; the driver sources it was built from were sent from this repository.
+The file was copied from `/boot/modules` of that board and its SHA-256 compared on both sides (measured). It is not the current module: it has no Pi 5 profile, so do not use it on a Pi 5, and its version string is not the current `CYWFM_VERSION`. Check a copy with the `SHA256` file beside it. The two prepare-card scripts still read the module from this directory.
 
-## Which kernels it loads on
+The current release archives are on the GitHub releases page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases). The pre-release there carries one archive per FreeBSD release: the 15.0 archive holds a module built on a Pi 5 that has not been loaded, and the 15.1 archive holds a module built on a Zero 2 W (taken from the maintainer's report on that pre-release, not re-checked here).
 
-- FreeBSD 15.0-RELEASE, GENERIC arm64, any patch level: run on p13.
-- A kernel older than the build (`kern.osreldate` below 1500068) refuses the module: a module records the kernel version it was built on as its minimum.
-- FreeBSD 15.1-RELEASE: the same sources, built on 15.1-RELEASE-p7, run on both boards. The file kept here, built on 15.0, was loaded on 15.1-RELEASE-p7 on both boards and associated with WPA2.
-- FreeBSD 15.2 and later 15.x: **unverified.**
+## Which kernels a module loads on
+
+- A kernel older than the one the module was built on refuses it: a module records the kernel version it was built on as its minimum (`kern.osreldate` 1500068 for the file in this tree, read from the build).
+- Build on the release you run; the archive name carries the release.
 - A kernel with `options MMCCAM`: no, see [docs/kernel-stacks.md](../docs/kernel-stacks.md).
-
-This version also ran on a Raspberry Pi 4 as a build made on that board; the file kept here was loaded there on 15.1.
 
 ## Making a new one
 
@@ -30,7 +28,7 @@ Then update the table above. The chip's firmware files are not in this directory
 
 ## The release archive
 
-`make package` packs one archive for one FreeBSD release and architecture. The release 0.1.0 waits for the hardening and the long run; no archive has been published and nothing here is tagged.
+`make package` packs one archive for one FreeBSD release and architecture. Published archives are on the releases page named above.
 
 ```
 make package    # builds driver/cywfm.ko, then runs tools/package.sh

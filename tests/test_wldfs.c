@@ -5,7 +5,7 @@
  */
 
 /*
- * Host-side tests for driver/cywfm_wldfs.c (T53): the "dfs_status"
+ * Host-side tests for driver/cywfm_wldfs.c: the "dfs_status"
  * answer and every step of a start on a radar channel.
  */
 
