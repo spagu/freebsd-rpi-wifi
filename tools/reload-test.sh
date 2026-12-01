@@ -49,10 +49,15 @@
 # cannot hide what the board profile chooses.  A run with none of them
 # tests the profile defaults (on the Pi 4 that means the card interrupt
 # is on); all three at 0 is the control.  The script reads the kenv value
-# of the three (set or unset) before its first load and puts exactly that
-# back before it restores the boot module, also when a cycle fails or the
-# script is interrupted; the values of the operator's loader.conf are
-# there again when it ends.  The temporary files of the run (TCP rates,
+# of the three and of debug, stop_after and unload_reset (set or unset)
+# before its first load and puts exactly that back before it restores the
+# boot module, also when a cycle fails or the script is interrupted; the
+# values of the operator's loader.conf are there again when it ends.  The
+# reading and restoring code is tools/kenv-keep.sh, which must sit next to
+# this script (exit 2 if it does not).  On INT, TERM or HUP the script does
+# what it does at a failed cycle: summary, kenv values, and with
+# CYWFM_NET=1 the module and the network of rc.conf, then exit 1, so an
+# interrupted run over the Wi-Fi does not leave the board offline.  The temporary files of the run (TCP rates,
 # ping output) are in a private directory made by mktemp(1) under
 # $TMPDIR (default /tmp), removed when the script exits.  CYWFM_TCP=<host> runs iperf3 against that host both ways in
 # every cycle (CYWFM_TCP_SECS seconds each, default 10; needs CYWFM_NET=1
@@ -114,20 +119,45 @@ if [ -n "$tcpHost" ]; then
 	fi
 fi
 
+# The kenv helpers sit next to this script (copy both to the board).
+kenvKeepFile=$(dirname "$0")/kenv-keep.sh
+if [ ! -r "$kenvKeepFile" ]; then
+	echo "reload-test: $kenvKeepFile missing (copy tools/kenv-keep.sh next to the script)" >&2
+	exit 2
+fi
+. "$kenvKeepFile"
+
+# Every hw.cywfm kenv variable this script sets.
+kenvVars="card_intr f2_block bus_hs debug stop_after unload_reset"
+
 # Private work directory (mktemp, not a name that can be guessed), removed
-# on exit; the kenv values of the three tunables go back first if the
-# script stops before netRestore ran.
+# on exit; the kenv values go back first if the script stops before
+# netRestore ran.
 work=$(mktemp -d "${TMPDIR:-/tmp}/cywfm-reload.XXXXXX") || exit 1
 tcpFile=$work/tcp
 tunSaved=0
 tunRestored=0
+netDone=0
+pingPid=
 
 cleanup() {
 	[ "$tunSaved" = 0 ] || [ "$tunRestored" = 1 ] || restoreTunables
 	rm -rf "$work"
 }
+
+# INT, TERM and HUP: the Pi 4 is reachable over the Wi-Fi this script takes
+# down, so an interrupted run puts the kenv values, the module and the
+# network back (netRestore) before it ends.
+onSignal() {
+	trap '' INT TERM HUP
+	[ -z "$pingPid" ] || kill "$pingPid" 2>/dev/null
+	step "interrupted"
+	summary
+	netRestore
+	exit 1
+}
 trap cleanup EXIT
-trap 'exit 1' INT TERM
+trap onSignal INT TERM HUP
 
 # One "join-summary:" line per cycle from the syslog (tools/join-summary.sh).
 if [ -r "$(dirname "$0")/join-summary.sh" ]; then
@@ -164,28 +194,15 @@ setTunables() {
 	done
 }
 
-# The kenv value of the three tunables as the operator left it (or unset).
+# The kenv values as the operator left them (or unset), and exactly that
+# put back (tools/kenv-keep.sh).
 saveTunables() {
-	for tunV in card_intr f2_block bus_hs; do
-		if tunVal=$(kenv "hw.cywfm.$tunV" 2>/dev/null); then
-			eval "tunHad_$tunV=1; tunKeep_$tunV=\$tunVal"
-		else
-			eval "tunHad_$tunV=0"
-		fi
-	done
+	kenvSave $kenvVars
 	tunSaved=1
 }
 
-# Exactly what saveTunables read: the value back, or unset again.
 restoreTunables() {
-	for tunV in card_intr f2_block bus_hs; do
-		eval "tunHad=\$tunHad_$tunV; tunVal=\$tunKeep_$tunV"
-		if [ "$tunHad" = 1 ]; then
-			kenv "hw.cywfm.$tunV=$tunVal" >/dev/null
-		else
-			kenv -u "hw.cywfm.$tunV" 2>/dev/null
-		fi
-	done
+	kenvRestore
 	tunRestored=1
 }
 
@@ -281,6 +298,7 @@ netCycle() {
 		fi
 	done
 	[ -z "$gw" ] || wait "$pingPid"
+	pingPid=
 	step "cycle $i: silent $silent; pings: $(grep 'packets transmitted' "$pings"); flood: $(grep 'packets transmitted' "$flood")"
 	step "cycle $i: counters: $(sysctl hw.cywfm | grep -E '\.(fc_mask|flow_stops|flow_starts|rx_packets|tx_packets|tx_queued|rx_errors|ctl_timeouts|mailbox|queue_full): ' | sed 's/hw.cywfm.//' | tr '\n' ' ')"
 	if [ -n "$tcpHost" ]; then
@@ -292,14 +310,14 @@ netCycle() {
 	rm -f "$pings" "$flood"
 }
 
-# The operator's kenv values back, then the board on the network again
-# (CYWFM_NET=1), else a restart.
+# The operator's kenv values back (every variable the script set), then the
+# board on the network again (CYWFM_NET=1), else a restart.  Runs once.
 netRestore() {
+	[ "$netDone" = 0 ] || return 0
+	netDone=1
 	restoreTunables
 	[ "${CYWFM_NET:-0}" = 1 ] || return 0
 	pkill -f "ping -q -f" 2>/dev/null
-	kenv -u hw.cywfm.unload_reset 2>/dev/null
-	kenv -u hw.cywfm.debug 2>/dev/null
 	kldstat -q -m cywfm || kldload "$module"
 	hasAddress || service netif start wlan0 >/dev/null 2>&1
 	t=0

@@ -6,8 +6,12 @@
 # writer; the script notices that its counter stands still and says so.
 #
 # Every line goes to stdout (watch it over ssh) and to a log on /tmp
-# (tmpfs), never to the card, so the test itself writes only the
-# writer's file.  After each load the script records the stage,
+# (tmpfs; CYWFM_LOG names another file), never to the card, so the test
+# itself writes only the writer's file.  All other temporary files (writer
+# counter, dmesg marks, the DHCP files) are in a private directory made by
+# mktemp(1) under $TMPDIR (default /tmp) that is removed when the script
+# exits.  The code that saves and restores the kenv values is
+# tools/kenv-keep.sh; it must sit next to this script (exit 2 if not).  After each load the script records the stage,
 # hw.cywfm.irq_fix_active and hw.cywfm.irq_hidden (reads in which the
 # module's filter hid data bits, i.e. events the stock kernel mishandles).
 #
@@ -27,10 +31,11 @@
 # removed with kenv -u for the script's loads, so the board profile
 # decides.  On the Pi 4 a run without CYWFM_CARD_INTR therefore exercises
 # the card interrupt (the profile default); CYWFM_CARD_INTR=0 is the old
-# behaviour.  The script reads the kenv value of the three (set or unset)
+# behaviour.  The script reads the kenv value (set or unset) of each
+# hw.cywfm variable it sets, the three above and the others of this list,
 # before its first load and puts exactly that back when it exits, also
-# after a failed load, a stalled writer or an interrupt, so a value the
-# operator set in loader.conf is there again afterwards.
+# after a failed load, a stalled writer or an interrupt (INT, TERM, HUP),
+# so a value the operator set in loader.conf is there again afterwards.
 #
 # From stage `poll' on (iteration 5) each cycle also records the frame
 # counters of the poll thread, and from iteration 6 on the firmware
@@ -60,8 +65,9 @@
 # status and the driver's packet counters; SSIDs, BSSIDs and keys stay
 # out of the log.  CYWFM_WPA_HOLD seconds (default 10) then keep the
 # association before wpa_supplicant is stopped.  CYWFM_WPA_DEBUG=1 runs
-# it with -dd (never -K, so no keys) into /tmp/cywfm-wpa.log, which
-# names the network: keep it out of the repository.  A wrong passphrase
+# it with -dd (never -K, so no keys) into CYWFM_WPA_LOG (default
+# /tmp/cywfm-wpa.log), which names the network: keep it out of the
+# repository.  A wrong passphrase
 # must end in a state other than COMPLETED, never in a hang.
 #
 # From iteration 11b on: CYWFM_JOIN_DOWN (default 1) sets
@@ -152,8 +158,32 @@
 cycles=${1:-30}
 module=${2:-/tmp/cywfm.ko}
 wfile=${3:-/root/cywfm-writer.txt}
-log=/tmp/cywfm-irqfix.log
-cnt=/tmp/cywfm-writer.count
+log=${CYWFM_LOG:-/tmp/cywfm-irqfix.log}
+wpaLog=${CYWFM_WPA_LOG:-/tmp/cywfm-wpa.log}
+
+kenvKeepFile=$(dirname "$0")/kenv-keep.sh
+if [ ! -r "$kenvKeepFile" ]; then
+	echo "irqfix-test: $kenvKeepFile missing (copy tools/kenv-keep.sh next to the script)" >&2
+	exit 2
+fi
+. "$kenvKeepFile"
+
+# Every hw.cywfm kenv variable this script sets.
+kenvVars="card_guard irq_fix manage_pins debug ev_dump pm roam_off assoc_info
+    link_ms join_down leave_disassoc leave_wait_ms join_counters join_wait_ms
+    init_set card_intr f2_block bus_hs country stop_after"
+
+# Private work directory, removed on exit.
+work=$(mktemp -d "${TMPDIR:-/tmp}/cywfm-irqfix.XXXXXX") || exit 1
+cnt=$work/writer.count
+dmMark0=$work/dm0.mark
+dmMark1=$work/dm1.mark
+dhScript=$work/dhclient-script
+dhConf=$work/dhclient.conf
+dhLeases=$work/dhclient.leases
+dhPid=$work/dhclient.pid
+leaseFile=$work/lease
+wpaPid=$work/wpa.pid
 
 if [ -r "$(dirname "$0")/join-summary.sh" ]; then
 	. "$(dirname "$0")/join-summary.sh"
@@ -271,11 +301,11 @@ wlan_chans() {
 # ifconfig says, the firmware's answer and the channel list afterwards.
 wlan_country() {
 	say "cycle $i: before: $(ifconfig wlan0 2>/dev/null | awk '$1 == "regdomain" || $1 == "country" { sub(/^[ \t]+/, ""); print; exit }'), $(wlan_chans)"
-	dmesg_mark /tmp/cywfm-dm1.mark
+	dmesg_mark "$dmMark1"
 	r=$(ifconfig wlan0 country "$CYWFM_COUNTRY_SET" 2>&1)
 	say "cycle $i: ifconfig wlan0 country $CYWFM_COUNTRY_SET: exit $? ${r:-(no output)}"
 	sleep 2
-	dmesg_since /tmp/cywfm-dm1.mark | grep -E 'country|channel' |
+	dmesg_since "$dmMark1" | grep -E 'country|channel' |
 	    while read -r line; do say "cycle $i: $line"; done
 	say "cycle $i: after: $(ifconfig wlan0 2>/dev/null | awk '$1 == "regdomain" || $1 == "country" { sub(/^[ \t]+/, ""); print; exit }'), $(wlan_chans)"
 	if command -v wlanstat >/dev/null 2>&1; then
@@ -307,34 +337,36 @@ wlan_dhcp() {
 		say "cycle $i: address of FIB 0 removed before the move to FIB 1"
 	done
 	ifconfig wlan0 fib 1
-	cat > /tmp/cywfm-dhclient-script <<'EOS'
-#!/bin/sh
+	{
+		echo '#!/bin/sh'
+		echo "leaseFile=$leaseFile"
+		cat <<'EOS'
 # cywfm test: the address only, no routes, no resolv.conf.
 case $reason in
 BOUND|RENEW|REBIND|REBOOT)
 	ifconfig "$interface" inet "$new_ip_address" netmask "$new_subnet_mask"
-	echo "$new_ip_address $new_routers" > /tmp/cywfm-lease ;;
+	echo "$new_ip_address $new_routers" > "$leaseFile" ;;
 PREINIT)
 	ifconfig "$interface" up ;;
 esac
 exit 0
 EOS
-	chmod 700 /tmp/cywfm-dhclient-script
-	echo 'script "/tmp/cywfm-dhclient-script";' > /tmp/cywfm-dhclient.conf
-	rm -f /tmp/cywfm-lease
-	dhclient -b -c /tmp/cywfm-dhclient.conf \
-	    -l /tmp/cywfm-dhclient.leases -p /tmp/cywfm-dhclient.pid wlan0 \
+	} > "$dhScript"
+	chmod 700 "$dhScript"
+	echo "script \"$dhScript\";" > "$dhConf"
+	rm -f "$leaseFile"
+	dhclient -b -c "$dhConf" -l "$dhLeases" -p "$dhPid" wlan0 \
 	    >/dev/null 2>&1
 	d=0
-	while [ "$d" -lt 60 ] && [ ! -s /tmp/cywfm-lease ]; do
+	while [ "$d" -lt 60 ] && [ ! -s "$leaseFile" ]; do
 		sleep 1
 		d=$((d + 1))
 	done
-	if [ ! -s /tmp/cywfm-lease ]; then
+	if [ ! -s "$leaseFile" ]; then
 		say "cycle $i: no lease: $(wlan_counters)"
 		return
 	fi
-	read -r addr router < /tmp/cywfm-lease
+	read -r addr router < "$leaseFile"
 	say "cycle $i: lease <removed> after $d s, router <removed>:$(wlan_counters)"
 	if [ "${CYWFM_READD:-0}" = 1 ]; then
 		# What a second DHCP client does: address off and on again.
@@ -357,9 +389,9 @@ EOS
 }
 
 wlan_dhcp_stop() {
-	kill "$(cat /tmp/cywfm-dhclient.pid 2>/dev/null)" 2>/dev/null
-	if [ -s /tmp/cywfm-lease ]; then
-		read -r addr router < /tmp/cywfm-lease
+	kill "$(cat "$dhPid" 2>/dev/null)" 2>/dev/null
+	if [ -s "$leaseFile" ]; then
+		read -r addr router < "$leaseFile"
 		ifconfig wlan0 inet "$addr" -alias 2>/dev/null
 	fi
 }
@@ -384,11 +416,11 @@ wlan_wpa() {
 	if [ "${CYWFM_WPA_DEBUG:-0}" = 1 ]; then
 		# -dd without -K: no key material in the log.
 		wpa_supplicant -dd -t -i wlan0 -c "$CYWFM_WPA" \
-		    > /tmp/cywfm-wpa.log 2>&1 < /dev/null &
-		echo $! > /tmp/cywfm-wpa.pid
+		    > "$wpaLog" 2>&1 < /dev/null &
+		echo $! > "$wpaPid"
 	else
 		wpa_supplicant -B -i wlan0 -c "$CYWFM_WPA" \
-		    -P /tmp/cywfm-wpa.pid >/dev/null 2>&1
+		    -P "$wpaPid" >/dev/null 2>&1
 	fi
 	t=0
 	while [ "$t" -lt "${CYWFM_WPA_WAIT:-40}" ]; do
@@ -420,7 +452,7 @@ wlan_wpa() {
 	if [ "${CYWFM_DHCP:-0}" = 1 ]; then
 		wlan_dhcp_stop
 	fi
-	kill "$(cat /tmp/cywfm-wpa.pid 2>/dev/null)" 2>/dev/null
+	kill "$(cat "$wpaPid" 2>/dev/null)" 2>/dev/null
 	sleep 1
 }
 
@@ -472,42 +504,20 @@ setenv() {
 	kenv "hw.cywfm.$1=$2" >/dev/null
 }
 
-# The kenv value of card_intr, f2_block and bus_hs as the operator left it
-# (or unset), and exactly that put back.
-saveTunables() {
-	for tunV in card_intr f2_block bus_hs; do
-		if tunVal=$(kenv "hw.cywfm.$tunV" 2>/dev/null); then
-			eval "tunHad_$tunV=1; tunKeep_$tunV=\$tunVal"
-		else
-			eval "tunHad_$tunV=0"
-		fi
-	done
-}
-
-restoreTunables() {
-	for tunV in card_intr f2_block bus_hs; do
-		eval "tunHad=\$tunHad_$tunV; tunVal=\$tunKeep_$tunV"
-		if [ "$tunHad" = 1 ]; then
-			setenv "$tunV" "$tunVal"
-		else
-			kenv -u "hw.cywfm.$tunV" 2>/dev/null
-		fi
-	done
-}
-
 cleanup() {
 	kill $wpid 2>/dev/null
-	restoreTunables
+	kenvRestore
+	rm -rf "$work"
 }
 
 : > "$log"
-saveTunables
+kenvSave $kenvVars
 : > "$wfile"
 echo 0 > "$cnt"
 writer &
 wpid=$!
 trap cleanup EXIT
-trap 'exit 1' INT TERM
+trap 'exit 1' INT TERM HUP
 check_writer "before the first load"
 mb0=$(mbufs)
 say "writer running, guard=${CYWFM_GUARD:-1} irq_fix=${CYWFM_IRQ_FIX:-1} pins=${CYWFM_PINS:-1} stop_after=${CYWFM_STOP_AFTER:-}"
@@ -546,7 +556,7 @@ while [ "$i" -le "$cycles" ]; do
 		kenv -u hw.cywfm.stop_after 2>/dev/null
 	fi
 	say "cycle $i: kldload, writer $(count)"
-	dmesg_mark /tmp/cywfm-dm0.mark
+	dmesg_mark "$dmMark0"
 	syslogMark=$(joinSyslogMark)
 	if ! kldload "$module"; then
 		say "cycle $i: kldload failed"
@@ -575,12 +585,12 @@ while [ "$i" -le "$cycles" ]; do
 			sysctl "hw.cywfm.fw_get=$CYWFM_FW_GET" >/dev/null 2>&1
 			say "cycle $i: fw_get $(sysctl -n hw.cywfm.fw_get)"
 		fi
-		dmesg_since /tmp/cywfm-dm0.mark |
+		dmesg_since "$dmMark0" |
 		    grep -E 'flow control|EAPOL|join sent|join: |join failed|key .* at [0-9]+ ms|link lost|event roam|multicast|radio (up|down)|assoc_info|country|leave: |fw_get .* \+[0-9a-f]+: |join counters|init_set' |
 		    maskMac | tail -80 |
 		    while read -r line; do say "cycle $i: $line"; done
 	fi
-	dmesg_mark /tmp/cywfm-dm0.mark
+	dmesg_mark "$dmMark0"
 	if [ "${CYWFM_DESTROY:-0}" = 1 ]; then
 		ifconfig wlan0 destroy 2>/dev/null && say "cycle $i: wlan0 destroyed"
 	fi
@@ -591,7 +601,7 @@ while [ "$i" -le "$cycles" ]; do
 	fi
 	say "cycle $i: unloaded, $(dmesg | grep 'irq fix removed' | tail -1), writer $(count)"
 	say "cycle $i: $(dmesg | grep 'net80211 device detached' | tail -1), wlan0 $(ifconfig wlan0 >/dev/null 2>&1 && echo left || echo gone)"
-	dmesg_since /tmp/cywfm-dm0.mark | grep -E 'leave: |radio (up|down)' |
+	dmesg_since "$dmMark0" | grep -E 'leave: |radio (up|down)' |
 	    while read -r line; do say "cycle $i: unload: $line"; done
 	say "cycle $i: $(joinSummary "$syslogMark")"
 	check_writer "cycle $i unloaded"
