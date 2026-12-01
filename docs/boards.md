@@ -14,9 +14,9 @@ The chip of every board other than the Pi 4 Model B, the Pi Zero 2 W and the Pi 
 | Pi 400 | CYW43456 (`0x4345` rev 9) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no; chip selection and firmware fetch are in the module, never run |
 | Pi 3 Model B+, 3 Model A+ | CYW43455 **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Pi 3 Model B | CYW43438 (43430 family) **unverified** | 2.4 GHz | GENERIC | arm64 | no |
-| Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.4-t81`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
+| Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.5-t82`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
 | Pi Zero 2 W, other revisions | 43436 or 43430, by board revision **unverified** | 2.4 GHz | GENERIC | arm64 | no |
-| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, 15.0 boots through UEFI firmware (ACPI) | **yes**, 15.0, stock GENERIC; newest run `0.22.4-t81`. See [Raspberry Pi 5](#raspberry-pi-5) |
+| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, 15.0 boots through UEFI firmware (ACPI) | **yes**, 15.0, stock GENERIC; newest run `0.22.5-t82`. See [Raspberry Pi 5](#raspberry-pi-5) |
 | Compute Module 5, Pi 500 | CYW43455 **unverified** | 2.4 and 5 GHz | not tried | arm64, not checked | no |
 
 Facts below that come from runs of modules older than `0.22` are stated as properties of the board, the firmware or FreeBSD. They were measured on those older modules and not repeated on the current one; the run records are in the git history.
@@ -130,11 +130,9 @@ The firmware writes the signal over bytes 2 and 3 of each frame, the duration fi
 `mmcbr`, built clean on both boards, 2.4 GHz, country GB. Access point: Zero 2 W (FreeBSD 15.1, GENERIC). Station: Pi 5 (FreeBSD 15.0, GENERIC). Neither board restarted. Items marked `0.22.1-t77` ran on that version and were not repeated.
 
 - **Start gate, WPA2-PSK, runs a1 and a2 (`0.22.1-t77`).** On each fresh vap a first `hostapd` start, its stop, a repeat start and its stop; 5 vaps per run. a1: first starts 4 of 5, repeat 5 of 5; a2: 5 of 5 and 5 of 5. An open BSS after `hostapd` stopped: 0 of 10 in both. `ap_bss_failed` 0 to 0. Gate lines in a2: not up 10, to INIT 10, not restarted open 0.
-- **`ap_up_retry`.** With 0, 2 of 20 starts were lost, the first and the repeat start of one vap: the vap stayed in RUN with no BSS and `ifconfig wlan0` showed `UP` without `RUNNING`. With 1, first and repeat starts 60 of 60 over 10 fresh loads, an open BSS after a stop 0, no double BSS start. The driver started a vap again about once per load, from both paths (the vap back in INIT; the vap left in RUN because a second transition was queued); the log line names the path ([hostap-net80211.md](hostap-net80211.md), section 1.6). Not run: a client attached.
 - **Scans of the Pi 5 from a fresh vap (`0.22.1-t77`).** The SSID was listed 10 of 10 with the BSS up and 0 of 4 inside the stop windows. `BSS start waits` lines: 2 per first start in 7 of 8 (SSID not set yet, then element not delivered yet), 1 per repeat.
 - **WPA2 join, ping and kicks (`0.22.1-t77`).** The AP line says WPA2; ping 17 of 20 and 7 of 20 (the loss between these two boards, see the Zero 2 W section); 3 kicks, 3 removal lines, `ap_kicks` 1 to 4.
 - **First WPA2 join (open).** With the access point's `hostapd` without WMM, the first WPA2 join after each load of the station's module was refused once and joined on the retry, 15 of 15 loads over four runs, 15 to 21 s to connected. `hostapd` logged `WPA IE from (Re)AssocReq did not match with msg 2/4` and sent deauthentication with reason 2. The first request carries RSN capabilities 0x000c, written by the station's firmware; `wpa_supplicant`'s element has 0x0000, and the retry carries 0x0000. The driver's check logs the difference and counts `join_ie_differs`. The firmware refuses a write of `wpa_cap`, and sending the element earlier changes nothing. With `wmm_enabled=1` in `hostapd` the first attempt joins ([net80211-design.md](net80211-design.md), section 8).
-- **`join_ie_rejoin` 1 on the station.** 6 of 6 loads rejoined once and `hostapd` made no mismatch disconnect. Connected after 4 to 6 s in 4 loads and after 11 s and 27 s in 2, where the second join's authentication timed out a few times first; the cause is under investigation. WPA-TKIP, WEP and open joins to this access point: no rejoin.
 - **Mixed TKIP in both elements (`0.22.1-t77`).** The RSN client joined (ping 17 of 20, 18 of 20) and the WPA client joined in 3 s (17 of 20, 19 of 20).
 - **TKIP, then WEP.** A TKIP join, then a WEP join in the same loaded module: the WEP request is 24 bytes shorter and carries no WPA element.
 - **WEP.** WEP-104 with an open key joined, ping 18 of 20, AP label WEP (`0.22.1-t77`). WEP-40 with a shared key joined, ping 20 of 20 (`0.22.1-t77`). WEP-104 with a shared key joined.
@@ -144,6 +142,12 @@ The firmware writes the signal over bytes 2 and 3 of each frame, the duration fi
 - **AP join line.** Whole in 24 of 24 (the arm64 kernel prints in pieces of 128 bytes, and the line is split in two; 0 of 24 cut).
 
 Not run: TCP, 5 GHz, 40 and 80 MHz, DFS, a second interface, the rejoin with the Pi 4 or the Zero 2 W as station against an access point without WMM.
+
+### Zero 2 W as access point: start retry (`0.22.5-t82`)
+
+Zero 2 W (FreeBSD 15.1, GENERIC) as access point with `hostapd`, WPA2, channel 1, no WMM; Pi 5 as station ([below](#pi-5-as-station-first-join-and-rejoin-0225-t82)). Built on the board, loaded, no panic or restart. Not run: a client attached to the access point while the retry works.
+
+- **`ap_up_retry` as the default.** With no sysctl set it reads 1. `hostapd` first starts 10 of 10 and restarts 10 of 10, an open BSS after a stop 0 of 20, 3 retries, no double BSS start. With `ap_up_retry` 0 the retry is off ([hostap-net80211.md](hostap-net80211.md), section 1.6).
 
 ## A report from a board the module does not know
 
@@ -220,6 +224,15 @@ Pi 5 Model B (8 GB), FreeBSD 15.0-RELEASE GENERIC arm64, module built on the boa
 - No status of a command's answer: `sdiob` returns the data byte only.
 
 **Notes for runs on this board.** The USB devices on the board disconnected and came back several times in one session; the power supply was not checked. The clock starts at the firmware's build date. The board has no clock battery: after some restarts the date was in 2024, and `make` then skips files that look older than the module, so set the date before a build. The SD card writer of `tools/irqfix-test.sh` stood still for 2 s now and then even with the module unloaded (5 pauses of about 2 s in 240 s): the card or its controller driver, not the module; `CYWFM_STALL_GRACE=N` gives the writer N more seconds.
+
+### Pi 5 as station: first join and rejoin (`0.22.5-t82`)
+
+Pi 5 (FreeBSD 15.0, GENERIC) as station with `wpa_supplicant` against the Zero 2 W's access point without WMM ([above](#zero-2-w-as-access-point-start-retry-0225-t82)). Nothing ran on the Pi 4. The access point never removed the station: 0 kicks in every load.
+
+- **`join_ie_rejoin` 1, first series, 10 loads.** The rejoin fired exactly once in 10 of 10. 5 loads connected in 4 s; 5 took 11, 11, 14, 27 and 28 s, with authentication or association timeouts of the rejoin's join. Control with 0, 3 loads: 16 s each. Of 15 timed-out attempts the access point logged the authentication or association in 8 and nothing in 7.
+- **Second series, 26 loads, one tunable changed per group.** Loads connected in under 8 s: defaults 1 of 4, `join_down` 0 5 of 6, `join_wait_ms` 300 1 of 4, `join_wait_ms` 1000 3 of 4, `leave_disassoc` 0 0 of 4, `roam_off` 0 3 of 4. Groups of 4 to 6 loads do not separate the settings, and the baseline is worse than the first series, so the failure rate drifts. No setting stopped the timeouts; `leave_disassoc` 0 is clearly worse (the link down arrives about 2 s after the leave, after the 1000 ms bound, and the rejoin's join fails).
+- **The timeouts.** Every timed-out authentication ends 764 to 767 ms after the join was sent. No scan runs between the leave and the timed-out join (`scan_busy` 0 in 26 of 26). A join sent about 10 s after a leave worked every time. The cause is not known ([net80211-design.md](net80211-design.md), section 8).
+- **Station on the defaults, home network.** Ping 19 of 20 on the Pi 5; 20 of 20 on the Zero 2 W.
 
 ## Reporting a run on another board
 

@@ -1,11 +1,12 @@
 # Test matrix
 
-Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.4-t81` (README badge): built on the Pi 4 for `mmcbr` and `sdiob`, on the Zero 2 W (15.1) and on the Pi 5 (15.0), 0 errors, 0 warnings, and loaded on all three boards. Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.5-t82` (README badge): built on the Pi 4 for `mmcbr` and `sdiob`, 0 errors, 0 warnings, and not loaded there; loaded on the Zero 2 W (15.1) and the Pi 5 (15.0). Cells not named below are from earlier runs, named in the run key.
 
 The newest runs:
 
 - b16 and b17, the Pi 4 (`0.22.3-t79`, `0.22.4-t81`): country claim, channel table, access point starts with and without `ap_up_retry`, monitor channel and width, station joins with `join_ie_rejoin` 1 and a matching element.
 - d22, the Zero 2 W as access point and station, and e13, the Pi 5 as station: country claim, monitor first channel, first WPA2 join and `join_ie_rejoin`, `ap_up_retry` (`0.22.3-t79`, `0.22.4-t81`).
+- d23 and e14 (`0.22.5-t82`): the Zero 2 W as access point with `ap_up_retry` as the default, the Pi 5 as station with `join_ie_rejoin` 1.
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -145,7 +146,7 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - The firmware writes the signal over bytes 2 and 3 of each frame: on the captures (3280 frames) every frame verifies its FCS with exactly one value there ([monitor-mode.md](monitor-mode.md), 8.3).
   - Not run: a station beside the monitor interface, a second interface, 40 MHz and wider channels.
 - P5 15.0 monitor interface ◐ (e12, `0.22.2-t78`; e13, `0.22.3-t79`): the 64-byte header format; channel 11 938 frames, channel 36 729 frames, FCS right on all 1667, signal and rate present; the first channel set after create lands on the requested channel, 10 of 10 (e13). Partial because a station beside the interface and the monitor probe were not run.
-- P5 15.0 country and station (e13, `0.22.3-t79`, `0.22.4-t81`): `country_claim` 2, `create` without a country wrote the channel table 0 times; station joins with and without `country GB`, ping 20 of 20. Z 15.1: `country_claim` 3, the firmware's code has no number in net80211, so nothing is claimed and `ifconfig` applies its default, joins with and without `country GB`, ping 20 of 20 (◐). The rejoin ◐ on the Pi 5: against the Zero 2 W's access point without WMM, 6 of 6 loads rejoined once, no mismatch disconnect, connected after 4 to 6 s in 4 loads and after 11 s and 27 s in 2; with a matching element on the home network (2 loads) 0 rejoins. The Zero 2 W (1 load) the same with 0 rejoins. WPA-TKIP, WEP and open joins to the Zero 2 W's access point: no rejoin.
+- P5 15.0 country and station (e13, `0.22.3-t79`, `0.22.4-t81`): `country_claim` 2, `create` without a country wrote the channel table 0 times; station joins with and without `country GB`, ping 20 of 20. Z 15.1: `country_claim` 3, the firmware's code has no number in net80211, so nothing is claimed and `ifconfig` applies its default, joins with and without `country GB`, ping 20 of 20 (◐). The rejoin ◐ on the Pi 5 (e14, `0.22.5-t82`): against the Zero 2 W's access point without WMM it rejoined once in 10 of 10 loads of the first series; 5 connected in 4 s and 5 in 11 to 28 s, against 16 s with the switch at 0 (3 loads). A second series of 26 loads, one tunable changed per group, did not separate the settings; `leave_disassoc` 0 was worse. Every timed-out authentication ended 764 to 767 ms after the join; the cause is not known. With a matching element on the home network (2 loads, `0.22.4-t81`) 0 rejoins. The Zero 2 W (1 load) the same with 0 rejoins. The Zero 2 W as access point (d23, `0.22.5-t82`) with `ap_up_retry` at its default 1: `hostapd` first starts 10 of 10, restarts 10 of 10, an open BSS 0 of 20, 3 retries (◐: no client attached). WPA-TKIP, WEP and open joins to the Zero 2 W's access point: no rejoin.
 - Z 15.1 access point and P5 15.0 station: d20 and e11 (`0.22.1-t77`, 57 min) and d21 and e12 (`0.22.2-t78`). Neither board restarted.
   - No open BSS after `hostapd` stops ✓ on the Zero 2 W (d20): first starts 4 of 5 and 5 of 5, repeat starts 5 of 5 and 5 of 5; an open BSS after the stop 0 of 10 in both; `ap_bss_failed` 0 to 0. The one missed first start never started the BSS: the radio went down 54 ms after it came up, then silence until the kit restarted `hostapd`. Read in the source: net80211 ignores an interface-up while the vap's queued stop to INIT has not run. `ap_up_retry` 1 (d22, `0.22.4-t81`): first and repeat starts 60 of 60 over 10 loads, no open BSS after a stop, no double BSS start, the driver started a vap again about once per load from both paths; with 0, 2 of 20 starts lost. Not run: a client attached.
   - Scans of the Pi 5 from a fresh vap listed the SSID 10 of 10 with the BSS up and 0 of 4 inside the stop windows (e11).
@@ -156,7 +157,8 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - `ap_hide_live` stays ◐: with the setting at 0 `hidessid` restarted the BSS (`ap_gen` 1 to 3) and the client was gone for 4 s and 3.5 s (d20); beacon and probe response are still not told apart.
   - The AP join lines were whole: 0 of 24 cut (d21).
 - Code of `0.22.0` and later that did not run:
-  - `0.22.4-t81`: ran on all three boards (b17, d22, e13). Not run: the rejoin as a station on the Pi 4 and the Zero 2 W against an access point without WMM; `ap_up_retry` with a client attached; `sdiob`.
+  - `0.22.5-t82`: ran on the Zero 2 W and the Pi 5 (d23, e14); compiled on the Pi 4 for `mmcbr` and `sdiob`, not loaded. Not run: the Pi 4 on this version; the rejoin as a station on the Pi 4 and the Zero 2 W against an access point without WMM; `ap_up_retry` with a client attached; `sdiob`.
+  - `0.22.4-t81`: ran on all three boards (b17, d22, e13).
   - `0.22.3-t79`: the monitor width and channel writer ran on the Pi 4 only.
   - Also in the `·` rows: DFS and wide channels as an access point ([hostap-wide-dfs.md](hostap-wide-dfs.md)), offloads beside an access point, the card interrupt as a wake for bus sleep.
   - The `sdiob` layer of the same tree was compiled on the Pi 5 against 15.0 `GENERIC-MMCCAM`, 0 warnings, and not loaded; so was its start thread on `kldload`. The Pi 5 power line option `pi5_wl_on` (`mmcbr`) was compiled on the Pi 5 against 15.0 GENERIC, 0 warnings, and not loaded.
@@ -211,6 +213,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | d20 | Z 15.1 | `0.22.1-t77` | [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-0224-t81): start gate, WPA2 join and kicks, mixed TKIP, WEP, key tests, `ap_hide_live` 0; 2.4 GHz |
 | d21 | Z 15.1 | `0.22.2-t78` | the same pair: first WPA2 join, TKIP then WEP, WEP-104 shared key, AP join lines; monitor without FCS ([boards.md](boards.md#zero-2-w-monitor-interface-0223-t79)) |
 | d22 | Z 15.1 | `0.22.3-t79`, `0.22.4-t81` | [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-0224-t81): country claim, `ap_up_retry` 0 and 1, first WPA2 join with the Pi 5 as station; monitor first channel and `tcpdump -y` ([boards.md](boards.md#zero-2-w-monitor-interface-0223-t79)) |
+| d23 | Z 15.1 | `0.22.5-t82` | access point, `ap_up_retry` as the default: `hostapd` starts and restarts 10 of 10 ([boards.md](boards.md#zero-2-w-as-access-point-start-retry-0225-t82)); station on the home network, ping 20 of 20 |
 | e1 | P5 15.0 | `0.17.1-t30` | first run: start, scan, WPA2, DHCP |
 | e2 | P5 15.0 | `0.17.2-t31` | reloads, `rc.conf` boot, 5 GHz, TCP |
 | e3 | P5 15.0 | `0.17.4-t45`, `0.20.1-t45`, `0.21.2-t45` | in-place reloads, `chip_state`, `unload_reset` 1 and 2 |
@@ -223,6 +226,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | e11 | P5 15.0 | `0.22.1-t77` | station side of d20: scans from a fresh vap, WPA2 joins, mixed TKIP, WEP joins, key test pings |
 | e12 | P5 15.0 | `0.22.2-t78` | station side of d21; monitor interface, first run ([boards.md](boards.md#raspberry-pi-5)) |
 | e13 | P5 15.0 | `0.22.3-t79`, `0.22.4-t81` | station side of d22: country claim, first WPA2 join and `join_ie_rejoin` 1; monitor first channel ([boards.md](boards.md#raspberry-pi-5)) |
+| e14 | P5 15.0 | `0.22.5-t82` | station side of d23: first WPA2 join with `join_ie_rejoin` 1 in two series (36 loads), home network ping ([boards.md](boards.md#pi-5-as-station-first-join-and-rejoin-0225-t82)) |
 | g1 | P5 MMC | `0.17.5-t29b` | `sdiob` on an MMCCAM kernel, to the chip ID |
 | g2 | P5 MMC | `0.20.0-t54` | `sdiob` stage by stage |
 
@@ -244,8 +248,8 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 - **High-speed bus:** b6, b8 (Pi 4); d7, d15 (Zero 2 W); e4 (Pi 5).
 - **Chip state, unload reset:** b9, d15, e3.
 - **Monitor probe:** d15 (Zero 2 W only). **Monitor interface:** d18, d19, d21, d22 (Zero 2 W); b14, b15, b16 (Pi 4); e12, e13 (Pi 5).
-- **Country claim, channel table, `ap_up_retry`:** b16, b17 (Pi 4); d22 (Zero 2 W); e13 (Pi 5, country only).
-- **Request element check, `join_ie_rejoin`:** e13 and d22 (Pi 5 against the Zero 2 W); b17, d22, e13 with a matching element.
+- **Country claim, channel table, `ap_up_retry`:** b16, b17 (Pi 4); d22, d23 (Zero 2 W); e13 (Pi 5, country only).
+- **Request element check, `join_ie_rejoin`:** e13, e14 and d22, d23 (Pi 5 against the Zero 2 W); b17, d22, e13 with a matching element.
 - **Self-test:** b7, d5, e6.
 - **Access point:** d13, d14, d16, d17, d20 on the Zero 2 W (15.1) with the client side e7, e8, e10, e11 (Pi 5, 15.0); the Pi 5 as access point (open) e8; the Pi 4 as access point (b13, b16): the BSS started and stopped, no client joined; d21 and e12 for the later joins. [hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10.
 - **Scan of TKIP-only, WEP and mixed-TKIP networks, station TKIP and WEP, open network:** e10, e7, e11, e12 (Pi 5).
