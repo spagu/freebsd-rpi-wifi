@@ -1,6 +1,6 @@
 # SDIO card interrupts instead of 10 ms polling
 
-Today a kernel thread reads the interrupt status of the chip's SDIO device core every `hw.cywfm.poll_ms` (10 ms): up to one interval of latency on every answer and 100 wake-ups a second while idle ([kernel-stacks.md](kernel-stacks.md), [driver-plan.md](driver-plan.md), design choices). This document says what stock FreeBSD 15.1 does with the SDIO card interrupt on each route, whether the boards wire an out-of-band wake line, and how the module uses the in-band interrupt behind the loader tunable `hw.cywfm.card_intr` (default 0, the module polls as before). It has run on the Pi 4 and the Zero 2 W (the interrupt); on the Pi 5 the module prints a message and polls (section 6).
+Without the card interrupt a kernel thread reads the interrupt status of the chip's SDIO device core every `hw.cywfm.poll_ms` (10 ms): up to one interval of latency on every answer and 100 wake-ups a second while idle ([kernel-stacks.md](kernel-stacks.md), [driver-plan.md](driver-plan.md), design choices). This document says what stock FreeBSD 15.1 does with the SDIO card interrupt on each route, whether the boards wire an out-of-band wake line, and how the module uses the in-band interrupt behind the loader tunable `hw.cywfm.card_intr` (default -1: the board profile decides, which is on for the Pi 4 Model B and off elsewhere; 0 polls only; [board-defaults.md](board-defaults.md)). The interrupt ran on the Pi 4 and the Zero 2 W on older modules; the default on the Pi 4 is compiled and host-tested and was not loaded on any board yet. On the Pi 5 the module prints a message and polls (section 6).
 
 ## Sources and marks
 
@@ -98,7 +98,7 @@ With `hw.cywfm.bus_sleep=1` as well ([bus-sleep.md](bus-sleep.md), section 5), a
 
 | Name | Kind | Default | Meaning |
 | --- | --- | --- | --- |
-| `hw.cywfm.card_intr` | loader tunable, read when polling starts | 0 | 1: the card interrupt wakes the poll thread, `poll_ms` is the fallback interval; 0: polling only, as before |
+| `hw.cywfm.card_intr` | loader tunable, read when polling starts | -1 | -1: the board profile (on for the Pi 4 Model B on `mmcbr`, off elsewhere); 1: the card interrupt wakes the poll thread, `poll_ms` is the fallback interval; 0: polling only |
 | `hw.cywfm.card_intr_active` | read-only | 0 | 1 while card and host enables are set |
 | `hw.cywfm.card_intrs` | read-only counter | 0 | card interrupts taken by the wrapper |
 | `hw.cywfm.card_intr_wakes` | read-only counter | 0 | poll rounds started by a card interrupt rather than by the interval |

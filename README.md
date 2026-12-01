@@ -6,7 +6,7 @@
   <img alt="FreeBSD 15.0 and 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.0%20%C2%B7%2015.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
   <img alt="Raspberry Pi 4 Model B, 5 Model B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-4%20B%20%C2%B7%205%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
   <img alt="Wi-Fi: WPA2-PSK" src="https://img.shields.io/badge/Wi--Fi-WPA2--PSK-0A7EA4?style=flat-square&labelColor=1f2328">
-  <img alt="Version 0.22.5-t82" src="https://img.shields.io/badge/version-0.22.5--t82-3D7EBB?style=flat-square&labelColor=1f2328">
+  <img alt="Version 0.22.7-t84" src="https://img.shields.io/badge/version-0.22.7--t84-3D7EBB?style=flat-square&labelColor=1f2328">
   <img alt="Host test coverage 100%" src="https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328">
   <img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328">
 </p>
@@ -129,15 +129,15 @@ sh tools/self-test.sh -m driver/cywfm.ko > test.md  # load, scan, pings, counter
 
 Run the second only when the first reports a profile, and only on a machine you can reach physically. Then open an issue with the "Board report" template and paste both files; they hold no network name, passphrase, MAC or IP address. More: [docs/boards.md](docs/boards.md#reporting-a-run-on-another-board).
 
-## Optional, off by default
+## Optional features
 
-Each is switched on with a loader tunable and leaves the module as it is when off. Which of them has run on which board is in the [test matrix](docs/test-matrix.md).
+Each is switched on with a loader tunable and leaves the module as it is when off, except where a row says it is on by default. Which of them has run on which board is in the [test matrix](docs/test-matrix.md).
 
 | Feature | Tunable | What it does |
 | --- | --- | --- |
 | High-speed bus | `hw.cywfm.bus_hs` | runs the SDIO bus above 25 MHz and falls back when the check fails ([doc](docs/bus-high-speed.md)) |
 | Block-mode transfers | `hw.cywfm.f2_block` | sends a frame as one block-mode command instead of several ([doc](docs/glom.md)) |
-| Card interrupt | `hw.cywfm.card_intr` | lets the chip's interrupt wake the poll thread; Pi 4 and Zero 2 W ([doc](docs/card-interrupt.md)) |
+| Card interrupt | `hw.cywfm.card_intr` | lets the chip's interrupt wake the poll thread; on by default on the Pi 4 Model B, `0` switches it off ([doc](docs/board-defaults.md)) |
 | Aggregated receive | `hw.cywfm.glom_rx` | takes several frames from the chip in one transfer ([doc](docs/glom.md)) |
 | Bus sleep | `hw.cywfm.bus_sleep` | lets the chip sleep when the bus is idle, on chips that can ([doc](docs/bus-sleep.md)) |
 | Firmware offloads | `hw.cywfm.arp_offload`, `nd_offload`, `pkt_filter`, `keepalive_ms` | the firmware answers ARP and neighbour discovery, filters received frames and sends keep-alives ([doc](docs/fw-offloads.md)) |
@@ -159,9 +159,9 @@ Known limits, untested features and what is not implemented: [docs/limits.md](do
 - Installation: [docs/install-card.md](docs/install-card.md).
 - Boards and runs: [docs/boards.md](docs/boards.md), [docs/hardware.md](docs/hardware.md), [docs/test-matrix.md](docs/test-matrix.md), [docs/pi5.md](docs/pi5.md).
 - Tunables and counters: [docs/sysctl.md](docs/sysctl.md).
-- Design: [docs/background.md](docs/background.md), [docs/net80211-design.md](docs/net80211-design.md), [docs/kernel-stacks.md](docs/kernel-stacks.md).
+- Design: [docs/background.md](docs/background.md), [docs/net80211-design.md](docs/net80211-design.md), [docs/kernel-stacks.md](docs/kernel-stacks.md), [docs/error-recovery.md](docs/error-recovery.md).
 - Access point mode: [docs/hostap-net80211.md](docs/hostap-net80211.md), [docs/hostap-firmware.md](docs/hostap-firmware.md), [docs/hostap-test-plan.md](docs/hostap-test-plan.md), [docs/multi-vap.md](docs/multi-vap.md).
-- Bus and power: [docs/bus-high-speed.md](docs/bus-high-speed.md), [docs/glom.md](docs/glom.md), [docs/card-interrupt.md](docs/card-interrupt.md), [docs/bus-sleep.md](docs/bus-sleep.md), [docs/fw-offloads.md](docs/fw-offloads.md).
+- Bus and power: [docs/board-defaults.md](docs/board-defaults.md), [docs/bus-high-speed.md](docs/bus-high-speed.md), [docs/glom.md](docs/glom.md), [docs/card-interrupt.md](docs/card-interrupt.md), [docs/bus-sleep.md](docs/bus-sleep.md), [docs/fw-offloads.md](docs/fw-offloads.md).
 - Limits: [docs/limits.md](docs/limits.md).
 - What cannot be offered and why: [docs/p2p.md](docs/p2p.md), [docs/monitor-mode.md](docs/monitor-mode.md), [docs/bt-coex.md](docs/bt-coex.md).
 - Reports drafted for FreeBSD: the `docs/freebsd-*.md` files.
