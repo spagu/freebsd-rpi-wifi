@@ -39,7 +39,7 @@
 #define	CYWFM_EV_BAD_LOG	8	/* refused event frames logged */
 
 static int	cywfmEvDump;
-static u_int	cywfmEvBadLogged;	/* zero again at each load */
+static u_int	cywfmEvBadLogged;	/* zero again at each cywfmInit() */
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, ev_dump, CTLFLAG_RWTUN, &cywfmEvDump, 0,
@@ -83,6 +83,14 @@ cywfmEvHexDump(const uint8_t *buf, size_t len)
 		n = MIN(len - off, CYWFM_EV_DUMP_LINE);
 		printf("cywfm: ev %04zx: %*D\n", off, (int)n, buf + off, "");
 	}
+}
+
+/* cywfmInit(): the log limit of a new load. */
+void
+cywfmEvReset(void)
+{
+
+	cywfmEvBadLogged = 0;
 }
 
 /* From the poll thread: a payload of the event channel. */

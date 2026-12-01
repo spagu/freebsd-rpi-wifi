@@ -184,6 +184,8 @@ cywfmMonInit(void)
 	cywfmMonGoing = false;
 	cywfmMonRadioUp = false;
 	cywfmMonValue = 0;
+	cywfmMonSets = 0;
+	strlcpy(cywfmMonText, "none sent", sizeof(cywfmMonText));
 	atomic_store_rel_int(&cywfmMonOn, 0);
 	memset(&cywfmMonStats, 0, sizeof(cywfmMonStats));
 	memset(&cywfmMonRate, 0, sizeof(cywfmMonRate));

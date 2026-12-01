@@ -50,7 +50,7 @@
 
 static int	cywfmCtlTimeoutMs = 1000;
 static u_int	cywfmCtlIfMismatch;
-static u_int	cywfmCtlDropLogged;	/* zero again at each load */
+static u_int	cywfmCtlDropLogged;	/* zero again at each cywfmInit() */
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_INT(_hw_cywfm, OID_AUTO, ctl_timeout_ms, CTLFLAG_RWTUN,
@@ -69,6 +69,15 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, ctl_dropped, CTLFLAG_RD,
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, ctl_if_mismatch, CTLFLAG_RD,
     &cywfmCtlIfMismatch, 0,
     "Firmware answers with another interface index than the command's");
+
+/* cywfmInit(): the log limits and the mismatch count of a new load. */
+void
+cywfmCtlReset(void)
+{
+
+	cywfmCtlIfMismatch = 0;
+	cywfmCtlDropLogged = 0;
+}
 
 /* The control channel takes commands.  sc->pollMtx held. */
 static bool

@@ -78,6 +78,16 @@ cywfmGlomSetting(const char *name, uint32_t *value, const char **reason)
 	*reason = "aggregated receive frames taken (hw.cywfm.glom_rx)";
 }
 
+/* cywfmInit(): the counters and the log budget of a new load. */
+void
+cywfmGlomRxReset(void)
+{
+
+	cywfmGlomAggs = cywfmGlomSubs = cywfmGlomErrors = 0;
+	cywfmGlomLogged = 0;
+	strlcpy(cywfmGlomLastError, "none", sizeof(cywfmGlomLastError));
+}
+
 /* Hook of cywfmPollStart(), before the thread exists. */
 void
 cywfmGlomRxStart(void)

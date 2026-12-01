@@ -97,6 +97,8 @@ cywfmCardIntrStart(struct cywfmSoftc *sc)
 
 	cywfmCardIntrPending = false;
 	cywfmCardIntrWoke = false;
+	cywfmCardIntrs = 0;
+	cywfmCardIntrWakes = 0;
 	switch (cywfmIntrDecide(cywfmBoardTune(cywfmCardIntrTun,
 	    sc->bus->boardTune && sc->boardInfo->cardIntrOn),
 	    sc->bus->cardIntr != NULL)) {

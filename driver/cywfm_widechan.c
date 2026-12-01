@@ -58,6 +58,15 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, ap_chanspec, CTLFLAG_RD, &cywfmWideApCs, 0,
     "Access point: chanspec sent at the last BSS start");
 static int	cywfmWideDropped = -1, cywfmWideBarred = -1;	/* last logged */
 
+/* cywfmInit(): no BSS started, nothing logged. */
+void
+cywfmWideChanReset(void)
+{
+
+	cywfmWideApCs = 0;
+	cywfmWideDropped = cywfmWideBarred = -1;
+}
+
 /* Band bits for one band of the table; the width flags for 5 GHz. */
 int
 cywfmWideBands(uint8_t *bands, bool band5)

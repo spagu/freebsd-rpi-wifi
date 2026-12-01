@@ -364,6 +364,7 @@ cywfmApTryAttach(struct cywfmSoftc *sc)
 	    cywfmApRetryLateRun, sc);
 	atomic_store_rel_int(&cywfmApSsidFailTry, 0);
 	atomic_store_rel_int(&cywfmApSsidSentTry, 0);
+	atomic_store_int(&cywfmApUpRetries, 0);
 }
 
 /*

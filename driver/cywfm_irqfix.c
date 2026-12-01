@@ -148,6 +148,7 @@ cywfmIrqFixInstall(void)
 		    CYWFM_BRIDGE_DRIVER);
 		return;
 	}
+	atomic_store_int(&cywfmIrqHidden, 0);
 	n = 0;
 	cywfmIrqRead4Idx = SIZE_MAX;
 	for (m = cls->methods; m->desc != NULL; m++, n++)

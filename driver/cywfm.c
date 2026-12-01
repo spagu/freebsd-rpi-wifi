@@ -304,13 +304,56 @@ cywfmFirmwareTalk(struct cywfmSoftc *sc)
 }
 
 /*
+ * The per-load state outside the softc: what the file statics hold
+ * (log budgets, latches, values read from the chip, counters).
+ */
+static void
+cywfmStaticsReset(void)
+{
+
+	cywfmCtlReset();
+	cywfmEvReset();
+	cywfmEvHandlersReset();
+	cywfmDataReset();
+	cywfmRxSeqReset();
+	cywfmSrReset();
+	cywfmWideReset();
+	cywfmWideChanReset();
+	cywfmHsReset();
+	cywfmOflReset();
+	cywfmApJoinReset();
+	cywfmApStaReset();
+	cywfmGlomRxReset();
+}
+
+/*
  * Module load on "mmcbr", attach on "sdiob", with sc->bus set: the
  * locks and the state cywfmStop() undoes.  No chip traffic.
+ *
+ * The softc is cleared first, so that a start after a stop begins as
+ * one after kldload.  Kept: what the bus layer sets before this call
+ * (bus, dev, numFuncs), because nothing in the start sets them again.
+ * The locks are not in the way: cywfmStop() destroyed them, and they
+ * are created again below.  The sysctl nodes of the card values (ocr,
+ * vendor, chip_id, ...) point into the softc and read 0 until the start
+ * fills them, as after kldload.  hw.cywfm.* values that the user sets
+ * live in file statics, not in the softc, and stay.
  */
 void
 cywfmInit(struct cywfmSoftc *sc)
 {
+	const struct cywfmBusOps *bus;
+	device_t dev;
+	u_int numFuncs;
 
+	bus = sc->bus;
+	dev = sc->dev;
+	numFuncs = sc->numFuncs;
+	memset(sc, 0, sizeof(*sc));
+	sc->bus = bus;
+	sc->dev = dev;
+	sc->numFuncs = numFuncs;
+	cywfmStaticsReset();
 	mtx_init(&sc->reqMtx, "cywfm req", NULL, MTX_DEF);
 	mtx_init(&sc->pollMtx, "cywfm poll", NULL, MTX_DEF);
 	mtx_init(&sc->evMtx, "cywfm ev", NULL, MTX_DEF);
