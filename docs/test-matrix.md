@@ -105,7 +105,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Aggregated receive (`glom_rx`) | · | ✓ | · | ✓ | ✓ | · | · |
 | CMD53 in block mode on function 2 (`f2_block`) | · | ✓ | · | ✓ | ✓ | · | · |
 | Card interrupt (`card_intr`) | · | ✓ | · | ✓ | n/a | · | — |
-| Board defaults (`card_intr`, `f2_block`, `bus_hs` from the profile) | · | · | · | · | · | · | · |
+| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | · | · | · | · | · | · | · |
 | Bus sleep (`bus_sleep`) | · | ✓ | · | n/a | ✓ | · | · |
 | Flow control stall guard (`fc_stall_ms`) | · | ✓ | · | · | · | · | · |
 | Poll pacing while the firmware holds the data | · | ◐ | · | · | · | · | · |

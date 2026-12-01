@@ -36,8 +36,6 @@ static const struct cywfmBoard cywfmBoards[] = {
 		.name = "Raspberry Pi Zero 2 W",
 		.pullUpStart = true,
 		.wlOnSocPin = 41,
-		.cardIntrOn = true,
-		.f2BlockOn = true,
 		.fw = zero2wFw,
 		.numFw = sizeof(zero2wFw) / sizeof(zero2wFw[0]),
 	},
@@ -72,8 +70,6 @@ static const struct cywfmBoard cywfmBoards[] = {
 		.sharedIrq = true,
 		.wlOnSocPin = -1,
 		.cardIntrOn = true,
-		.f2BlockOn = true,
-		.busHsOn = true,
 	},
 	{
 		/*

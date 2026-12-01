@@ -48,6 +48,7 @@
  * switches the board turns on when hw.cywfm.card_intr, f2_block or
  * bus_hs is left at -1 (CYWFM_TUNE_BOARD).  Turning one off for a board
  * is one line in cywfmBoards[].  cywfmBoardTune() resolves a tunable.
+ * Today only the Pi 4 entry sets one, cardIntrOn.
  *
  * sharedIrq says that the Wi-Fi controller shares its interrupt line
  * with the SD card's controller (BCM2711): there the module must not

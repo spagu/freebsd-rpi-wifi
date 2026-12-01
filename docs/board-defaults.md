@@ -1,8 +1,8 @@
 # Board defaults for the performance tunables
 
-Facts for turning `hw.cywfm.card_intr`, `hw.cywfm.f2_block` and `hw.cywfm.bus_hs` on by default per board, through the board profile (sections 1 to 5), then the design (section 6) and the step plan (section 7).
+Facts for turning `hw.cywfm.card_intr`, `hw.cywfm.f2_block` and `hw.cywfm.bus_hs` on by default per board, through the board profile (sections 1 to 5), then the design (section 6) and the step plan (section 7). What is on by default today: `card_intr` on the Pi 4 Model B, nothing else. `f2_block` and `bus_hs` on any board, and `card_intr` on the Zero 2 W, stay off until 20 loads on the current module show that they help. The mechanism is complete, so each of them is one line in `cywfmBoards[]` once it has.
 
-Marks: [measured] is a board run recorded in the linked document and line; [read] is source, file and line; [compiled] is built and never run; [design] is what this document decides and nothing has built yet. Every board run of these three switches listed in the run key of [test-matrix.md](test-matrix.md) (lines 181-217, rows 99-102) is on a module older than 0.22. The numbers below are facts about the hardware and the firmware. The 20 loads per board that a default needs have still to be made on the current module.
+Marks: [measured] is a board run recorded in the linked document and line; [read] is source, file and line; [compiled] is built and never run; [design] is what this document decides and nothing has built yet. Every board run of these three switches listed in the run key of [test-matrix.md](test-matrix.md) (lines 181-217, rows 99-102) is on a module older than 0.22. The numbers below are facts about the hardware and the firmware. The 20 loads per board that a default needs have still to be made on the current module, for `card_intr` on the Pi 4 too: the entry is on by the owner's decision and that gate is its check.
 
 ## 1. Declaration and use today
 
@@ -14,12 +14,12 @@ Marks: [measured] is a board run recorded in the linked document and line; [read
 
 All [read]:
 
-- Each switch tests only zero against non-zero, so today -1 and 2 in `loader.conf` both mean on. Under the tri-state, -1 changes meaning: on the Pi 5, where the profile would keep the switch off, a -1 that means on today would then mean off.
+- Each switch tests only zero against non-zero, so today -1 and 2 in `loader.conf` both mean on. Under the tri-state, -1 changes meaning: on every board whose profile keeps the switch off, a -1 that means on today now means off, and on the Pi 4 it means off for `f2_block` and `bus_hs` too.
 - `bus_hs` is the only one writable at run time (`CTLFLAG_RWTUN`). The value counts only at the next bring-up (`driver/cywfm_hsbus.c:184`).
 - The profile is known before any of the three reads: `cywfmBoardDetect()` runs first in `cywfmBringUp()` (`driver/cywfm.c:233`) and sets `sc->boardInfo` (`driver/cywfm_firmware.c:119`). On an ACPI board the loader tunable `hw.cywfm.board` or the SMBIOS name picks the profile (`driver/cywfm_firmware.c:96-101`).
-- `struct cywfmBoard` (`driver/cywfm_board.h:71-95`) holds pins, the power line, power-up order, `sharedIrq`, `sdiobOnly`, firmware overrides, the ACPI host and the GIO pin. It has no tuning field yet.
-- The Pi 4 profile is the last entry and has no `compatible`. Every board not listed gets it (`driver/cywfm_board.c:32,66-71,82-86`), and [boards.md](boards.md) line 30 names the Pi 3 Model B as one. A default in that entry reaches all of them.
-- With `bus_hs` non-zero, stage `speed` is added after `chipid` even when the decision is not to switch (`driver/cywfm_hsbus.c:199-205`). A default of 1 on a board adds that stage to its `hw.cywfm.stage` sequence.
+- `struct cywfmBoard` (`driver/cywfm_board.h:71-95`) holds pins, the power line, power-up order, `sharedIrq`, `sdiobOnly`, firmware overrides, the ACPI host and the GIO pin. It gains three tuning fields (6.2).
+- The Pi 4 profile is the last entry and has no `compatible`. Every board not listed gets it (`driver/cywfm_board.c:32,66-71,82-86`), and [boards.md](boards.md) line 30 names the Pi 3 Model B as one. A default in that entry would reach all of them, so it has none.
+- With `bus_hs` non-zero, stage `speed` is added after `chipid` even when the decision is not to switch (`driver/cywfm_hsbus.c:199-205`). A default of 1 on a board would add that stage to its `hw.cywfm.stage` sequence; no board has one today.
 
 ## 2. Each switch per bus layer
 
@@ -61,25 +61,26 @@ Load counts: the documents record 10 reload cycles with `card_intr` 1 under the 
 
 ## 4. Interactions
 
-- `irq_fix` (default 1, [sysctl.md](sysctl.md) line 56). `card_intr` works only with the filter active (`driver/cywfm_cardhost.c:96-100`) [read]. With `irq_fix` 0 the Pi 4 stops at stage `func2` ([boards.md](boards.md) line 43), and the Zero 2 W polls and logs `needs the status filter`. A default of 1 must accept that refusal, as the code already does (`driver/cywfm_cardintr.c:112-117`) [read]. `bus_hs` ran with the filter active in every Pi 4 load [measured, [bus-high-speed.md](bus-high-speed.md) line 135]. `f2_block` through the filter under the writer has not run.
+- `irq_fix` (default 1, [sysctl.md](sysctl.md) line 56). `card_intr` works only with the filter active (`driver/cywfm_cardhost.c:96-100`) [read]. With `irq_fix` 0 the Pi 4 stops at stage `func2` ([boards.md](boards.md) line 43), and the Zero 2 W polls and logs `needs the status filter`. A default of 1 (the Pi 4's `card_intr`) must accept that refusal, as the code already does (`driver/cywfm_cardintr.c:112-117`) [read]. `bus_hs` ran with the filter active in every Pi 4 load [measured, [bus-high-speed.md](bus-high-speed.md) line 135]. `f2_block` through the filter under the writer has not run, which is one reason it is not in the Pi 4 profile.
 - `card_guard` (default 0) runs whenever the filter is not installed ([sysctl.md](sysctl.md) line 143); in that state `card_intr` is refused, so the two never act together.
 - `bus_sleep` (stays off). A card interrupt counts as work and wakes a sleeping chip at once (`cywfmCardIntrDue()`, `driver/cywfm_cardintr.c:186-192`) [read; measured on the Pi 4]. The Zero 2 W chip has no save/restore engine ([boards.md](boards.md) line 118). `bus_sleep` with `bus_hs` or `f2_block` has not run (step 6 of [glom.md](glom.md) line 204).
 - `glom_rx` (stays off). With it on, `f2_block` reads a whole aggregate in one block-mode command of up to 64 blocks ([glom.md](glom.md) line 217); the pair has not run on the Pi 4 or the Pi 5 (line 256). Towards the board `glom_rx` gave no gain on any board (line 247).
-- The proposed sets as a whole. `f2_block` with `bus_hs` ran on the Zero 2 W only (no gain). No document records `card_intr` together with `f2_block` or `bus_hs` on any board, so neither the Pi 4 set (all three) nor the Zero 2 W set (`card_intr` and `f2_block`) has run as a combination.
+- Combinations. `f2_block` with `bus_hs` ran on the Zero 2 W only (no gain). No document records `card_intr` together with `f2_block` or `bus_hs` on any board, so no combination of the switches has run on the current module.
 
-Two texts disagree with the facts above: the header comment of `driver/cywfm_ioblock.c:29` says block mode never ran on a board, and [kernel-stacks.md](kernel-stacks.md) line 19 says `bus_hs` did not run on the Pi 5. Steps 4 and 6 of section 7 fix them.
+Two texts disagreed with the facts above: the header comment of `driver/cywfm_ioblock.c` said block mode never ran on a board, and [kernel-stacks.md](kernel-stacks.md) said `bus_hs` did not run on the Pi 5. Both are corrected [read].
 
 ## 5. Open questions for the owner or a board run
 
-1. Does the rule of 20 loads count the combination per board (Pi 4 with all three on, Zero 2 W with two) on the current module, or each switch alone? No combined run exists. Section 6.8 proposes the combination.
-2. Pi 4: `f2_block` under `tools/irqfix-test.sh` with the writer, alone and with `bus_hs`. Without that run `f2_block` cannot go into the Pi 4 default.
-3. Pi 4: flow control stops per TCP run with `bus_hs` 1 against 0. The Zero 2 W showed a rise of 3 to 5 times.
-4. Settled in section 6.2: the Pi 4 gets its own entry, the fallback keeps everything off.
-5. Settled in section 6.1.
+1. Pi 4: `card_intr` is on in the profile; 20 loads on the current module against 20 with all three at 0 are the check (6.8).
+2. Pi 4: `f2_block` under `tools/irqfix-test.sh` with the writer, alone and with `bus_hs`, on the current module. Without that run `f2_block` cannot go into the Pi 4 default.
+3. Pi 4: flow control stops per TCP run with `bus_hs` 1 against 0 on the current module. The Zero 2 W showed a rise of 3 to 5 times on an older module.
+4. Zero 2 W: `card_intr` and `f2_block` on the current module, 20 loads each against the control, before a field goes true.
+5. Settled in section 6.2: the Pi 4 gets its own entry, the fallback keeps everything off.
+6. Settled in section 6.1.
 
 ## 6. Design
 
-All [design] unless marked otherwise. Target: `card_intr` and `f2_block` on for the Pi 4 Model B and the Zero 2 W, `bus_hs` on for the Pi 4 Model B only. `glom_rx`, `bus_sleep` and every Pi 5 setting stay as they are. `CYWFM_VERSION` in `driver/cywfm.c:77` becomes `0.22.7-t84`.
+All [design] unless marked otherwise. Decision: `card_intr` on for the Pi 4 Model B only. `f2_block` and `bus_hs` on every board, and `card_intr` on the Zero 2 W, stay off until measured on the current module. `glom_rx`, `bus_sleep` and every Pi 5 setting stay as they are. The Pi 4 entry and the Zero 2 W entry show what the mechanism holds for a later default.
 
 ### 6.1 Meaning of a value
 
@@ -89,7 +90,7 @@ All [design] unless marked otherwise. Target: `card_intr` and `f2_block` on for 
 | 0 | off, as today |
 | any other value | on, as today, so no existing `loader.conf` line changes meaning except an explicit -1 |
 
-An explicit -1 in `loader.conf` meant on before. It now means "as the profile says": on for the Pi 4 Model B and the Zero 2 W (`bus_hs`: Pi 4 only), off elsewhere. The CHANGELOG entry and `docs/sysctl.md` say so in one sentence.
+An explicit -1 in `loader.conf` meant on before. It now means "as the profile says": on for `card_intr` on the Pi 4 Model B, off everywhere else. The CHANGELOG entry and `docs/sysctl.md` say so in one sentence.
 
 `bus_hs` stays `CTLFLAG_RWTUN` with a plain `SYSCTL_INT` and no handler. A run-time write of -1 is taken like any other value and counts at the next bring-up, as every write does today (`driver/cywfm_hsbus.c:184`) [read]. Writing -1 is how a user goes back to the profile.
 
@@ -105,8 +106,8 @@ An explicit -1 in `loader.conf` meant on before. It now means "as the profile sa
 
 `cywfmBoards[]` in `driver/cywfm_board.c:33-72`:
 
-- Zero 2 W: `.cardIntrOn = true, .f2BlockOn = true`.
-- New entry before the last: `.compatible = "raspberrypi,4-model-b"`, `.name = "Raspberry Pi 4 Model B"`, the three hardware fields of today's last entry, and all three tuning fields true.
+- Zero 2 W: no tuning field.
+- New entry before the last: `.compatible = "raspberrypi,4-model-b"`, `.name = "Raspberry Pi 4 Model B"`, the three hardware fields of today's last entry, and `.cardIntrOn = true`; `f2BlockOn` and `busHsOn` are false.
 - Last entry (no `compatible`; every unlisted board, the Pi 3 among them): the same three hardware fields, no tuning field set, `.name = "unlisted board, Raspberry Pi 4 pins"`. The name appears only in the `board ..., handled as ...` line (`driver/cywfm_firmware.c:120`) [read], so a Pi 3 user sees that no Pi 4 default applies.
 - Pi 5 Model B, Compute Module 5, 500: no change, fields false.
 
@@ -128,7 +129,7 @@ It returns `boardOn` for -1, false for 0 and true for anything else. The caller 
 | `f2_block` | `cywfmMmcbrBlockSetUp()`, `driver/cywfm_ioblock.c:72` | end of stage `bus` | `if (!cywfmBoardTune(...)) return;` |
 | `bus_hs` | `cywfmHsUp()`, `driver/cywfm_hsbus.c:184` | between `chipid` and `cores` | `in.enabled = cywfmBoardTune(...);` |
 
-On the Pi 4 with the default, `hw.cywfm.stage` gains `speed` after `chipid` on `mmcbr`, as with `bus_hs=1` today, and `stop_after=speed` becomes reachable without a tunable. The Pi 5 resolves every -1 to off (fields false), so its stage list and log lines stay as they are on both layers. On the Pi 4 and the Zero 2 W with `irq_fix=0`, the `card_intr` default meets the refusal of `driver/cywfm_cardhost.c:96-99` and the two existing lines appear. They tell a user who changed `irq_fix` why the card interrupt is not active on a board where it normally is; see question 1 of section 8.
+Every board resolves a -1 of `f2_block` and `bus_hs` to off, so the stage list (no stage `speed`) and the log lines of those two stay as they are. The Zero 2 W and the Pi 5 resolve `card_intr` to off too. On the Pi 4 with `irq_fix=0`, the `card_intr` default meets the refusal of `driver/cywfm_cardhost.c:96-99` and the two existing lines appear. They tell a user who changed `irq_fix` why the card interrupt is not active on a board where it normally is; see question 1 of section 8.
 
 ### 6.4 Locks and threads
 
@@ -150,13 +151,13 @@ No new sysctl and no new log line. A user sees where a setting came from in what
 
 ### 6.7 Host test
 
-`tests/test_board.c`, written before the code. `cywfmBoardTune()`: 0 with `boardOn` true and false gives off; -1 gives `boardOn`; 1, 2, -2, `INT_MAX` and `INT_MIN` give on with `boardOn` false. Profiles: the Pi 4 entry, found by name, has the three fields true (or as the gate left them); the Zero 2 W has `cardIntrOn` and `f2BlockOn` and not `busHsOn`; the Pi 5 family has none. `cywfmBoardFind()` with NULL, `""`, `"raspberrypi,3-model-b"`, `"raspberrypi,400"` and the near names of lines 94-95 returns the fallback, which is not the Pi 4 entry, has no tuning field set and has the same `freeCardPins`, `pullUpStart`, `sharedIrq`, `wlOnSocPin`, `sdiobOnly`, `numFw`, `hostDriver`, `fwPins` and `gioBase` as the Pi 4 entry. Lines 90-95 change from `== pi4` to `== other`. Coverage of `driver/cywfm_board.c`: 100% of lines and branches.
+`tests/test_board.c`, written before the code. `cywfmBoardTune()`: 0 with `boardOn` true and false gives off; -1 gives `boardOn`; 1, 2, -2, `INT_MAX` and `INT_MIN` give on with `boardOn` false. Profiles: the Pi 4 entry, found by name, has `cardIntrOn` and neither `f2BlockOn` nor `busHsOn`; the Zero 2 W, the Pi 5 family and the fallback have none. `cywfmBoardFind()` with NULL, `""`, `"raspberrypi,3-model-b"`, `"raspberrypi,400"` and the near names of lines 94-95 returns the fallback, which is not the Pi 4 entry, has no tuning field set and has the same `freeCardPins`, `pullUpStart`, `sharedIrq`, `wlOnSocPin`, `sdiobOnly`, `numFw`, `hostDriver`, `fwPins` and `gioBase` as the Pi 4 entry. Lines 90-95 change from `== pi4` to `== other`. Coverage of `driver/cywfm_board.c`: 100% of lines and branches.
 
 ### 6.8 Error paths and the board gate
 
 Missing firmware, a silent chip and an unload during bring-up take the paths they take today. A profile default only changes whether a switch is tried, and every switch already handles its own refusal: `card_intr` falls back to polling (`driver/cywfm_cardintr.c:112-117`), `f2_block` stays in byte mode (`driver/cywfm_ioblock.c:75-83`), `bus_hs` returns to default speed and counts it (`driver/cywfm_hsbus.c:160-166`) [read].
 
-Gate per board, on the module of this design: 20 loads with no tunable set (`kenv -u` on all three) against 20 loads with all three at 0, country GB, TCP both ways and pings in every load. Recorded per load: `bus_hs_fallbacks`, `flow_stops`, `card_intrs`, `card_intr_wakes`, `f2_block_cmds`, `rx_errors`, `ctl_timeouts`, `tx_drop.bus`, and any `sdhci_bcm1` or `mmcsd0` kernel line. The 20 loads count the combination the profile ships. A default stays on only if every load reaches `net80211` and unloads, the error counters stay 0, and TCP in at least one direction (for `card_intr`, the ping time) beats the control's median while the other direction stays at or above the control's lowest run. If the combination fails, each switch runs alone for 10 loads, and only the field of the switch that fails goes false. The Pi 4 also runs `tools/irqfix-test.sh` with the SD card writer, `f2_block=1` alone and with `bus_hs=1`, and compares `flow_stops` per TCP run with `bus_hs` 1 against 0. The Pi 5 runs 20 loads with nothing set; its log lines and stage list must equal those of the control.
+Gate per board, on the module of this design: 20 loads with no tunable set (`kenv -u` on all three) against 20 loads with all three at 0, country GB, TCP both ways and pings in every load. Recorded per load: `bus_hs_fallbacks`, `flow_stops`, `card_intrs`, `card_intr_wakes`, `f2_block_cmds`, `rx_errors`, `ctl_timeouts`, `tx_drop.bus`, and any `sdhci_bcm1` or `mmcsd0` kernel line. The 20 loads count what the profile ships for that board; for the Pi 4 that is `card_intr` alone. A default stays on only if every load reaches `net80211` and unloads, the error counters stay 0, and TCP in at least one direction (for `card_intr`, the ping time) beats the control's median while the other direction stays at or above the control's lowest run. If it fails, the field goes false. A later default of `f2_block` or `bus_hs` (or of `card_intr` on the Zero 2 W) goes in only after the same gate on that board; for the Pi 4 that includes `tools/irqfix-test.sh` with the SD card writer, `f2_block=1` alone and with `bus_hs=1`, and `flow_stops` per TCP run with `bus_hs` 1 against 0. The Pi 5 runs 20 loads with nothing set; its log lines and stage list must equal those of the control.
 
 ## 7. Step plan
 
@@ -166,7 +167,7 @@ driver-dev (own worktree; builds on the Pi 4 for both `CYWFM_BUS` values):
 2. `driver/cywfm_board.h`, `driver/cywfm_board.c`: `CYWFM_TUNE_BOARD`, the three fields, the Pi 4 entry, the fallback entry, `cywfmBoardTune()`, the header comment (lines 14-16 and the board list). `make test` green, `make coverage` 100% on `cywfm_board.c`. Host only.
 3. `driver/cywfm_var.h`, `driver/cywfm_mmcbr.c`, `driver/cywfm_sdiob.c`: `boardTune` in the bus operations, true and false; the comment above `cywfmSdiobOps` (`driver/cywfm_sdiob.c:329-336`) names it.
 4. The three call sites of 6.3, compiled defaults -1, the description strings of 6.6, and the header comments `driver/cywfm_cardintr.c:11-16`, `driver/cywfm_ioblock.c:11` and `:29` (block mode ran on the Pi 4, the Zero 2 W and the Pi 5, [glom.md](glom.md) section 4), `driver/cywfm_hsbus.c:24`.
-5. `CYWFM_VERSION` `0.22.7-t84`. Build on the Pi 4 with `CYWFM_BUS=mmcbr` and with `CYWFM_BUS=sdiob`, no warnings. Needs the Pi 4 for building only, no load.
+5. `CYWFM_VERSION` raised. Build on the Pi 4 with `CYWFM_BUS=mmcbr` and with `CYWFM_BUS=sdiob`, no warnings. Needs the Pi 4 for building only, no load.
 6. `docs/development.md` (no new lock; `test_board` covers the resolution), `docs/kernel-stacks.md:19` (`bus_hs` ran on the Pi 5 at 50 MHz, [bus-high-speed.md](bus-high-speed.md) line 142) and `:22` (`card_intr` default from the board profile). docs-writer: `docs/sysctl.md` and `man/cywfm.4` as in 6.6.
 
 test-author (in parallel):
@@ -178,12 +179,12 @@ test-author (in parallel):
 
 Board runs (testers, after build-engineer; loading on the Pi 4 needs the owner's consent in the session):
 
-11. Zero 2 W: the gate of 6.8 with `tools/reload-test.sh`.
-12. Pi 4: the gate, then `tools/irqfix-test.sh` with the writer as in 6.8.
+11. Pi 4: the gate of 6.8 with `tools/reload-test.sh` for `card_intr`, the shipped default.
+12. Zero 2 W and Pi 4: `f2_block`, `bus_hs` (Pi 4) and `card_intr` (Zero 2 W) each by the gate, on the current module, before a field goes true; for the Pi 4 `tools/irqfix-test.sh` with the writer as in 6.8.
 13. Pi 5: 20 loads with nothing set, compared with the control.
 14. driver-dev: the field of a board that failed goes false (one line in `driver/cywfm_board.c`, one in `tests/test_board.c`), `make test`, rebuild. tech-writer records the runs.
 
 ## 8. Open questions
 
-1. With `irq_fix=0` on the Pi 4 or the Zero 2 W, the `card_intr` default prints the two refusal lines of `driver/cywfm_cardhost.c:96-99`. This design keeps them because they explain the state; silencing them for a profile default would need a quiet flag through the `cardIntr` bus operation. Owner's choice.
+1. With `irq_fix=0` on the Pi 4, the `card_intr` default prints the two refusal lines of `driver/cywfm_cardhost.c:96-99`. This design keeps them because they explain the state; silencing them for a profile default would need a quiet flag through the `cardIntr` bus operation. Owner's choice.
 2. The gain rule of 6.8 (median against median, the other direction not below the control's lowest run) is a proposal; the owner may prefer a fixed margin.

@@ -118,15 +118,14 @@ testFind(void)
 static void
 testTuneFields(void)
 {
-	static const char *const offNames[] = { "raspberrypi,5-model-b",
-	    "raspberrypi,5-compute-module", "raspberrypi,500", "", NULL };
+	static const char *const offNames[] = { "raspberrypi,model-zero-2-w",
+	    "raspberrypi,5-model-b", "raspberrypi,5-compute-module",
+	    "raspberrypi,500", "", NULL };
 	const struct cywfmBoard *b;
 	size_t i;
 
 	b = cywfmBoardFind("raspberrypi,4-model-b");
-	CHECK(b->cardIntrOn && b->f2BlockOn && b->busHsOn);
-	b = cywfmBoardFind("raspberrypi,model-zero-2-w");
-	CHECK(b->cardIntrOn && b->f2BlockOn && !b->busHsOn);
+	CHECK(b->cardIntrOn && !b->f2BlockOn && !b->busHsOn);
 	for (i = 0; i < sizeof(offNames) / sizeof(offNames[0]); i++) {
 		b = cywfmBoardFind(offNames[i]);
 		CHECK(!b->cardIntrOn && !b->f2BlockOn && !b->busHsOn);
