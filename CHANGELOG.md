@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **`hw.cywfm.join_ie_rejoin`: leave and join again once when the request element differs** (`0.22.4-t81`).
+  - Loader tunable, live, default 0. With 1, a WPA or WPA2 association whose request carried another RSN or WPA element than `wpa_supplicant`'s is not reported: the station leaves, sends the same join once more and reports the second association. Read-only counter `hw.cywfm.join_ie_rejoins`. Needs `assoc_info` 1.
+  - Measured on the Pi 5 as station against the Zero 2 W running `hostapd` without WMM: 6 of 6 loads rejoined once, no mismatch disconnect from `hostapd`; connected after 4 to 6 s in 4 loads and after 11 s and 27 s in 2, where the second join's authentication timed out a few times first (cause under investigation). Without the tunable the first join was refused once in 15 of 15 loads over four runs, 15 to 21 s to connected.
+  - With the tunable on and a matching element, nothing is rejoined: home network on the Pi 4 (3 loads), Pi 5 (2) and Zero 2 W (1), 0 rejoins, ping 20 of 20 (one 19 of 20); WPA-TKIP, WEP and open joins to the Zero 2 W's access point.
+  - Not run: the Pi 4 or the Zero 2 W as station against an access point without WMM.
+  - Code: `driver/cywfm_assoc.c`, `driver/cywfm_wlreqie.c`, host-tested in `tests/test_wlreqie.c`. [docs/net80211-design.md](docs/net80211-design.md), section 8.
 - **`hw.cywfm.ap_up_retry`: an interface-up that net80211 dropped is started again** (`0.22.3-t79`).
   - Loader tunable, default 0. With 1, an up that net80211 dropped because the vap was not yet back in INIT is started by the driver. The start happens only if a second check 100 ms later still sees the up lost. Read-only counter `hw.cywfm.ap_up_retries`.
   - Measured on the Pi 4 without a client, `hostapd` with WPA2: with 0, first starts 5 of 5, repeat 5 of 5, an open BSS after the stop 0 of 10. With 1 on 3 fresh loads, first starts 15 of 15, repeat 15 of 15, open BSS 0 of 30; `ap_up_retries` rose 3 times in all, each `started again` line followed by exactly one BSS start. Open access point `down` and `up` 20 of 20 with the counter unchanged; destroy and unload right after an up did not hang. Vap cycles without a client: BSS started 20 of 20, channel set retries 0, `ap_bss_failed` 0.
@@ -72,7 +78,11 @@ All notable changes to this project will be documented in this file.
   - Nothing is released or tagged; the content pass over the man page is not done.
 
 ### Fixed
-- **Station: the join element check read the wrong offset** (`0.22.3-t79`). In `0.22.2-t78` it always reported "no RSN or WPA element sent" and never counted a difference. It now reads the elements from byte 0 of `assoc_req_ies`. Host-tested and compiled; not yet run on a board.
+- **Station: the join element check reads the request from byte 0** (`0.22.4-t81`). The `0.22.3-t79` change still missed the element. On the Pi 5 the first attempt after each load now logs `request has RSN capabilities 0x000c, wpa_supplicant's element 0x0000` and `join_ie_differs` reads 1; on the Pi 4 and the Zero 2 W joins with a matching element count 0.
+- **Access point: a vap left in RUN with no BSS is started again with `ap_up_retry` 1** (`0.22.4-t81`). A second queued transition left the vap in RUN, so the first and the repeat start failed (the Zero 2 W lost 4 of 20 starts with 1 on `0.22.3-t79`). With 1 on `0.22.4-t81`: first and repeat starts 40 of 40 on the Pi 4 (8 loads over both versions) and 60 of 60 on the Zero 2 W (10 loads), no open BSS after a stop, no double BSS start; the driver started a vap again 3 + 1 times on the Pi 4 and about once per load on the Zero 2 W, from both paths. With 0 the controls lost starts: Zero 2 W 2 of 20, Pi 4 1 of 5 in one run and 0 of 20 in another. Default still 0.
+- **Monitor: the first channel after create** is measured on the Zero 2 W (10 of 10) and the Pi 5 (10 of 10) with `0.22.3-t79`, as on the Pi 4.
+- **Access point kit** (host-tested; run on boards): a second join after a `-D` join works; the guard leaves no process behind after a `-g` run (measured on the Pi 4).
+- **Station: the join element check read the wrong offset** (`0.22.3-t79`). In `0.22.2-t78` it always reported "no RSN or WPA element sent" and never counted a difference. The change of this version still missed the element; see the `0.22.4-t81` entry above.
 - **Monitor: the first channel after create** (`0.22.3-t79`). `ifconfig wlan0 channel 6 up` right after the create lands on channel 6 in 20 of 20 loads without a country and 20 of 20 with `country GB` on the Pi 4, `chan_errors` 0 (`0.22.2-t78` measured 3 of 20). The Zero 2 W and the Pi 5 landed on channel 1 with `0.22.2-t78`; the fix is not measured there.
 - **Review fixes** (`0.22.3-t79`): the vap is not used after the wait for the country task; the interface name is copied under the lock for the channel table log line.
 - **Access point kit after the Pi 4 and Zero 2 W runs** (`0.22.3-t79`; host-tested).
@@ -186,6 +196,11 @@ All notable changes to this project will be documented in this file.
   - To confirm on the Zero 2 W: in one boot and one quiet spell, alternate `0.21.0-t61` and `0.21.11-t63` (and `0.16.1-t36`), with several 39 MB runs from the board for each. Read `hw.cywfm.polls`, `tx_waits`, `flow_stops` and `tx_drop.queue_full` before and after each run, as in R1c. The fix works if `0.21.11-t63` reaches the rate of `0.16.1-t36` or more, at about 540 polls per second under load or more. It does not if it stays at about 455 polls per second.
 
 ### Changed
+- **Version `0.22.4-t81`** over `0.22.3-t79`. Built on the Pi 4 for `mmcbr` and `sdiob`, on the Zero 2 W (FreeBSD 15.1) and on the Pi 5 (15.0), 0 errors, 0 warnings; `make test` green. Loaded on all three boards.
+- **Country measured on three boards** (`0.22.3-t79`, `0.22.4-t81`): the Pi 4 and the Pi 5 claim the firmware's country US (`country_claim` 2) and a `create` without `country` writes the channel table 0 times; the Zero 2 W's firmware reports a code net80211 has no number for (`country_claim` 3), so `ifconfig` applies its default there as before. Station joins with and without `country GB`: ping 20 of 20 on all three.
+- **Monitor: `tcpdump` needs `-y IEEE802_11_RADIO`** (documented, measured on the Zero 2 W): a plain `tcpdump -i wlan0` captures 0 frames, the capture with `-y` 20 of 20 requested frames, twice. [docs/monitor-mode.md](docs/monitor-mode.md).
+- **Limits** in [docs/limits.md](docs/limits.md): `join_ie_rejoin` and `ap_up_retry` named under the two access point limits they touch; the `-y` need added to the monitor limit.
+- **Pi 4 station:** the first join attempt after a load often timed out on the 5 GHz BSS and the next joined (5 of 7 loads), 8 to 12 s to an address; holds of 15 minutes: 899 of 900 and 887 of 900 pings, no stall.
 - **Version `0.22.3-t79`** over `0.22.2-t78`. Built on the Pi 4 against FreeBSD 15.1 for `mmcbr` and `sdiob`, 0 errors, 0 warnings; `make test` green. Run on the Pi 4 with `mmcbr`: no panic, hang or restart.
 - **Country: behaviour change** (`0.22.3-t79`).
   - At attach the driver claims the firmware's own country in net80211's regdomain, as `ath(4)` does. `ifconfig wlan0 create` without `country` no longer applies the FCC/US default and no longer rewrites the channel table. `ifconfig` without a country then shows the firmware's country and no FCC transmit power.

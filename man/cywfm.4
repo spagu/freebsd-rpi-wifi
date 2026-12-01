@@ -405,7 +405,7 @@ Needs
 1.
 Default 0.
 Live.
-Never run.
+Run on the Pi 5 as station against an access point without WMM.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -669,16 +669,13 @@ Needs
 .Va hw.cywfm.assoc_info
 1.
 The check reads the elements of the request from byte 0.
-Host-tested and compiled on the Pi 4 for both bus layers,
-.Sy not run
-on a board.
+Run on the Pi 4, the Pi 5 and the Zero 2 W.
 .It Va hw.cywfm.join_ie_rejoins
 Associations that
 .Va hw.cywfm.join_ie_rejoin
 1 left and joined again, at most one per join request.
 Each one is logged.
-.Sy Not run
-on a board.
+Run on the Pi 5.
 .It Va hw.cywfm.country_claim
 Where the regdomain of
 .Xr wlan 4
@@ -692,7 +689,8 @@ and nothing was claimed.
 With 0 and 3
 .Xr ifconfig 8
 applies its default at create.
-Measured on the Pi 4: 2 after a load without tunables.
+Measured: 2 on the Pi 4 and the Pi 5, 3 on the Zero 2 W, after a load without
+tunables.
 .It Va hw.cywfm.chan_table_writes , hw.cywfm.chan_table_moves
 How often the country task rewrote the channel table because the
 firmware's table for the new country differed, and how many of those
@@ -767,7 +765,7 @@ No BSS starts while the interface is not up and running.
 Neither case counts in
 .Va hw.cywfm.ap_bss_failed .
 The start gate is host-tested; it ran on the Pi 4 as access point without a
-client (0.22.3-t79) and on the Zero 2 W: 10 of 10 stops of
+client and on the Zero 2 W: 10 of 10 stops of
 .Xr hostapd 8
 on each left no open BSS.
 Without the gate an open BSS with the network name started within a
@@ -792,14 +790,13 @@ at 1, a check after each move of the access point vap into INIT looks for an
 interface that is up but not running; a second check 100 ms later starts it
 once and logs
 .Dq is up but net80211 dropped its start .
-This happened in 1 of 12 first starts of
+Without it, 2 of 20 starts of
 .Xr hostapd 8
-after a fresh load on the Zero 2 W (0.22.1-t77): no BSS, while
+after a fresh load on the Zero 2 W ended with no BSS, while
 .Xr hostapd 8
 reported the access point enabled.
-With 1 on three fresh loads of the Pi 4, 15 of 15 first starts worked and the
-driver started the vap again 3 times, each followed by one BSS start; the
-retry did not run on the Zero 2 W.
+With 1, first and repeat starts worked 40 of 40 on the Pi 4 and 60 of 60 on the
+Zero 2 W; each start by the driver was followed by one BSS start.
 Without it the workaround is
 .Li ifconfig wlan0 down
 and
@@ -826,9 +823,8 @@ at 1 (measured once).
 .Va hw.cywfm.scan_refused
 counts scan result records the module refused, not scan requests.
 A record whose control channel byte is 0, as those of TKIP-only and WEP
-networks are, takes its channel from its chanspec (0.22.0-t76).
-Measured on a build of that change: 9 of 9 scans listed such networks, against
-0 of 29 before.
+networks are, takes its channel from its chanspec.
+9 of 9 scans listed such networks.
 .Va hw.cywfm.mon.*
 counts the frames a monitor interface received
 .Pf ( Va delivered ,
@@ -1068,29 +1064,13 @@ other boards;
 .It
 power saving: the mode ran on three boards and costs latency, and on the Pi 4
 also pings and TCP rate; the power drawn was not measured;
-.It
-the monitor probe on the Pi 4 and the Pi 5, and everything after its first
-step: it ran on the Zero 2 W only, where the firmware accepted
-.Li SET_MONITOR
-with 1 and 3 and the module counted frames of other stations;
-.It
-the monitor interface
-.Pf ( Cm wlanmode monitor
-behind
-.Va hw.cywfm.monitor ,
-default 0): run on the Zero 2 W, the Pi 4 and the Pi 5;
-.It
-the start gate for an open BSS after
-.Xr hostapd 8
-stops (measured on the Pi 4 without a client and on the Zero 2 W, 10 of 10
-stops each).
 .El
 .Pp
 Access point mode ran twice, on the Zero 2 W at 2.4 GHz with a Pi 5 as client
 and once with the Pi 5 as access point
 (open network).
 The Pi 4 ran as access point without any client
-(0.22.0-t76 and 0.22.3-t79): open,
+(0.22.3-t79): open,
 WPA2-PSK at 2.4 and 5 GHz, mixed WPA/WPA2 and a hidden SSID started; nothing
 joined.
 Open and WPA2-PSK joined and carried traffic with the Zero 2 W as access point.
@@ -1098,7 +1078,7 @@ Removing a station worked in 10 of 10 cases.
 Setting
 .Li hidessid
 on a running BSS restarts it and drops the client for several seconds
-(about 10 in one run, 3.5 and 4 in two runs of 0.22.1-t77)
+(about 10 s in one run, 3.5 and 4 s in two others)
 (with
 .Va ap_hide_live
 at 1 it does not: measured once);

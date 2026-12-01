@@ -8,15 +8,15 @@ The chip of every board other than the Pi 4 Model B, the Pi Zero 2 W and the Pi 
 
 | Board | Wi-Fi chip | Bands | Kernel | FreeBSD 15 | Tested |
 | --- | --- | --- | --- | --- | --- |
-| Pi 4 Model B Rev 1.4 | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.3-t79`. See [Raspberry Pi 4 Model B](#raspberry-pi-4-model-b) |
+| Pi 4 Model B Rev 1.4 | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.4-t81`. See [Raspberry Pi 4 Model B](#raspberry-pi-4-model-b) |
 | Pi 4 Model B, other revisions | CYW43455 **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Compute Module 4 (wireless variants) | CYW43455 or CYW43456 by variant (the firmware repository carries files for both) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Pi 400 | CYW43456 (`0x4345` rev 9) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no; chip selection and firmware fetch are in the module, never run |
 | Pi 3 Model B+, 3 Model A+ | CYW43455 **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Pi 3 Model B | CYW43438 (43430 family) **unverified** | 2.4 GHz | GENERIC | arm64 | no |
-| Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.2-t78`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
+| Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.4-t81`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
 | Pi Zero 2 W, other revisions | 43436 or 43430, by board revision **unverified** | 2.4 GHz | GENERIC | arm64 | no |
-| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, 15.0 boots through UEFI firmware (ACPI) | **yes**, 15.0, stock GENERIC; newest run `0.22.2-t78`. See [Raspberry Pi 5](#raspberry-pi-5) |
+| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, 15.0 boots through UEFI firmware (ACPI) | **yes**, 15.0, stock GENERIC; newest run `0.22.4-t81`. See [Raspberry Pi 5](#raspberry-pi-5) |
 | Compute Module 5, Pi 500 | CYW43455 **unverified** | 2.4 and 5 GHz | not tried | arm64, not checked | no |
 
 Facts below that come from runs of modules older than `0.22` are stated as properties of the board, the firmware or FreeBSD. They were measured on those older modules and not repeated on the current one; the run records are in the git history.
@@ -49,15 +49,17 @@ Pi 4 Model B Rev 1.4, FreeBSD 15.0-RELEASE-p13 and 15.1-RELEASE-p7, GENERIC arm6
 - **Firmware counters.** `rxerror` and `rxnobuf` rose by the same amount in every TCP run towards the board (read with `fw_get=counters/x`, [sysctl.md](sysctl.md#the-counters-answer)), while the module's `rx_errors` stayed 0. What the firmware counts there is not decided. The firmware has no ND offload: it answers `nd_hostip_clear` with -23 (unsupported) and the module asks once per load (`offload_nd_absent`).
 - **Chip reset at unload.** With `keep_power=1`, `unload_reset` 1 (error 60 at the reset write) and 2 (watchdog, error 0) were followed by a load that the chip answered, unlike the Pi 5. With the default `manage_pins` the reset code is not reached because the load power-cycles the chip.
 
-### Pi 4: country, access point and monitor (`0.22.3-t79`)
+### Pi 4: country, access point and monitor (`0.22.4-t81`)
 
-Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`. Built on the board for `mmcbr` and `sdiob`, 0 errors and 0 warnings. No panic, hang or restart. Not run: a client station (nothing joined the Pi 4's access point), SD card writes, `sdiob`, the join element check (`join_ie_differs`). Items with another version were not repeated.
+Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`. Built on the board for `mmcbr` and `sdiob`, 0 errors and 0 warnings. No panic, hang or restart. Not run: a client station (nothing joined the Pi 4's access point), `ap_up_retry` with a client, SD card writes, `sdiob`, the rejoin against an access point without WMM. Items with another version were not repeated.
 
 - **Country.** Load without tunables: attach says the regdomain comes from the firmware's country US, `country_claim` 2. `create` without a country: 0 channel table writes, 0 moves, regdomain US. `create ... country GB`: 1 write, 1 move, the command took 79 ms, regdomain ETSI/GB. Station join at 5 GHz, ping 20 of 20.
 - **Access point vap cycles.** Create, WPA2-PSK start, destroy, 20 times with no client: BSS started 20 of 20, channel set retries 0, `ap_bss_failed` 0.
-- **Start gate, `hostapd` with WPA2-PSK, `ap_up_retry` 0.** On 5 fresh vaps a first start, its stop, a repeat start and its stop: first 5 of 5, repeat 5 of 5, an open BSS after the stop 0 of 10.
-- **`ap_up_retry` 1.** On 3 fresh loads: first starts 15 of 15, repeat starts 15 of 15, an open BSS 0 of 30. `ap_up_retries` rose 3 times in all; each `started again` line was followed by exactly one BSS start, with no double start. Open access point `down` and `up` 20 of 20 with the counter unchanged. Destroy and unload right after an up: no hang.
-- **Monitor, `channel 6 up` right after create.** On channel 6 in 20 of 20 loads without a country and 20 of 20 with `country GB`, `chan_errors` 0.
+- **`hostapd` with WPA2-PSK, no client, `ap_up_retry` 0.** On 5 fresh vaps a first start, its stop, a repeat start and its stop: first 5 of 5, repeat 5 of 5, an open BSS after the stop 0 of 10. In later runs 1 of 5 starts was lost in one and 0 of 20 in another.
+- **`ap_up_retry` 1.** First and repeat starts 40 of 40 over 8 fresh loads (`0.22.3-t79` and `0.22.4-t81`), an open BSS after a stop 0, no double BSS start. `ap_up_retries` rose 3 + 1 times; each `started again` line was followed by exactly one BSS start. Open access point `down` and `up` 20 of 20 with the counter unchanged. Destroy and unload right after an up: no hang ([hostap-net80211.md](hostap-net80211.md), section 1.6).
+- **Station.** With `join_ie_rejoin` 1 and a matching request element, joins to the home network on 3 loads: 0 rejoins, ping 20 of 20 (one run 19 of 20). The first join attempt after a load often timed out on the 5 GHz BSS and the next attempt joined (5 of 7 loads), 8 to 12 s to an address. Holds of 15 minutes: 899 of 900 and 887 of 900 pings, no stall.
+- **Kit.** A second join after a `-D` join works; the guard leaves no process behind after a `-g` run.
+- **Monitor, `channel 6 up` right after create.** On channel 6 in 20 of 20 loads without a country and 20 of 20 with `country GB`, `chan_errors` 0. Plain `tcpdump -i wlan0` on a monitor interface captures 0 frames, because the default link type of a net80211 interface is Ethernet; `-y IEEE802_11_RADIO` captures.
 - **Monitor widths, `ap_wide` 1.** `36:ht/40+` sets chanspec 0xd826, `40:ht/40-` 0xd926, `36:vht/80` 0xe02a, `36:ht/20` 0xd024; frames captured on each (404, 248, 379 and 462 in 10 s).
 - **Monitor, channels switched.** Channel 1 and 11 every 2 s for 30 s: 1014 frames, 0 with a frequency other than the two set.
 - **Monitor, frame format (commit 419733a, `0.22.2-t78` monitor code).** Channel 11, 20 s: 1006 frames, 373 beacons decoded, `[|802.11]` 0, signal on 1006, FCS right on 1006 of 1006. Channel 36, 15 s: 2587 frames, 138 beacons, FCS right on 2587 of 2587. `tcpdump -v` printed no `bad-fcs`; `hdr_*`, `no_signal`, `ctl_fw_errors` and `fc_stalls` stayed 0 ([monitor-mode.md](monitor-mode.md), section 8.11).
@@ -108,36 +110,40 @@ The order of the power-up matters. With GPIO 34 to 39 already on the controller,
 
 **Large ping floods (open, README known limit).** From the Zero 2 W to the access point, pings of 1000 to 1472 bytes lose 59 to 72% in a flood; 56-byte pings lose about 3%. The board sends every request (IP and `tx_frames` agree) and passes up every frame the firmware gives it, and the same sizes at the same rates cross the radio in both directions without loss when the far end is another machine (UDP echo 500 of 500 up to 500 per second and 1464 bytes). The firmware's counters show the access point acknowledged nearly all requests (1.5 to 3.7% sent again) and that 1198 to 1282 answers per run never reached the board's receiver. The loss therefore sits on the access point's side, tied to its own address and to large packets: about 50 to 100 large pings per second are answered whatever is sent. Whether it drops the requests or its answers never go on air was not separated; that needs a capture on the air or the access point's own counters. The kernel's `net.inet.icmp.icmplim` of 200 explains separately why the board answers only about 1400 of 2000 pings at 300 per second. Nothing in the module to fix.
 
-### Zero 2 W: monitor interface (`0.22.2-t78`)
+### Zero 2 W: monitor interface (`0.22.3-t79`)
 
 Zero 2 W, FreeBSD 15.1 GENERIC, `mmcbr`, no station during the monitor phases. Items marked `0.22.0-t76` ran on that version and were not repeated.
 
 - **Frames without FCS.** 539 frames in 20 s, 181 beacons, ACK and CTS 10 bytes, radiotap flags 0.
+- **`tcpdump`.** Plain `tcpdump -i wlan0` on the monitor interface captures 0 frames, because the default link type of a net80211 interface is Ethernet. `-y IEEE802_11_RADIO` captures: 20 of 20 requested frames, twice.
+- **First channel.** `ifconfig wlan0 channel 6 up` right after the create lands on the requested channel, 10 of 10 (`0.22.3-t79`).
 - **Default (`0.22.0-t76`).** `hw.cywfm.monitor` 0, `wlanmode monitor`, then a station join: refused 1 of 1 (net80211's `cywfm0: MONITOR mode not supported`); the station joined, ping 20 of 20.
 - **Mode 1 (`0.22.0-t76`).** Channel 6 for 30 s delivered 46 frames; channel 11 for 15 s, 640 frames with 141 beacons, all decoded. Every error counter and `ctl_fw_errors` 0; `beacon_odd` 0 of 198.
 - **Signal in dBm (`0.22.0-t76`).** 20 s on channel 11: 981 frames, 206 beacons, no `[|802.11]` line, a signal on 981 of 981 (-100 to -39).
 - **Channel while up (`0.22.0-t76`).** Channels 6, 1, 11: chanspec read back 0x1006, 0x1001, 0x100b; `chan_errors` 0.
 - **Teardown (`0.22.0-t76`).** Create, capture, destroy, unload: clean, 5 of 5 cycles. Mode 3 accepted, no difference in frames or counters. The station pinged 20 of 20 afterwards. The poll thread took 0.30% of a CPU.
 
-The firmware writes the signal over bytes 2 and 3 of each frame, the duration field, so the driver puts 0 there and passes the frames without the FCS, which covers those bytes. Measured on the captures of `0.22.0-t76` (3280 frames, [monitor-mode.md](monitor-mode.md) 8.3): every frame verifies with exactly one value in bytes 2 and 3, each class with its real duration; frames whose bytes arrived as 0 had real durations of 48 or 84 µs. The first channel set after a monitor create landed on channel 1 on this board with `0.22.2-t78`; the fix of `0.22.3-t79` is measured on the Pi 4 only. A trap: `ifconfig wlan0 create wlandev cywfm0 country GB wlanmode monitor` creates a station interface and prints `wlanmode: bad value`; `wlanmode monitor` must come right after `wlandev`. Not run: a station beside the monitor interface.
+The firmware writes the signal over bytes 2 and 3 of each frame, the duration field, so the driver puts 0 there and passes the frames without the FCS, which covers those bytes. Measured on the captures of `0.22.0-t76` (3280 frames, [monitor-mode.md](monitor-mode.md) 8.3): every frame verifies with exactly one value in bytes 2 and 3, each class with its real duration; frames whose bytes arrived as 0 had real durations of 48 or 84 µs. A trap: `ifconfig wlan0 create wlandev cywfm0 country GB wlanmode monitor` creates a station interface and prints `wlanmode: bad value`; `wlanmode monitor` must come right after `wlandev`. Not run: a station beside the monitor interface.
 
-### Zero 2 W as access point, Pi 5 as station (`0.22.2-t78`)
+### Zero 2 W as access point, Pi 5 as station (`0.22.4-t81`)
 
 `mmcbr`, built clean on both boards, 2.4 GHz, country GB. Access point: Zero 2 W (FreeBSD 15.1, GENERIC). Station: Pi 5 (FreeBSD 15.0, GENERIC). Neither board restarted. Items marked `0.22.1-t77` ran on that version and were not repeated.
 
 - **Start gate, WPA2-PSK, runs a1 and a2 (`0.22.1-t77`).** On each fresh vap a first `hostapd` start, its stop, a repeat start and its stop; 5 vaps per run. a1: first starts 4 of 5, repeat 5 of 5; a2: 5 of 5 and 5 of 5. An open BSS after `hostapd` stopped: 0 of 10 in both. `ap_bss_failed` 0 to 0. Gate lines in a2: not up 10, to INIT 10, not restarted open 0.
-- **The missed first start (a1, `0.22.1-t77`).** The BSS never started on that attempt: the radio went down 54 ms after it came up, the gate line was logged, and nothing ran until the kit restarted `hostapd` after its 8 s limit. Cause read in the source: net80211 ignores an interface-up while the vap's queued stop to INIT has not run ([hostap-net80211.md](hostap-net80211.md), section 1.6). `hw.cywfm.ap_up_retry` starts the vap again; it ran on the Pi 4 only.
+- **`ap_up_retry`.** With 0, 2 of 20 starts were lost, the first and the repeat start of one vap: the vap stayed in RUN with no BSS and `ifconfig wlan0` showed `UP` without `RUNNING`. With 1, first and repeat starts 60 of 60 over 10 fresh loads, an open BSS after a stop 0, no double BSS start. The driver started a vap again about once per load, from both paths (the vap back in INIT; the vap left in RUN because a second transition was queued); the log line names the path ([hostap-net80211.md](hostap-net80211.md), section 1.6). Not run: a client attached.
 - **Scans of the Pi 5 from a fresh vap (`0.22.1-t77`).** The SSID was listed 10 of 10 with the BSS up and 0 of 4 inside the stop windows. `BSS start waits` lines: 2 per first start in 7 of 8 (SSID not set yet, then element not delivered yet), 1 per repeat.
 - **WPA2 join, ping and kicks (`0.22.1-t77`).** The AP line says WPA2; ping 17 of 20 and 7 of 20 (the loss between these two boards, see the Zero 2 W section); 3 kicks, 3 removal lines, `ap_kicks` 1 to 4.
-- **First RSN join (open, README known limit).** The first WPA2 join after each load of the station's module was refused once and joined on the retry, 4 of 4 loads: `hostapd` logged `WPA IE from (Re)AssocReq did not match with msg 2/4` and sent deauthentication with reason 2. The first request carries RSN capabilities 0x000c, written by the station's firmware (`wpa_supplicant` builds 0x0000); the retry carries 0x0000. With `wmm_enabled=1` in `hostapd` the first attempt joined, 2 of 2. `wpa_supplicant` on FreeBSD never receives the request's elements, so no change in the driver alone fixes it ([net80211-design.md](net80211-design.md), section 8).
+- **First WPA2 join (open).** With the access point's `hostapd` without WMM, the first WPA2 join after each load of the station's module was refused once and joined on the retry, 15 of 15 loads over four runs, 15 to 21 s to connected. `hostapd` logged `WPA IE from (Re)AssocReq did not match with msg 2/4` and sent deauthentication with reason 2. The first request carries RSN capabilities 0x000c, written by the station's firmware; `wpa_supplicant`'s element has 0x0000, and the retry carries 0x0000. The driver's check logs the difference and counts `join_ie_differs`. The firmware refuses a write of `wpa_cap`, and sending the element earlier changes nothing. With `wmm_enabled=1` in `hostapd` the first attempt joins ([net80211-design.md](net80211-design.md), section 8).
+- **`join_ie_rejoin` 1 on the station.** 6 of 6 loads rejoined once and `hostapd` made no mismatch disconnect. Connected after 4 to 6 s in 4 loads and after 11 s and 27 s in 2, where the second join's authentication timed out a few times first; the cause is under investigation. WPA-TKIP, WEP and open joins to this access point: no rejoin.
 - **Mixed TKIP in both elements (`0.22.1-t77`).** The RSN client joined (ping 17 of 20, 18 of 20) and the WPA client joined in 3 s (17 of 20, 19 of 20).
 - **TKIP, then WEP.** A TKIP join, then a WEP join in the same loaded module: the WEP request is 24 bytes shorter and carries no WPA element.
 - **WEP.** WEP-104 with an open key joined, ping 18 of 20, AP label WEP (`0.22.1-t77`). WEP-40 with a shared key joined, ping 20 of 20 (`0.22.1-t77`). WEP-104 with a shared key joined.
 - **K1 to K5, K7, K8 (`0.22.1-t77`).** Pass as defined. K5: 223 of 250 and 199 of 215 pings in 5 min, longest lost run 5 s, 5 group keys installed, MIC errors 0. Loss bursts near the first two rekeys cannot be told from the 7 to 17% baseline loss of this link.
 - **`ap_hide_live` 0 (`0.22.1-t77`).** `hidessid` on the running BSS restarted it (`ap_gen` 1 to 3); the client was gone for 4 s and 3.5 s.
+- **Country.** The firmware's code has no number in net80211 (`country_claim` 3), so `ifconfig` applies its default at create. Station joins to the home network with and without `country GB`: ping 20 of 20; `join_ie_rejoin` 1 with a matching element, 1 load, 0 rejoins.
 - **AP join line.** Whole in 24 of 24 (the arm64 kernel prints in pieces of 128 bytes, and the line is split in two; 0 of 24 cut).
 
-Not run: TCP, 5 GHz, 40 and 80 MHz, DFS, a second interface.
+Not run: TCP, 5 GHz, 40 and 80 MHz, DFS, a second interface, the rejoin with the Pi 4 or the Zero 2 W as station against an access point without WMM.
 
 ## A report from a board the module does not know
 
@@ -196,7 +202,9 @@ Pi 5 Model B (8 GB), FreeBSD 15.0-RELEASE GENERIC arm64, module built on the boa
 
 **5 GHz.** On some days the access point's 5 GHz network could not be joined from this board's place: 21 of 21 authentications without an acknowledgement at -81 dBm on channel 36 against -63 dBm on channel 11. That is a property of the position, not a result of the module.
 
-**Monitor interface (`0.22.2-t78`, first run).** The 64-byte header format of the Pi 4. Channel 11: 938 frames; channel 36: 729 frames; the FCS is right on all 1667, signal and rate present. The first channel set after a monitor create landed on channel 1 with that version; the fix of `0.22.3-t79` is measured on the Pi 4 only ([monitor-mode.md](monitor-mode.md), section 8.11).
+**Monitor interface.** The 64-byte header format of the Pi 4. Channel 11: 938 frames; channel 36: 729 frames; the FCS is right on all 1667, signal and rate present. The first channel set right after the create lands on the requested channel, 10 of 10 (`0.22.3-t79`). `tcpdump` needs `-y IEEE802_11_RADIO` ([monitor-mode.md](monitor-mode.md), section 8.11).
+
+**Country and station (`0.22.4-t81`).** The firmware's country is US (`country_claim` 2); a `create` without a country wrote the channel table 0 times. Station joins to the home network with and without `country GB`: ping 20 of 20. With `join_ie_rejoin` 1 and a matching element, 2 loads: 0 rejoins. The refused first join against the Zero 2 W's access point is in [its section](#zero-2-w-as-access-point-pi-5-as-station-0224-t81). Built on the board, 0 errors and 0 warnings.
 
 **Card interrupt.** The host side exists for the `sdhci_bcm` controller only; with `card_intr=1` the module logs `card interrupt: controller sdhci_acpi1 has no status filter on this bus layer, polling only` and polls as with 0.
 

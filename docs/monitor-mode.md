@@ -7,7 +7,7 @@ Written from sources and read-only chip answers. Since then:
 - The diagnostic probe for M3 (section 7) ran on the Zero 2 W (section 7.5), and on no other board.
 - M4 added a monitor interface behind the tunable `hw.cywfm.monitor` (section 8). It ran on the Zero 2 W (`0.22.0-t76`, run zm1). The radiotap change it led to (FCS flag, signal in dBm) ran there too (run zm2, 8.2).
 - On the Pi 4 it ran in run mon3 (`0.22.1-t77`), which showed that the CYW43455 hands frames over in another format, and in run mon4 with the parser for that format (8.11).
-- On the Pi 5 it ran once (8.11). Channel width and the single radiotap channel writer ran on the Pi 4 with `0.22.3-t79` (8.12).
+- On the Pi 5 it ran once (8.11). Channel width and the single radiotap channel writer ran on the Pi 4 with `0.22.3-t79` (8.12). The first channel after the create lands on the requested channel on all three boards (8.11).
 
 ## Marks and sources
 
@@ -293,7 +293,7 @@ Code and tests:
 - The kernel side is `driver/cywfm_monvap.c`, with hooks of a few lines in `cywfm_mon.c`, `cywfm_wlan.c`, `cywfm_ifacerule.c`, `cywfm_wlstate.c` and `cywfm_assoc.c`.
 - All of it sits behind the loader tunable `hw.cywfm.monitor`, 0 by default.
 
-Use: capture with `tcpdump -i wlan0 -y IEEE802_11_RADIO`; a plain `tcpdump -i wlan0` opens the interface's Ethernet tap and shows no frame (measured with `0.22.3-t79`; why: 8.1, bpf default).
+Use: capture with `tcpdump -i wlan0 -y IEEE802_11_RADIO`; a plain `tcpdump -i wlan0` opens the interface's Ethernet tap, the default link type of every net80211 interface, and captures 0 frames (measured; why: 8.1, bpf default). With `-y IEEE802_11_RADIO` the capture holds the frames, 20 of 20 requested frames, twice, on the Zero 2 W.
 
 This section also uses **[W]**: FreeBSD `releng/15.1` `sys/net80211`, fetched from the web because no 15.1 tree was on the machine this was written on (`conf/newvers.sh` 53-54: `REVISION="15.1"`, `BRANCH="RELEASE-p7"`). Line numbers are those of that fetch. The [S] tree on the Pi 4 is `RELEASE` without patches, so its lines may differ a little.
 
@@ -600,12 +600,11 @@ Pi 5, FreeBSD 15.0 GENERIC, `0.22.2-t78`, first run: the 64-byte header format a
 
 #### Channel 6 right after create (measured)
 
-`ifconfig wlan0 channel 6 up` right after the create lands on channel 6 in 20 of 20 loads without a country and in 20 of 20 with `country GB` (Pi 4, `0.22.3-t79`), `chan_errors` 0. The create waits for the country task, so the channel is set against the final table ([hostap-net80211.md](hostap-net80211.md), section 1.2). Not measured with this build: the Zero 2 W and the Pi 5, where the first channel set after a monitor create has landed on channel 1.
+`ifconfig wlan0 channel 6 up` right after the create lands on channel 6 in 20 of 20 loads without a country and in 20 of 20 with `country GB` (Pi 4, `0.22.3-t79`), `chan_errors` 0, on the Zero 2 W 10 of 10 and on the Pi 5 10 of 10. The create waits for the country task, so the channel is set against the final table ([hostap-net80211.md](hostap-net80211.md), section 1.2).
 
 #### Still open
 
 - Width, radar channels and the radiotap channel writers: 8.12.
-- The first channel after create on the Zero 2 W and the Pi 5.
 - The meaning of the other header fields is not read in any source.
 
 ### 8.12 After mon3 and mon4: radiotap channel, width, radar channels
