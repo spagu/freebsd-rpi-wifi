@@ -73,6 +73,7 @@
 
 #include "cywfm_chip.h"
 #include "cywfm_hs.h"
+#include "cywfm_recover.h"
 #include "cywfm_sdio.h"
 #include "cywfm_start.h"
 #include "cywfm_var.h"
@@ -462,6 +463,7 @@ cywfmSdiobAttach(device_t dev)
 	mtx_init(&cywfmSdiob.startMtx, "cywfm start", NULL, MTX_DEF);
 	cywfmSdiob.startCancel = false;
 	cywfmStageCancel(false);
+	cywfmRecoverReset();
 	cywfmInit(sc);
 	/* WL_ON on the Pi 5's GIO exists on bus mmcbr only (cywfm_gio.c). */
 	if (TUNABLE_INT_FETCH("hw.cywfm.pi5_wl_on", &wlOn) != 0 && wlOn != 0)
@@ -521,6 +523,14 @@ cywfmSdiobDetach(device_t dev)
 		    cywfmStageName(), CYWFM_SDIOB_DETACH_MS / 1000);
 		return (EBUSY);
 	}
+	/*
+	 * The recovery thread runs cywfmStop() and cywfmStart() itself:
+	 * wait for it too, with the same limits.  EBUSY keeps the device
+	 * attached; the cancel stays, so the next detach finds it gone.
+	 */
+	error = cywfmRecoverCancel();
+	if (error != 0)
+		return (error);
 	/* The thread's last instructions, as for the poll thread. */
 	pause("cywfmsx", 1);
 	error = cywfmStop(sc);

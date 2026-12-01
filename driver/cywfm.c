@@ -70,6 +70,7 @@
 #include <machine/atomic.h>
 
 #include "cywfm_hs.h"
+#include "cywfm_recover.h"
 #include "cywfm_sdio.h"
 #include "cywfm_start.h"
 #include "cywfm_var.h"
@@ -373,6 +374,7 @@ cywfmInit(struct cywfmSoftc *sc)
 enum cywfmStartState
 cywfmStart(struct cywfmSoftc *sc)
 {
+	enum cywfmStartState outcome;
 	bool complete, done;
 
 	cywfmStageStopAfter = false;
@@ -403,8 +405,12 @@ cywfmStart(struct cywfmSoftc *sc)
 			complete = cywfmFirmwareTalk(sc);
 	}
 	printf("cywfm: stage %s\n", cywfmStage);
-	return (cywfmStartOutcome(complete, cywfmStageStopAfter,
-	    cywfmStageCancelled));
+	outcome = cywfmStartOutcome(complete, cywfmStageStopAfter,
+	    cywfmStageCancelled);
+	/* The recovery acts only on a load that reached net80211. */
+	if (outcome == CYWFM_START_DONE)
+		cywfmRecoverArm(true);
+	return (outcome);
 }
 
 /*
@@ -420,6 +426,8 @@ cywfmStop(struct cywfmSoftc *sc)
 {
 	int error;
 
+	/* First, so that no fault starts a recovery inside the stop. */
+	cywfmRecoverArm(false);
 	cywfmLifeChange(CYWFM_LIFE_STOP);
 	/*
 	 * Events first, so that no handler reaches net80211 any more;
