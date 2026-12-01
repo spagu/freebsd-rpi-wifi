@@ -2,13 +2,13 @@
 
 What the module does when the bus fails, a firmware command gets no answer or the firmware stops. Sections 1 and 2 describe the module before the recovery was built, sections 3 to 11 describe the recovery, and section 12 gives the order of the work and the board checks.
 
-Status: built and compiled for `mmcbr` and `sdiob` on the Pi 4 and for the Zero 2 W, 0 warnings. The decision, the stall memory and the trap record parsing are host-tested at 100% of lines and branches. The thread, the mutex, the sysctls and the chip reads are not host-tested. No board check has run: nothing here has been loaded on a board.
+Status: built and compiled for `mmcbr` and `sdiob` on the Pi 4 and for the Zero 2 W, 0 warnings. The decision, the stall memory and the trap record parsing are host-tested at 100% of lines and branches. The thread, the mutex, the sysctls and the chip reads are not host-tested. Board checks ran on the Zero 2 W (FreeBSD 15.1, full series) and on the Pi 5 (FreeBSD 15.0, smoke run), module `0.22.8-t85` built on each board, 0 warnings, 0 panics, 0 hangs and 0 board restarts ([boards.md](boards.md#zero-2-w-error-recovery-0228-t85), [boards.md](boards.md#pi-5-error-recovery-smoke-run-0228-t85)). The Pi 4 has none: the module was compiled there and not loaded. A real trap, the real `bus` test and the trap record have not run on any board; section 12 lists what ran and what did not.
 
 Every statement carries one of these marks:
 
 - read: in the source, with file and line (`driver/` files of this tree; Linux `brcmfmac` by file and function);
 - measured: on a board, with the document that holds the run;
-- design: decided here and built; compiled, not run on a board (the parts named in the status above are also host-tested);
+- design: decided here and built; compiled, and where the status above names a board check, measured there (the parts named in the status are also host-tested);
 - not checked: an assumption that a step of the plan has to confirm.
 
 The flow control stall and its guard are described in [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard); this document refers to that section and does not repeat it.
@@ -77,7 +77,7 @@ What "down" means (design):
 4. `hw.cywfm.stage` reads `loaded` (set by `cywfmStop()`, `cywfm.c:411`), `hw.cywfm.polling` 0, and the new `hw.cywfm.fault` holds the text of the line. The counters of the failed load (`polls`, `rx_errors`, `ctl_timeouts`, `mailbox`, `fc_stalls`, the aggregate-frame counters) are not kept: `cywfmInit()` clears the softc and the file statics, and the recovery thread runs it after every `cywfmStop()`. After a down the only record of the fault is `hw.cywfm.fault` and the log line, which therefore carries the decisive values (the mailbox word, the trap record). Keeping the counters would need the clear to move to load and restart only, and a second `cywfmStop()` on a softc that is not cleared to be proven a no-op on both bus layers; that is not shown, so the clear stays.
 5. The operator brings it back with `kldunload cywfm; kldload cywfm` and the network start the board uses (`wlans_cywfm0` in `rc.conf`, or the README commands).
 
-The detach is also how userland learns of it: `wlan0` departs as it does at every unload, which `dhclient` and `wpa_supplicant` already go through in the reload loops (measured as a whole: reloads with the network up, [boards.md](boards.md)). What `wpa_supplicant` logs, and whether it stays running when its interface departs this way, is not checked; the board checks of section 12 record it.
+The detach is also how userland learns of it: `wlan0` departs as it does at every unload, which `dhclient` and `wpa_supplicant` already go through in the reload loops (measured as a whole: reloads with the network up, [boards.md](boards.md)). When `wlan0` departs this way, `wpa_supplicant` logs that the device disappeared and terminates, and `dhclient` logs that the interface is no longer valid and exits; both exit on their own (measured on the Zero 2 W and the Pi 5, section 12).
 
 A restart runs the same thread with `cywfmStart()` after `cywfmInit()`. The start creates `cywfm0` again. `wlan0` has to be created again by userland, because net80211 creates vaps only from an `ifconfig ... create`; a module that recreated `wlan0` itself would need a third path (design). A `devctl` notification (section 8) lets a `devd` rule do it.
 
@@ -401,7 +401,7 @@ The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is
 
 ## 12. Order of the work and board checks
 
-Steps 1 to 7 are done and compiled; the board checks below have not run. Steps 3, 4 and 5 were written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
+Steps 1 to 7 are done and compiled; the board checks below ran on the Zero 2 W and, as a smoke run, on the Pi 5 (results after the table); none ran on the Pi 4. Steps 3, 4 and 5 were written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
 
 | Step | Files | Check | Board |
 | --- | --- | --- | --- |
@@ -427,6 +427,36 @@ Board checks, each reported as a count over its denominator, with zero panics, h
 | `stuck` | read in the source only | | |
 | flow control stall | `fc_stall_ms` 5 under TCP, which fires on ordinary stops ([boards.md](boards.md#raspberry-pi-4-model-b)) | Pi 4, 3 runs | re-joins as before and `fault` `none`. At this test value a stop longer than 5 ms after a re-join, before any frame came in, would end in `stall`; if it does, the run records after how many re-joins, and that is a finding about the test value |
 | `sdiob` | compiled only; the full bring-up has not completed on that route ([pi5.md](pi5.md)) | none | |
+
+### Results of the board checks (measured, `0.22.8-t85`)
+
+Zero 2 W, FreeBSD 15.1, module built on the board, 0 warnings; 0 panics, 0 hangs, 0 board restarts ([boards.md](boards.md#zero-2-w-error-recovery-0228-t85)):
+
+| Check | Result |
+| --- | --- |
+| first load, no tunables | stage `net80211`, `card_intr` -1 resolves to off (`card_intr_active` 0), no `speed` stage, `f2_block_max` 0, `fault` `none`, WPA2 join, DHCP, ping 20 of 20; explicit `card_intr=-1` the same |
+| `tools/reload-test.sh`, network up | 20 of 20 cycles to `net80211` with an address and a clean unload; one first join timed out at authentication and the retry about 1 s later succeeded; one cycle lost 1 ping of 50 |
+| `ctl_timeout_ms` 1, 20 `fw_get=ver` | `ctl_timeouts` rose by 20, `fault` stayed `none` 20 of 20 |
+| range checks | `recover=11`, `recover=-1` and `fault_inject=6` refused with `EINVAL`, 3 of 3 |
+| injected 1 to 5, `recover` 0 | 25 of 25 (5 loads per class): one fault line, `fault` `<class>; down`, stage `loaded`, `wlan0` gone, clean `kldunload`, the next load to `net80211` |
+| injected 1 to 5, `recover` 1 | 25 of 25: `restarted 1 of 1`, stage `net80211`, `restarts` 1, `wlan0` gone and, created again, a scan listed networks |
+| restart limit, `recover` 2, `trap` three times | 3 of 3 loads: `restarted 1 of 2`, `restarted 2 of 2`, then `down` |
+| partial restart, `stop_after=ram`, `trap`, `recover` 1 | 10 of 10: `trap: firmware halted; restart 1 of 1 stopped after ram`, stage `ram`, clean `kldunload` |
+| unload during the restart, 0 to 1 s after the injection | 20 of 20 succeeded at the first attempt; `EBUSY` never appeared |
+
+The injected texts read `bus: 10 failed polls, error 0; down`, `frames: 10 polls with refused frames and none valid; down`, `trap: firmware halted; down`, `silent: 3 commands without an answer; down` and `stall: held 0 ms after a re-join, no frame since; down`.
+
+Pi 5, FreeBSD 15.0, smoke run (single loads, not the series of 5 per class), module built on the board, 0 panics, 0 hangs, 0 board restarts ([boards.md](boards.md#pi-5-error-recovery-smoke-run-0228-t85)):
+
+| Check | Result |
+| --- | --- |
+| first load, no tunables | joined, DHCP, ping 20 of 20; `fault` `none`, `card_intr_active` 0 |
+| reload with the network up | 10 of 10 cycles to `net80211` with an address; two cycles lost 1 and 2 pings of 50 |
+| range checks | `EINVAL` 3 of 3 |
+| injected 1 to 5, `recover` 0 | 5 of 5 `down` with one fault line, clean unload, a fresh load with the network back |
+| `recover` 1 | injected `trap` restarted, 1 of 1 (`trap: firmware halted; restarted 1 of 1`; the bring-up log says "chip not power-cycled"), `wlan0` created again and the network back; injected `bus` went `down`, 1 of 1, as designed for a chip that is not power-cycled |
+
+Not run on any board: a real trap, so which pointer word holds the trap record is still not checked; the real `bus`, `frames` and `stall` faults; the measurements for the `f2_block` and `bus_hs` defaults. Not run on the Pi 5: the series of 5 loads per class, the restart limit, the partial restart, the unload during the restart. Not run on the Pi 4: everything. Not run on `sdiob`: everything (compiled only).
 
 ## Decisions
 

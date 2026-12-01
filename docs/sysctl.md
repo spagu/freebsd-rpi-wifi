@@ -72,7 +72,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
 | `country` | empty | two-letter country code sent at load, before the channel list is read; wins over the firmware's own country in net80211's regdomain |
 | `link_ms` | 1000 | interval of the link statistics read in state `RUN` (0 off, at most 60000 ms); *live* |
-| `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; compiled, not run on a board |
+| `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; measured on the Zero 2 W and, in a smoke run, the Pi 5 |
 | `ap_bssid_bcast` | 0 | access point: BSSID sent with `SET_SSID` (1 `ff:ff:ff:ff:ff:ff`, 0 zero); *live*; never run |
 | `ap_sec_vars` | 0 | access point: 1 sets `auth`, `wsec` and `wpa_auth` as variables at a BSS start; *live*; never run |
 | `ap_wme_off_always` | 0 | access point: 1 sends `wme_bss_disable` 1 for every RSN element; *live*; never run |
@@ -153,7 +153,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   It does not apply to an access point, an idle link or a join before `RUN`. The time counts from the latest of the stop, `RUN` and the first queued packet.
 
-  If the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time: the fault is `stall` (see `recover`). Compiled, not run on a board.
+  If the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time: the fault is `stall` (see `recover`). The path ran by injection (class `stall`, `recover` 0 and 1, Zero 2 W); a real stall that outlives the re-join has not run.
 
   Run on the Pi 4 only, never on the Zero 2 W or the Pi 5. 5 ms is a test value that fires on ordinary TCP stops. See [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard).
 
@@ -335,7 +335,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   On a chip that keeps its power the same line is logged at load (after the core scan) and at unload (after the CPU halt).
 
-- `fault_inject`: An injected `trap` carries no trap record. The injected fault takes the same path as a real one: the decision, the log line, the notification and, with `recover` above 0, the restart. Compiled, not run on a board.
+- `fault_inject`: An injected `trap` carries no trap record. The injected fault takes the same path as a real one: the decision, the log line, the notification and, with `recover` above 0, the restart. Measured by injection: classes 1 to 5 with `recover` 0 and 1 on the Zero 2 W (25 of 25 each), the Pi 5 with `recover` 0 (5 of 5) and a `trap` and a `bus` with `recover` 1 (1 each). A value above 5 is refused with `EINVAL` (3 of 3 range checks on both boards).
 
 ### Long answers
 
@@ -461,7 +461,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Monitor interface (run on the Zero 2 W, the Pi 4 and the Pi 5) | `mon.delivered`, `mon.mgmt`, `mon.ctrl`, `mon.data`, `mon.ext`, `mon.bytes`, `mon.len_max`, and the others listed in the notes |
 | Pi 5 power line (compiled, never run) | `pi5_wl_on_state` |
 | Bluetooth coexistence | `btc_mode` |
-| Error recovery (compiled, not run on a board) | `fault`, `restarts` |
+| Error recovery (run on the Zero 2 W and the Pi 5) | `fault`, `restarts` |
 
 ### Notes on read-only values
 
@@ -620,7 +620,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
   };
   ```
 
-  The rule is an example; it is not shipped and has not run. Everything here is compiled for both bus layers on the Pi 4 and for the Zero 2 W, the decision and the text are host-tested, and none of it has run on a board. Design: [error-recovery.md](error-recovery.md).
+  The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart) and, as a smoke run, on the Pi 5. The decision and the text are host-tested, and both bus layers are compiled on the Pi 4, where it has not run. A real trap, the real `bus` test and the trap record have not run on any board. Design: [error-recovery.md](error-recovery.md).
 
 - Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode read at load, -1 when not read. The module never writes it ([bt-coex.md](bt-coex.md)).
 

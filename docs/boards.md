@@ -167,6 +167,23 @@ Zero 2 W (FreeBSD 15.1-RELEASE-p7, GENERIC). The module that loads at boot was b
 
 - **Start from `rc.conf`.** After one reboot the board joined the WPA2 network without help (channel 11, authentication and association status 0). `hw.cywfm.version` read `0.22.6-t83`, ping to the gateway 20 of 20, no module error lines in `dmesg`.
 
+### Zero 2 W: error recovery (`0.22.8-t85`)
+
+Zero 2 W (FreeBSD 15.1, GENERIC), module built on the board, 0 warnings. Measured: 0 panics, 0 hangs, 0 board restarts. Design and the checks: [error-recovery.md](error-recovery.md), section 12.
+
+- **First load with no tunables.** Stage `net80211`; `card_intr` -1 resolves to off (`card_intr_active` 0), no `speed` stage, `f2_block_max` 0, `fault` `none`; WPA2 join, DHCP, ping 20 of 20. An explicit `card_intr=-1` gave the same.
+- **Reload with the network up** (`tools/reload-test.sh`). 20 of 20 cycles to `net80211` with an address and a clean unload. In one cycle the first join timed out at authentication and the retry about 1 s later succeeded; one cycle lost 1 ping of 50.
+- **`ctl_timeout_ms` 1, 20 `fw_get=ver`.** `ctl_timeouts` rose by 20 and `fault` stayed `none` 20 of 20: the late answers are frames, not a fault.
+- **Range checks.** `recover=11`, `recover=-1` and `fault_inject=6` refused with `EINVAL`, 3 of 3.
+- **Injected faults 1 to 5, `recover` 0, 5 loads each.** 25 of 25: one fault line, `fault` `<class>; down`, stage `loaded`, `wlan0` gone, clean `kldunload`, and the next load reached `net80211`. The texts: `bus: 10 failed polls, error 0; down`, `frames: 10 polls with refused frames and none valid; down`, `trap: firmware halted; down`, `silent: 3 commands without an answer; down`, `stall: held 0 ms after a re-join, no frame since; down`.
+- **Injected faults 1 to 5, `recover` 1, 5 loads each.** 25 of 25: `...; restarted 1 of 1`, stage `net80211`, `restarts` 1, `wlan0` gone; once created again, a scan listed networks 25 of 25.
+- **Restart limit** (`recover` 2, `trap` three times). 3 of 3 loads: `restarted 1 of 2`, `restarted 2 of 2`, then `down`.
+- **Partial restart** (`stop_after=ram`, `trap`, `recover` 1). 10 of 10: `trap: firmware halted; restart 1 of 1 stopped after ram`, stage `ram`, clean `kldunload`.
+- **Unload during the restart** (`kldunload` 0 to 1 s after the injection). 20 of 20 succeeded at the first attempt; `EBUSY` never appeared.
+- **What the userland does when `wlan0` goes away.** `wpa_supplicant` logs that the device disappeared and terminates; `dhclient` logs that the interface is no longer valid and exits. Both end on their own.
+
+Not run: a real trap (the firmware refuses `mgmt_frame`, so which pointer word holds the trap record is still not checked), the real `bus` test, the measurements for the `f2_block` and `bus_hs` defaults.
+
 ## A report from a board the module does not know
 
 `tools/board-report.sh` answers, from the device tree, what a profile in `driver/cywfm_board.c` needs. It loads no module, changes no pin and reads no device register.
@@ -278,6 +295,19 @@ Pi 5 (FreeBSD 15.0, GENERIC) as station with `wpa_supplicant` against the Zero 2
   The pause helps the rejoin's join, not the first join; `0.22.6-t83` makes it at least 1000 ms for the rejoin's join only.
 - **What held in every run.** Every timed-out authentication ends 764 to 813 ms after the join was sent (the firmware's time). No scan and no other command runs between the leave and the rejoin's join (read from a `debug` 1 load: the leave, a disassociation event with reason 8, a link down with reason 2, then the join's 10 requests). A first join can time out too. The cause is not known ([net80211-design.md](net80211-design.md), section 8).
 - **Station on the defaults, home network.** Ping 19 of 20 on the Pi 5 and 20 of 20 on the Zero 2 W (`0.22.5-t82`).
+
+### Pi 5: error recovery, smoke run (`0.22.8-t85`)
+
+Pi 5 (FreeBSD 15.0, GENERIC), module built on the board, 0 warnings, loaded in place of the running module. Single loads, not the series of 5 per class. Measured: 0 panics, 0 hangs, 0 board restarts. Checks: [error-recovery.md](error-recovery.md), section 12.
+
+- **First load.** Joined, DHCP, ping 20 of 20; `fault` `none`, `card_intr_active` 0.
+- **Reload with the network up.** 10 of 10 cycles to `net80211` with an address; two cycles lost 1 and 2 pings of 50.
+- **Range checks.** `EINVAL` 3 of 3.
+- **Injected faults 1 to 5, `recover` 0.** 5 of 5 ended `down` with one fault line, a clean unload and a fresh load with the network back.
+- **`recover` 1.** An injected `trap` restarted, 1 of 1 (`trap: firmware halted; restarted 1 of 1`), `wlan0` was created again and the network came back. This board does not power-cycle the chip at start (the bring-up log says "chip not power-cycled"). An injected `bus` went `down`, 1 of 1, as designed for a chip that is not power-cycled.
+- **`wlan0` going away.** `wpa_supplicant` logs that the device disappeared and terminates, and `dhclient` logs that the interface is no longer valid and exits, as on the Zero 2 W.
+
+Not run: a real trap, the restart limit, the partial restart, the unload during the restart, the `sdiob` route.
 
 ## Reporting a run on another board
 

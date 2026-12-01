@@ -361,8 +361,8 @@ write outside 0 to 10 is refused with
 .Er EINVAL ;
 a loader tunable outside it is read as 0.
 Live.
-Compiled for both bus layers on the Pi 4 and for the Zero 2 W, and the
-decision is host-tested; not run on a board.
+Measured on the Zero 2 W and, in a smoke run, on the Pi 5; not run on the Pi 4.
+The decision is host-tested.
 .El
 .Pp
 Diagnostic tunables, not needed in normal use:
@@ -670,11 +670,9 @@ so this text and the log line are the only record of the fault.
 The classes and the forms of the text are under
 .Sx DIAGNOSTICS .
 Read-only.
-Compiled, not run on a board.
 .It Va hw.cywfm.restarts
 Automatic restarts done in this load, 0 at each load.
 Read-only.
-Compiled, not run on a board.
 .It Va hw.cywfm.board
 First
 .Li compatible
@@ -743,7 +741,8 @@ while the recovery is not armed, that is, before the bring-up reached
 .Li net80211
 and after the stop began, and a value above 5 with
 .Er EINVAL .
-Compiled, not run on a board.
+Run on the Zero 2 W and the Pi 5 by injection; a real fault of any class
+has not been provoked on a board.
 .It Va hw.cywfm.fw_get
 Write a firmware variable name to read it and log it; read the variable for
 the result.
@@ -1258,8 +1257,14 @@ for
 .Li stuck .
 A restart whose start failed ends as
 .Li DOWN .
-All of this is compiled for both bus layers on the Pi 4 and for the Zero 2 W,
-the decision and the text are host-tested, and none of it has run on a board.
+All of this ran on the Zero 2 W and, in a smoke run, on the Pi 5, with
+faults injected through
+.Va hw.cywfm.fault_inject .
+It is compiled for both bus layers on the Pi 4, where it has not run.
+The decision and the text are host-tested.
+A real trap and the real
+.Li bus
+fault have not run on any board.
 .Pp
 A mailbox word
 .Pq Dq cywfm: mailbox 0xN ,
