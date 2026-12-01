@@ -62,7 +62,8 @@
  * leaves (DISASSOC, as any leave), drops an EAPOL frame kept from the
  * association left, waits for the link down of the association left
  * (at most 1 s after the leave, then a 0.5 s settle;
- * cywfmAssocRejoinWait()) and sends the same join from the node
+ * cywfmAssocRejoinWait()) and sends the same join, after at least 1 s
+ * of pause behind the join's UP (cywfmWlRejoinUpWaitMs()), from the node
  * net80211 still holds (cywfmAssocRejoin(), cywfm_wlreqie.h).  The join
  * timeout is armed again at the decision, so a change net80211 discards
  * still ends in SCAN.  Every event that comes before the rejoin's "join"
@@ -245,6 +246,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	enum cywfmWlResult res;
 	sbintime_t since;
 	size_t i, len, ieLen = 0;
+	int upWaitMs;
 	int32_t status;
 	int error, wpaErr;
 
@@ -338,10 +340,17 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	if (error == 0 && full) {
 		error = cywfmCmdSetInt(sc, CYWFM_BCDC_CMD_UP, 1);
 		cywfmInfraSet = error == 0;
-		/* T43c: does the radio need time after UP? */
-		if (error == 0 && cywfmJoinWaitMs > 0)
-			pause_sbt("cywfmw", SBT_1MS * MIN(cywfmJoinWaitMs,
-			    2000), 0, 0);
+		/*
+		 * The radio needs time after UP: join_wait_ms for every
+		 * join, at least 1 s for the rejoin's (its gen is still
+		 * the one left: the "join" is not sent yet).  No lock is
+		 * held here (cywfmAssocNewState() dropped the com lock).
+		 */
+		upWaitMs = cywfmWlRejoinUpWaitMs(cywfmWlRejoinLate(
+		    &cywfmRejoin, atomic_load_acq_int(&cywfmJoinGen)),
+		    MIN(cywfmJoinWaitMs, 2000));
+		if (error == 0 && upWaitMs > 0)
+			pause_sbt("cywfmw", SBT_1MS * upWaitMs, 0, 0);
 	}
 	if (error == 0 && r->sec == CYWFM_WL_SEC_WEP)
 		error = cywfmKeysGroupSend(sc, &r->wep, "join");
