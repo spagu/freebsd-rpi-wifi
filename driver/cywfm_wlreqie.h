@@ -44,12 +44,17 @@
  * first RSN element with at least 2 bytes, or vendor element with at
  * least 6 bytes starting 00:50:f2, type 1, version 1 (WPA).
  *
- * "wpa_cap" (hw.cywfm.join_wpa_cap, an experiment): a firmware variable
- * read on the Pi 5 as 0x8c after load, 0xc after the first join; its low
- * bits are the 0x000c of the first request.  No public driver sets it
- * (bcmdhd, brcmfmac, bwfm(4) read for it).  With the tunable at 1 a join
- * sets it to the capabilities of wpa_supplicant's RSN element before
- * "wpaie" (cywfmWlJoinWpaCap()).
+ * The rejoin (hw.cywfm.join_ie_rejoin, default 0): a WPA or WPA2
+ * association whose request element differs from the one given (CAPS or
+ * OTHER, the kinds counted in join_ie_differs) is not reported; the
+ * station leaves and sends the same join once more, and the second
+ * association is reported whatever its check says (measured on the Pi
+ * 5: the first request after a load carries 0x000c, the next 0x0000).
+ * Joins are numbered when their "join" command goes out (gen).  The
+ * number of the join left (leftGen) marks the rejoin's own association
+ * (leftGen + 1: never a second rejoin) and the join-result events that
+ * still belong to the association left (while gen is leftGen the
+ * rejoin's "join" command has not gone out, so they cannot be its own).
  */
 
 #ifndef _CYWFM_WLREQIE_H_
@@ -112,13 +117,36 @@ const char *cywfmWlReqIeName(enum cywfmWlReqIe kind);
 /* True for a kind counted in hw.cywfm.join_ie_differs. */
 bool	cywfmWlReqIeDiffers(enum cywfmWlReqIe kind);
 
+/* The rejoin of a station's join request; zeroed at attach. */
+struct cywfmWlRejoin {
+	uint32_t	leftGen;	/* the join whose association was left */
+	bool		left;		/* leftGen holds one */
+};
+
+/* What an association with a checked request gets. */
+enum cywfmWlRejoinAct {
+	CYWFM_WL_REJOIN_NO = 0,		/* reported, as without the switch */
+	CYWFM_WL_REJOIN_GO,		/* left, the same join sent again */
+	CYWFM_WL_REJOIN_AGAIN		/* the rejoin's differs too: reported */
+};
+
 /*
- * The firmware's "wpa_cap" for a join whose "wpaie" is ie (len bytes):
- * true with *cap the RSN capabilities of that element, 0 when it ends
- * before the field.  False, *cap 0, when nothing is to be sent: no
- * element (open, WEP), a WPA vendor element, an RSN element that does
- * not parse (the join refuses it before, cywfmWlRsnSecurity()).
+ * The association of join gen (security sec, request check kind), the
+ * switch on or off.  GO only for WPA and WPA2, a kind counted in
+ * join_ie_differs and a join that is neither the one left nor the
+ * rejoin itself.
  */
-bool	cywfmWlJoinWpaCap(const uint8_t *ie, size_t len, uint32_t *cap);
+enum cywfmWlRejoinAct cywfmWlRejoinWant(const struct cywfmWlRejoin *r,
+	    bool on, enum cywfmWlSec sec, enum cywfmWlReqIe kind,
+	    uint32_t gen);
+
+/* The association of join gen is left for a rejoin. */
+void	cywfmWlRejoinLeft(struct cywfmWlRejoin *r, uint32_t gen);
+
+/*
+ * A join-result event seen while gen is the newest join sent: true when
+ * it belongs to the association left (the rejoin not sent yet).
+ */
+bool	cywfmWlRejoinLate(const struct cywfmWlRejoin *r, uint32_t gen);
 
 #endif /* _CYWFM_WLREQIE_H_ */

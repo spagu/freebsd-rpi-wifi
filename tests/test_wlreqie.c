@@ -14,7 +14,9 @@
  * walk from offset 4 parse to the end; the element with and without the
  * capabilities field, with a PMKID list, cut, malformed; the WPA vendor
  * element; open and WEP joins (nothing given); every kind's name; the
- * "wpa_cap" a join sets with hw.cywfm.join_wpa_cap.
+ * rejoin of hw.cywfm.join_ie_rejoin (each input, the rejoin's own
+ * request differing too, open and WEP never) and a late event of the
+ * association left against the join numbers.
  */
 
 #include <stdio.h>
@@ -372,42 +374,77 @@ testNames(void)
 }
 
 /*
- * The "wpa_cap" of a join (hw.cywfm.join_wpa_cap): the capabilities of
- * wpa_supplicant's RSN element, 0 without the field; nothing for a WPA
- * vendor element, an open or WEP join (no element) or an element that
- * does not parse.
+ * The rejoin (hw.cywfm.join_ie_rejoin): the switch, the security, every
+ * kind of the request check, the join left and the rejoin itself.
  */
 static void
-testJoinWpaCap(void)
+testRejoinWant(void)
 {
-	uint8_t el[sizeof(rsnGiven)];
-	uint32_t cap;
+	struct cywfmWlRejoin r;
+	enum cywfmWlReqIe k;
 
-	cap = 7;
-	CHECK(cywfmWlJoinWpaCap(rsnGiven, sizeof(rsnGiven), &cap) && cap == 0);
-	memcpy(el, rsnGiven, sizeof(el));
-	el[20] = 0x0c;
-	el[21] = 0x80;
-	CHECK(cywfmWlJoinWpaCap(el, sizeof(el), &cap) && cap == 0x800c);
-	/* No capabilities field: the default of 802.11-2020, 0. */
-	el[1] = 18;
-	cap = 7;
-	CHECK(cywfmWlJoinWpaCap(el, 20, &cap) && cap == 0);
-	el[1] = 2;
-	cap = 7;
-	CHECK(cywfmWlJoinWpaCap(el, 4, &cap) && cap == 0);
-	/* Nothing sent. */
-	cap = 7;
-	CHECK(!cywfmWlJoinWpaCap(wpaGiven, sizeof(wpaGiven), &cap) &&
-	    cap == 0);
-	cap = 7;
-	CHECK(!cywfmWlJoinWpaCap(rsnGiven, 0, &cap) && cap == 0);
-	cap = 7;
-	CHECK(!cywfmWlJoinWpaCap(shortRsnEl, sizeof(shortRsnEl), &cap) &&
-	    cap == 0);
-	memcpy(el, rsnGiven, sizeof(el));
-	el[1] = 19;			/* the capabilities cut in half */
-	CHECK(!cywfmWlJoinWpaCap(el, 21, &cap) && cap == 0);
+	memset(&r, 0, sizeof(r));
+	/* The measured first join after a load: WPA2, capabilities differ. */
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 1) == CYWFM_WL_REJOIN_GO);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA,
+	    CYWFM_WL_REQIE_OTHER, 1) == CYWFM_WL_REJOIN_GO);
+	/* Switch off (the default): reported as before. */
+	CHECK(cywfmWlRejoinWant(&r, false, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 1) == CYWFM_WL_REJOIN_NO);
+	/* Open and WEP never, whatever the check said. */
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_OPEN,
+	    CYWFM_WL_REQIE_CAPS, 1) == CYWFM_WL_REJOIN_NO);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WEP,
+	    CYWFM_WL_REQIE_OTHER, 1) == CYWFM_WL_REJOIN_NO);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WEP,
+	    CYWFM_WL_REQIE_SKIP, 1) == CYWFM_WL_REJOIN_NO);
+	/* The kinds not counted in join_ie_differs never rejoin. */
+	for (k = CYWFM_WL_REQIE_SAME; k <= CYWFM_WL_REQIE_SKIP; k++)
+		CHECK((cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2, k, 1) ==
+		    CYWFM_WL_REJOIN_GO) == cywfmWlReqIeDiffers(k));
+	/* Join 1 left: its own late event is no new decision. */
+	cywfmWlRejoinLeft(&r, 1);
+	CHECK(r.left && r.leftGen == 1);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 1) == CYWFM_WL_REJOIN_NO);
+	/* The rejoin's request differs too: reported, one line, no loop. */
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 2) == CYWFM_WL_REJOIN_AGAIN);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_OTHER, 2) == CYWFM_WL_REJOIN_AGAIN);
+	/* The rejoin's request matches: reported, nothing to say. */
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_SAME, 2) == CYWFM_WL_REJOIN_NO);
+	/* Switched off between the two: as without the switch. */
+	CHECK(cywfmWlRejoinWant(&r, false, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 2) == CYWFM_WL_REJOIN_NO);
+	/* A later join request from net80211 gets its own rejoin. */
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 3) == CYWFM_WL_REJOIN_GO);
+	/* The numbers wrap: join 0 after join 0xffffffff is its rejoin. */
+	cywfmWlRejoinLeft(&r, 0xffffffffu);
+	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
+	    CYWFM_WL_REQIE_CAPS, 0) == CYWFM_WL_REJOIN_AGAIN);
+}
+
+/* A join-result event of the association left, against the numbers. */
+static void
+testRejoinLate(void)
+{
+	struct cywfmWlRejoin r;
+
+	memset(&r, 0, sizeof(r));
+	/* Nothing left: no event is late, join 0 included. */
+	CHECK(!cywfmWlRejoinLate(&r, 0));
+	CHECK(!cywfmWlRejoinLate(&r, 5));
+	cywfmWlRejoinLeft(&r, 5);
+	/* The rejoin's "join" not sent yet: the events are join 5's. */
+	CHECK(cywfmWlRejoinLate(&r, 5));
+	/* Sent: from here on the events are the rejoin's own. */
+	CHECK(!cywfmWlRejoinLate(&r, 6));
+	/* A rejoin that was never sent, then a new join: not late. */
+	CHECK(!cywfmWlRejoinLate(&r, 7));
 }
 
 int
@@ -419,7 +456,8 @@ main(void)
 	testMeasured();
 	testCompare();
 	testNames();
-	testJoinWpaCap();
+	testRejoinWant();
+	testRejoinLate();
 	if (failures != 0) {
 		printf("test_wlreqie: %d failures\n", failures);
 		return (1);

@@ -66,7 +66,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `leave_disassoc` | 1 | 1: `DISASSOC` to the firmware when the network is left; 0: none (diagnostic); *live* |
 | `leave_wait_ms` | 0 | wait after that `DISASSOC` before the next command, 0 to 2000 ms; diagnostic; *live* |
 | `join_wait_ms` | 0 | wait after a join's `UP` before the join is sent, 0 to 2000 ms; diagnostic; *live* |
-| `join_wpa_cap` | 0 | experiment: 1 sets the firmware's `wpa_cap` to the RSN capabilities of `wpa_supplicant`'s RSN element (0 without the field) before `wpaie`; nothing for WPA, open or WEP joins; a refusal is logged once; *live*; never run |
+| `join_ie_rejoin` | 0 | 1: a WPA or WPA2 association whose request carried another RSN or WPA element than `wpa_supplicant`'s is not reported; the station leaves and sends the same join once more, and the second association is reported whatever its request holds; never for open or WEP; needs `assoc_info` 1; *live*; host-tested, not compiled, never run |
 | `join_counters` | 0 | 1: log the firmware's frame counters that changed during each join; diagnostic; *live* |
 | `init_set` | 0 | diagnostic: a mask of settings other drivers send at start; read at load |
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
@@ -438,7 +438,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Access point (run on the Zero 2 W) | `ap_running`, `ap_gen`, `ap_channel`, `ap_bss_starts`, `ap_bss_failed`, `ap_joins`, `ap_rejoins`, `ap_leaves`, `ap_join_bad`, `ap_kicks`, `ap_cmd_dropped`, `ap_hide_live_sent`, `ap_hide_live_failed`, `ap_up_retries` |
 | Access point, wide and DFS channels (never run) | `chanspecs`, `ap_chanspec`, `ap_dfs_state`, `ap_dfs_stops` |
 | Country (Pi 4) | `country_claim` |
-| Station join (run on three boards) | `join_ie_differs`, `join_unsolicited` |
+| Station join (run on three boards; `join_ie_rejoins` never run) | `join_ie_differs`, `join_ie_rejoins`, `join_unsolicited` |
 | Channel table after a country change (Pi 4) | `chan_table_writes`, `chan_table_moves` |
 | Early EAPOL | `rx_eapol_held`, `rx_eapol_passed`, `rx_eapol_stale` |
 | Bus speed (run on the Zero 2 W and the Pi 4) | `bus_hs_set`, `bus_hs_why`, `bus_speed_reg`, `bus_hs_fallbacks` |
@@ -533,6 +533,8 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 - Station join: No status 6 event has occurred since the fix.
 
   `join_ie_differs` counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. The check reads the elements from byte 0 (run on the Pi 5). Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
+
+  `join_ie_rejoins` counts associations that `join_ie_rejoin` 1 left and joined again, at most one per join request. Each one is logged `cywfm: join: request element differs from wpa_supplicant's; leaving and joining again`. When the second request differs too, the association is reported and logged `cywfm: join: request element still differs after the rejoin; association reported`. A join event that comes between the decision and the second `join` command belongs to the association left and is logged `cywfm: join: <event> status N of the association left, ignored`. Host-tested, not compiled, never run.
 
   `join_unsolicited` counts authentication, association or reassociation events with status 6, `unsolicited`, that came during a join and were ignored instead of ending it. Each one is logged `cywfm: join: <event> status 6 (unsolicited) ignored, the join goes on (N so far)`. The rule is in [net80211-design.md](net80211-design.md#join-events).
 
