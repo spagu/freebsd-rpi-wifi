@@ -79,10 +79,12 @@ static int	cywfmCpuSelect(struct cywfmSoftc *sc);
 int
 cywfmCoresScan(struct cywfmSoftc *sc)
 {
-	const struct cywfmCore *c;
+	const struct cywfmCore *c, *cc, *d11, *sdio;
 	int n;
 	u_int i;
 
+	sc->d11Core = NULL;
+	sc->sdioCore = NULL;
 	if (sc->chipBusType != CYWFM_BUS_AXI) {
 		printf("cywfm: backplane type %u has no EROM\n",
 		    sc->chipBusType);
@@ -103,54 +105,63 @@ cywfmCoresScan(struct cywfmSoftc *sc)
 		    c->rev, c->designer, c->base, c->wrap);
 	}
 
-	sc->d11Core = cywfmCoreFind(sc->cores, n, CYWFM_CORE_80211);
-	sc->sdioCore = cywfmCoreFind(sc->cores, n, CYWFM_CORE_SDIO_DEV);
-	if (cywfmCoreFind(sc->cores, n, CYWFM_CORE_CHIPCOMMON) == NULL ||
-	    sc->d11Core == NULL || sc->sdioCore == NULL) {
+	cc = cywfmCoreFind(sc->cores, n, CYWFM_CORE_CHIPCOMMON);
+	d11 = cywfmCoreFind(sc->cores, n, CYWFM_CORE_80211);
+	sdio = cywfmCoreFind(sc->cores, n, CYWFM_CORE_SDIO_DEV);
+	if (cc == NULL || d11 == NULL || sdio == NULL) {
 		printf("cywfm: chip common, 802.11 or SDIO core missing\n");
 		return (ENXIO);
 	}
-	if (!cywfmCoreUsable(cywfmCoreFind(sc->cores, n,
-	    CYWFM_CORE_CHIPCOMMON)) || !cywfmCoreUsable(sc->d11Core) ||
-	    !cywfmCoreUsable(sc->sdioCore)) {
+	if (!cywfmCoreUsable(cc) || !cywfmCoreUsable(d11) ||
+	    !cywfmCoreUsable(sdio)) {
 		printf("cywfm: chip common, 802.11 or SDIO core has no "
 		    "register or wrapper region\n");
 		return (ENXIO);
 	}
+	sc->d11Core = d11;
+	sc->sdioCore = sdio;
 	return (cywfmCpuSelect(sc));
 }
 
 /*
  * Choose the CPU operations from the core list: a Cortex-R4, or a
- * Cortex-M3 together with its memory core.
+ * Cortex-M3 together with its memory core.  The softc gets the cores and
+ * the operations only when all of them can be used, so that a stop after
+ * a refusal has no CPU to halt.
  */
 static int
 cywfmCpuSelect(struct cywfmSoftc *sc)
 {
+	const struct cywfmCpuOps *ops;
+	const struct cywfmCore *cpu, *mem;
 
+	sc->cpuOps = NULL;
+	sc->cpuCore = NULL;
 	sc->memCore = NULL;
-	sc->cpuCore = cywfmCoreFind(sc->cores, sc->numCores,
-	    CYWFM_CORE_ARM_CR4);
-	if (sc->cpuCore != NULL) {
-		sc->cpuOps = &cywfmCr4Ops;
+	mem = NULL;
+	cpu = cywfmCoreFind(sc->cores, sc->numCores, CYWFM_CORE_ARM_CR4);
+	if (cpu != NULL) {
+		ops = &cywfmCr4Ops;
 	} else {
-		sc->cpuCore = cywfmCoreFind(sc->cores, sc->numCores,
+		cpu = cywfmCoreFind(sc->cores, sc->numCores,
 		    CYWFM_CORE_ARM_CM3);
-		sc->memCore = cywfmCoreFind(sc->cores, sc->numCores,
+		mem = cywfmCoreFind(sc->cores, sc->numCores,
 		    CYWFM_CORE_SOCRAM);
-		sc->cpuOps = &cywfmCm3Ops;
-		if (sc->cpuCore == NULL || sc->memCore == NULL) {
+		ops = &cywfmCm3Ops;
+		if (cpu == NULL || mem == NULL) {
 			printf("cywfm: no CPU the module can start: needs a "
 			    "Cortex-R4, or a Cortex-M3 with a memory core\n");
 			return (ENXIO);
 		}
 	}
-	if (!cywfmCoreUsable(sc->cpuCore) ||
-	    (sc->memCore != NULL && !cywfmCoreUsable(sc->memCore))) {
+	if (!cywfmCoreUsable(cpu) || (mem != NULL && !cywfmCoreUsable(mem))) {
 		printf("cywfm: CPU or memory core has no register or "
 		    "wrapper region\n");
 		return (ENXIO);
 	}
+	sc->cpuCore = cpu;
+	sc->memCore = mem;
+	sc->cpuOps = ops;
 	printf("cywfm: CPU %s\n", sc->cpuOps->name);
 	return (0);
 }

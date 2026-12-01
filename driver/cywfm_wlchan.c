@@ -103,7 +103,7 @@ cywfmWlChanspecDecode(uint32_t chanspec, unsigned *ctl, unsigned *centre,
 	/* 2.4 GHz has no 80 or 160 MHz channel (as in cywfmWlChanspecBw()). */
 	if (b == 0 && n > 2)
 		return (CYWFM_WL_BAD_CHAN);
-	/* The control channel can pass the centre's 255 (160 MHz, sideband 7). */
+	/* With a high sideband the control channel can pass the centre's 255. */
 	if (c - 2 * (n - 1) + 4 * sb >= CYWFM_WL_CHAN_NUM)
 		return (CYWFM_WL_BAD_CHAN);
 	*ctl = c - 2 * (n - 1) + 4 * sb;
