@@ -6,7 +6,7 @@
 
 /*
  * The RSN or WPA element of a station's association request against
- * the element the driver gave the firmware (T78), and the rejoin of
+ * the element the driver gave the firmware, and the rejoin of
  * hw.cywfm.join_ie_rejoin; rules in cywfm_wlreqie.h.  No kernel
  * dependencies: tested on the host.
  */

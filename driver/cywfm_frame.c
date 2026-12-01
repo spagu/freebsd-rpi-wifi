@@ -16,8 +16,8 @@
  * data frame to the network interface (cywfm_datapath.c).  Every header
  * also carries the flow control mask.  A frame of headers only carries
  * the credit window and nothing else.  A control frame may be up to
- * CYWFM_SDPCM_CTL_MAX_FRAME long (a firmware answer of up to 8 KB,
- * T43d), any other up to CYWFM_SDPCM_MAX_FRAME; the receive buffer
+ * CYWFM_SDPCM_CTL_MAX_FRAME long (a firmware answer of up to 8 KB),
+ * any other up to CYWFM_SDPCM_MAX_FRAME; the receive buffer
  * holds the longer one.  A header that fails the check ends the frame
  * on the chip side (frame control, RF_TERM) so that the
  * next read starts at the next frame.
@@ -27,7 +27,7 @@
  * hw.cywfm.rx_glom and dropped, and the first firmware setting switches
  * the aggregation off (bus:txglom = 0, cywfm_fwinit.c).  With
  * hw.cywfm.glom_rx = 1 a descriptor hands over to cywfm_glomrx.c, which
- * reads the superframe and dispatches its subframes here (T57).
+ * reads the superframe and dispatches its subframes here.
  *
  * Transmit: one control frame at a time from the control slot (data
  * frames: cywfm_datapath.c), only while the chip has a credit, padded
@@ -77,7 +77,7 @@ cywfmFrameReset(void)
 /*
  * Move len bytes between buf and the function 2 FIFO: in byte-mode
  * transfers of one block, or, with block mode on (sc->f2BlockMax,
- * hw.cywfm.f2_block, T57b), the whole blocks of a longer transfer in
+ * hw.cywfm.f2_block), the whole blocks of a longer transfer in
  * one block-mode CMD53 and the rest in byte mode (cywfmCmd53Next()).
  */
 int

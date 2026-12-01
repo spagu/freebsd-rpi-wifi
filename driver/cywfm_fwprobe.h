@@ -29,7 +29,7 @@
  * get commands of cywfmFwProbeGetCmd() are sent, so that the command
  * form cannot change the chip's state; its set flag is never set.
  *
- * Every form takes the suffix "@n" at its end (T54, n from 0 to 15): a
+ * Every form takes the suffix "@n" at its end (multi-vap, n from 0 to 15): a
  * variable goes with the "bsscfg:" prefix for bsscfg n (cywfm_wlif.h;
  * "@0" too, to compare with the plain read) on interface 0, a command
  * to firmware interface n: "ssid@1", "cur_etheraddr/x@1",
@@ -55,7 +55,7 @@
 #endif
 
 #define	CYWFM_FWPROBE_IN_MAX	64	/* input or value bytes */
-/* Answer of a command: what the control path carries (CYWFM_CTL_RX_MAX, T43e). */
+/* Answer of a command: what the control path carries (CYWFM_CTL_RX_MAX). */
 #define	CYWFM_FWPROBE_OUT_MAX	8192
 #define	CYWFM_FWPROBE_OUT_DEF	4	/* one 32-bit word */
 /* First buffer of a variable read: "cap" fits; "counters" needs twice. */

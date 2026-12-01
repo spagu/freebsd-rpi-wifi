@@ -5,7 +5,7 @@
  */
 
 /*
- * The chip's save/restore engine (T58, docs/bus-sleep.md): which chips
+ * The chip's save/restore engine (docs/bus-sleep.md): which chips
  * have it, how that is read, and the register values that set it up and
  * move the chip between sleep and wake.  No kernel dependencies.
  *

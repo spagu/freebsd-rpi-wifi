@@ -5,17 +5,17 @@
  */
 
 /*
- * cywfm: where the access point lives (T54; docs/multi-vap.md sections
+ * cywfm: where the access point lives (docs/multi-vap.md sections
  * 2.1 and 3.3).
  *
  * The BSS in hand runs either on the primary interface (slot 0,
  * firmware interface 0, bsscfg 0: the access point alone, as before
- * T54) or on the second one (slot 1, the indexes of its IF event).
+ * multi-vap) or on the second one (slot 1, the indexes of its IF event).
  * cywfm_ap.c records it at each start and stop (cywfmApLocSet()); the
  * station join rules, the follow check and the station commands read it
  * (cywfmApLocGet()).
  *
- * A start on the second interface (T54 step 5) takes the station's
+ * A start on the second interface (multi-vap step 5) takes the station's
  * channel at 20 MHz, read from the firmware (chanspec of bsscfg 0; one
  * radio, one channel, docs/multi-vap.md 1.5): cywfmApIfChannel().  On a
  * radar channel the DFS code of a single access point follows the
@@ -76,7 +76,7 @@ cywfmApSecName(const struct cywfmWlApBss *b)
 {
 	enum cywfmWlSec s = cywfmWlSecOf(b->privacy, b->wpa1, b->wpa2);
 
-	/* T62: both elements; without the WPA one it runs as WPA2. */
+	/* Both elements; without the WPA one it runs as WPA2. */
 	if (s == CYWFM_WL_SEC_WPA2 && b->wpa1 && b->wpaIe != NULL)
 		return ("WPA/WPA2-PSK");
 	return (cywfmApSecNames[s]);
@@ -84,7 +84,7 @@ cywfmApSecName(const struct cywfmWlApBss *b)
 
 /*
  * In cywfmApSnapshot(), com lock held: whether a station vap is in RUN
- * (A7 of the T54 review).  Without one, a start on the second interface
+ * (A7 of the multi-vap review).  Without one, a start on the second interface
  * takes the channel of its BSS node instead of ic_bsschan, which a
  * station join that did not reach RUN may have moved: the channel the
  * access point had before that join stopped it.

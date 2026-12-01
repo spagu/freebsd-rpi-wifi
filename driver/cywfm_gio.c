@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm, bus "mmcbr": WL_ON on the Raspberry Pi 5 (T45g), GIO pin 28 of
+ * cywfm, bus "mmcbr": WL_ON on the Raspberry Pi 5, GIO pin 28 of
  * the SoC, which the boot firmware raises once and the OS otherwise
  * never sees (docs/pi5-wlon-design.md).  Compiled, not run.
  *

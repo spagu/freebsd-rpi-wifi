@@ -52,7 +52,7 @@ cywfmWlApVar(struct cywfmWlApPlan *plan, const char *name, uint32_t val,
 }
 
 /*
- * The step just added is a per-BSS one (T54: second interface only);
+ * The step just added is a per-BSS one (multi-vap: second interface only);
  * every caller has added one, so plan->n is not 0.
  */
 static void
@@ -93,7 +93,7 @@ cywfmWlApSecSteps(struct cywfmWlApPlan *plan, const struct cywfmWlApBss *bss,
 	    sec->set.auth);
 	cywfmWlApSecStep(plan, bss, "wsec", CYWFM_BCDC_CMD_SET_WSEC,
 	    sec->set.wsec);
-	/* Hard for WPA and WPA2 (T62: WPA-PSK too), soft for open and WEP. */
+	/* Hard for WPA and WPA2 (WPA-PSK too), soft for open and WEP. */
 	cywfmWlApVar(plan, "mfp", sec->mfp, !sec->set.handshake);
 	cywfmWlApPerBss(plan, bss->secondary);
 	cywfmWlApSecStep(plan, bss, "wpa_auth", CYWFM_BCDC_CMD_SET_WPA_AUTH,
@@ -121,7 +121,7 @@ cywfmWlApCheck(const struct cywfmWlApBss *bss, struct cywfmWlApSec *sec,
 		return (res);
 	if (bss->bintval > 0xffff || bss->dtim > 0xff)
 		return (CYWFM_WL_BAD_LEN);
-	/* T74: hostapd brings the vap up before the SSID: a wait, first. */
+	/* Hostapd brings the vap up before the SSID: a wait, first. */
 	if (bss->ssidLen == 0)
 		return (CYWFM_WL_NO_SSID);
 	res = cywfmWlApSecurity(bss, sec);
@@ -154,7 +154,7 @@ cywfmWlApConfig(const struct cywfmWlApBss *bss, struct cywfmWlApPlan *plan)
 	cywfmWlApVar(plan, "arp_ol", 0, true);
 	cywfmWlApVar(plan, "arpoe", 0, true);
 	cywfmWlApVar(plan, "ndoe", 0, true);
-	/* T54: the radio's, not the second interface's to change. */
+	/* The radio's, not the second interface's to change. */
 	if (bss->regulatory >= 0 && !bss->secondary)
 		cywfmWlApCmd(plan, CYWFM_BCDC_CMD_SET_REGULATORY,
 		    (uint32_t)bss->regulatory, true);
@@ -162,7 +162,7 @@ cywfmWlApConfig(const struct cywfmWlApBss *bss, struct cywfmWlApPlan *plan)
 		cywfmWlApCmd(plan, CYWFM_BCDC_CMD_SET_BCNPRD, bss->bintval, false);
 	if (bss->dtim != 0)
 		cywfmWlApCmd(plan, CYWFM_BCDC_CMD_SET_DTIMPRD, bss->dtim, false);
-	/* T54: DOWN and apsta 0 would end the station's link (1.4). */
+	/* DOWN and apsta 0 would end the station's link (1.4). */
 	if (!bss->secondary) {
 		cywfmWlApCmd(plan, CYWFM_BCDC_CMD_DOWN, 1, false);
 		cywfmWlApVar(plan, "apsta", 0, true);
@@ -187,7 +187,7 @@ cywfmWlApKnown(int64_t v)
 	return (v >= 0 && v <= (int64_t)UINT32_MAX);
 }
 
-/* A saved variable back, when it was read; bss: per BSS (T54). */
+/* A saved variable back, when it was read; bss: per BSS. */
 static void
 cywfmWlApRestore(struct cywfmWlApPlan *plan, const char *name, int64_t v,
     bool bss)

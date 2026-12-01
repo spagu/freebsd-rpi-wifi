@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: an EAPOL frame that comes before RUN (iteration 11b, T20b).
+ * cywfm: an EAPOL frame that comes before RUN (iteration 11b).
  *
  * The firmware reports the association, the event task reads
  * assoc_info and asks net80211 for RUN, and net80211 gets there from
@@ -23,7 +23,7 @@
  * one).  Entering RUN queues a task
  * that passes it up if it is younger than CYWFM_EAPOL_HOLD_MS; older
  * ones, and one still kept when the vap goes, are freed.  The frame is
- * kept in the interface entry (struct cywfmIf, T54) under sc->txMtx
+ * kept in the interface entry (struct cywfmIf) under sc->txMtx
  * with the rest of the interface state; it is
  * passed up from the task inside the network epoch, never under the
  * com lock that the state change holds.

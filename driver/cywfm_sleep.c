@@ -5,7 +5,7 @@
  */
 
 /*
- * The bus sleep state machine (T58, docs/bus-sleep.md, section 4).  No
+ * The bus sleep state machine (docs/bus-sleep.md, section 4).  No
  * kernel dependencies; the poll thread drives it (cywfm_sleepbus.c):
  *
  *   before a round  cywfmSleepSmBefore(): poll, skip the bus, or wake
@@ -50,7 +50,7 @@ cywfmSleepSmInit(struct cywfmSleepSm *sm, bool on, uint32_t idleMs,
 /*
  * Before a round.  work: the host has something for the chip (a control
  * command to send or answer to wait for, packets queued) or the chip
- * signalled (a card interrupt, T55).  Asleep, the chip is woken for
+ * signalled (a card interrupt).  Asleep, the chip is woken for
  * work, for the periodic look after checkMs, and always once sleeping
  * is off.
  */

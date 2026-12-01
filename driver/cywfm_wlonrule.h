@@ -12,7 +12,7 @@
  * the Pi 4 and Zero 2 W, cywfm_gio.c on the Pi 5).
  *
  * On the Raspberry Pi 5 the module can drive WL_ON itself, GIO pin 28
- * of the SoC (T45g, docs/pi5-wlon-design.md), behind the tunable
+ * of the SoC (docs/pi5-wlon-design.md), behind the tunable
  * hw.cywfm.pi5_wl_on: 0 off (the default: nothing is mapped or read),
  * 1 check only, 2 power-cycle the chip at load.  Here are the guards
  * that must all hold before the register block is mapped, the

@@ -45,7 +45,7 @@
  * keys go in the other way round, as Linux brcmfmac swaps them for a
  * station only; an access point's go in as given (brcmfmac: no swap in
  * AP mode; OpenBSD bwfm(4) copies k_key, whose order is the PTK's in
- * both roles).  T62: cywfmWlKey() with ap set.
+ * both roles).  WPA-PSK access point: cywfmWlKey() with ap set.
  * Deleting a key sends the same entry with algorithm 0 and length 0.
  *
  * Disassociation (command DISASSOC) and removing a station
@@ -83,7 +83,7 @@
  * else 0.  Fields the element leaves out take the defaults of
  * 802.11-2020 9.4.2.24: AKM 802.1X (:1), capabilities 0.  The walk
  * itself is cywfmWlRsnFields(), which also gives where the capabilities
- * sit (T78, cywfm_wlreqie.c).
+ * sit (cywfm_wlreqie.c).
  *
  * The layouts are the ones OpenBSD bwfm(4) and Linux brcmfmac use;
  * this code is written from that description.
@@ -146,7 +146,7 @@ enum cywfmWlAuth {
 	CYWFM_WL_AUTH_AUTO = 2		/* the firmware tries both */
 };
 
-/* Fields of an RSN element (cywfmWlRsnFields(), T78). */
+/* Fields of an RSN element (cywfmWlRsnFields()). */
 struct cywfmWlRsnFields {
 	unsigned	akm;		/* first AKM type; 0: another OUI */
 	uint16_t	caps;		/* RSN capabilities, 0 when absent */

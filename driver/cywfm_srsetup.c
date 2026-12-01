@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: the chip's save/restore engine (T58, docs/bus-sleep.md,
+ * cywfm: the chip's save/restore engine (docs/bus-sleep.md,
  * section 2): whether the chip has it, read from the chip common and
  * PMU registers, and its set-up after function 2 is ready (wake-up
  * control, vendor card capability, clock request).  Runs in the load

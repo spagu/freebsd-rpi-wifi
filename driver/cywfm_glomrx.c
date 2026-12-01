@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: aggregated receive frames in the poll thread (T57), behind the
+ * cywfm: aggregated receive frames in the poll thread, behind the
  * loader tunable hw.cywfm.glom_rx.
  *
  * Off (0, the default): bus:txglom stays 0 and a frame on the glom

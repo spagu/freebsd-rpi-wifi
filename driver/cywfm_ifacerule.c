@@ -5,14 +5,14 @@
  */
 
 /*
- * cywfm: which vaps may exist together (T54 step 3; docs/multi-vap.md
+ * cywfm: which vaps may exist together (multi-vap step 3; docs/multi-vap.md
  * section 2.1).
  *
- * Allowed: one station or one access point alone, as before T54 (slot
+ * Allowed: one station or one access point alone, as before multi-vap (slot
  * 0); one station first and then one access point (slot 1, a second
  * firmware interface, cywfm_iface.c).  Refused with a message: a second
  * vap beside an access point, two stations, two access points, a third
- * vap, and the modes WDS, IBSS and mesh.  Monitor (T64d) only with
+ * vap, and the modes WDS, IBSS and mesh.  Monitor only with
  * hw.cywfm.monitor 1 or 3, and only alone: no vap beside it, none
  * added to it (cywfm_monvap.c).
  *
@@ -50,7 +50,7 @@ cywfmIfaceWhyNot(struct ieee80211com *ic, int opmode, bool *alone)
 
 	IEEE80211_LOCK(ic);
 	first = TAILQ_FIRST(&ic->ic_vaps);
-	*alone = first == NULL;		/* the first vap: as before T54 */
+	*alone = first == NULL;		/* the first vap: as before multi-vap */
 	if (!*alone && TAILQ_NEXT(first, iv_next) != NULL)
 		why = "two interfaces exist already";
 	else if (!*alone && (opmode == IEEE80211_M_MONITOR ||
@@ -67,7 +67,7 @@ cywfmIfaceWhyNot(struct ieee80211com *ic, int opmode, bool *alone)
 /*
  * The slot a new vap of opmode takes, -1: refused with a message.  The
  * combinations of docs/multi-vap.md 2.1: the first vap, a station or
- * an access point, in slot 0 as before T54; one access point beside a
+ * an access point, in slot 0 as before multi-vap; one access point beside a
  * station in slot 1, which is then reserved (cywfmIfaceReserve()) until
  * the interface is removed or its creation fails.
  */

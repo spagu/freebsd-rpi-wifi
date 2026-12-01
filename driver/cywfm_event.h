@@ -101,7 +101,7 @@
 #define	CYWFM_E_PRUNE		23	/* AP: a station refused (limit?) */
 #define	CYWFM_E_SCAN_COMPLETE	26
 #define	CYWFM_E_IF		54	/* a firmware interface added or removed
-					   (T54, cywfm_wlif.h) */
+					   (cywfm_wlif.h) */
 #define	CYWFM_E_AP_STARTED	64	/* AP: the BSS is up (unverified) */
 #define	CYWFM_E_DFS_AP_STOP	65
 #define	CYWFM_E_DFS_AP_RESUME	66
@@ -136,7 +136,7 @@ enum cywfmEventJoin {
 #define	CYWFM_EVENT_FLAG_GROUP	0x0004	/* MIC_ERROR: the group key failed */
 
 /*
- * A TKIP Michael failure (event MIC_ERROR, T62b), as Linux brcmfmac
+ * A TKIP Michael failure (event MIC_ERROR), as Linux brcmfmac
  * reads it (cfg80211.c brcmf_notify_mic_status(), fweh.h): no event
  * data; flag GROUP set for a failure under the group key, clear for the
  * pairwise key; the address is the transmitter of the frame.  For

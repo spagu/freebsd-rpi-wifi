@@ -17,7 +17,7 @@
  * takes at most the function's block size in byte mode (64 bytes on
  * function 1, see cywfmBpMemRw).  Block mode works only with a
  * function block size of 512, which function 2 has: it is in
- * cywfm_ioblock.c, behind hw.cywfm.f2_block (T57b).
+ * cywfm_ioblock.c, behind hw.cywfm.f2_block.
  */
 
 #include <sys/param.h>
@@ -36,7 +36,7 @@
 #include "cywfm_var.h"
 
 /*
- * The request buffer is aligned to its size (cywfm_var.h, T63); that
+ * The request buffer is aligned to its size (cywfm_var.h); that
  * keeps it inside one page only while its size divides the page.
  */
 CTASSERT(powerof2(CYWFM_XFER_MAX) && PAGE_SIZE % CYWFM_XFER_MAX == 0);

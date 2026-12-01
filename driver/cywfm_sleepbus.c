@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: bus sleep (T58, docs/bus-sleep.md).  Behind the loader tunable
+ * cywfm: bus sleep (docs/bus-sleep.md).  Behind the loader tunable
  * hw.cywfm.bus_sleep (default 0: the HT clock stays forced and nothing
  * here touches the chip).  With it set and a chip whose save/restore
  * engine is there (cywfm_srcap.c), the load sets the engine up just
@@ -100,7 +100,7 @@ cywfmSleepTraffic(struct cywfmSoftc *sc)
 
 /*
  * Work for the chip: the host has something for it, or the chip
- * signalled with a card interrupt (T55, hw.cywfm.card_intr; T58b).
+ * signalled with a card interrupt (hw.cywfm.card_intr).
  */
 static bool
 cywfmSleepWork(struct cywfmSoftc *sc)
@@ -210,7 +210,7 @@ cywfmBusSleepAfter(struct cywfmSoftc *sc, int pollError)
 
 /*
  * Ticks until the next round: longer while the chip sleeps.  A command,
- * a packet or a card interrupt (T55) ends the wait earlier.
+ * a packet or a card interrupt ends the wait earlier.
  */
 int
 cywfmBusSleepWait(struct cywfmSoftc *sc __unused, int ticks)

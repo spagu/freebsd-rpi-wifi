@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: access point mode, the start attempt in hand (T46;
- * docs/hostap-net80211.md, section 1.4).
+ * cywfm: access point mode, the start attempt in hand
+ * (docs/hostap-net80211.md, section 1.4).
  *
  * Every move of a hostap vap into RUN is one start attempt with its own
  * number (cywfmApTryNext()).  The number, not the BSS generation, ties
@@ -29,7 +29,7 @@
  *   load, so either the start or the event task sees the other's side;
  *   atomic_cmpset_int() gives the record to exactly one of them.
  *
- * - the retry check (T79; design 1.6), with the loader tunable
+ * - the retry check (design 1.6), with the loader tunable
  *   hw.cywfm.ap_up_retry 1, the default since 21 loads on the Pi 4 and
  *   the Zero 2 W started every hostapd (0: nothing is queued, the
  *   driver behaves as 0.22.2).  SIOCSIFFLAGS starts a vap only from INIT
@@ -53,7 +53,7 @@
  *   bring the checks back: no loop.  Left open: an up whose thread
  *   stays preempted between IFF_UP and its ioctl for longer than the
  *   delay is started twice (an extra SCAN, counted as a retry).
- *   T79b: the give-up task that leaves the vap alone (a later attempt, a
+ *   The give-up task that leaves the vap alone (a later attempt, a
  *   start or stop since, a transition queued) queues the first check
  *   too, and the checks also take a vap in RUN with no BSS and
  *   IFF_DRV_RUNNING clear: started with IFF_UP, else moved to INIT.  Both
@@ -75,8 +75,8 @@
  * cancels and drains the second check after it cleared the slot
  * (cywfmApRetryCancel()); the detach drains it.  Every shared value is
  * an atomic.
- * The retry checks of T79 ran on the Pi 4; the T79b changes are not
- * compiled.
+ * The retry checks ran on the Pi 4; the changes for the give-up task
+ * and the vap left in RUN are not compiled.
  */
 
 #include <sys/param.h>
@@ -144,10 +144,10 @@ cywfmApGiveUpQueue(void)
 /*
  * The give-up task: only while no later attempt, start or stop, and the
  * vap sits in RUN with no transition queued behind it; check and INIT
- * under the com lock, so no transition slips in between (T46b).
- * Otherwise it queues the retry check (T79b): a RUN queued behind the
+ * under the com lock, so no transition slips in between.
+ * Otherwise it queues the retry check: a RUN queued behind the
  * refused start is RUN to RUN, which sends nothing, and leaves the vap
- * in RUN with no BSS (Zero 2 W, 0.22.3-t79); a vap so left is named in
+ * in RUN with no BSS (Zero 2 W); a vap so left is named in
  * one line.
  */
 static void
@@ -159,7 +159,7 @@ cywfmApGiveUpRun(void *arg, int pending __unused)
 	u_int gen;
 	bool up;
 
-	vap = cywfmWlVapHoldAp(sc);	/* T54: slot 0 or 1 */
+	vap = cywfmWlVapHoldAp(sc);	/* slot 0 or 1 */
 	if (vap == NULL || vap->iv_opmode != IEEE80211_M_HOSTAP)
 		goto out;
 	IEEE80211_LOCK(vap->iv_ic);
@@ -177,7 +177,7 @@ cywfmApGiveUpRun(void *arg, int pending __unused)
 		    if_name(vap->iv_ifp));
 		ieee80211_new_state_locked(vap, IEEE80211_S_INIT, -1);
 	} else {
-		/* T79b: a vap left in RUN with no BSS is the check's. */
+		/* A vap left in RUN with no BSS is the check's. */
 		if (why != NULL && vap->iv_state == IEEE80211_S_RUN && !up)
 			printf("cywfm: ap: give-up of %s skipped: %s; the vap "
 			    "stays in RUN\n", if_name(vap->iv_ifp), why);
@@ -192,7 +192,7 @@ out:
  * A retry check (design 1.6); second: the late one.  A hostap vap in
  * INIT with nothing queued, IFF_UP set and IFF_DRV_RUNNING clear: the
  * first check arms the second, the second starts the vap as SIOCSIFFLAGS
- * would have.  T79b: a vap in RUN with nothing queued, no BSS and
+ * would have.  A vap in RUN with nothing queued, no BSS and
  * IFF_DRV_RUNNING clear: the second starts it with IFF_UP, else asks for
  * INIT, as the lost down would have.  A vap that is gone (destroy,
  * unload) or suspended by net80211 is left alone.
@@ -314,7 +314,7 @@ cywfmApSsidSent(void)
 }
 
 /*
- * Event task, a failed SET_SSID (or, T53 review, DFS_AP_STOP or
+ * Event task, a failed SET_SSID (or, wide channels review, DFS_AP_STOP or
  * CSA_COMPLETE_IND, event what) while no BSS runs: remember it for the
  * attempt in hand, once that attempt sent its own SET_SSID; one before
  * is the previous stop's, ignored.  True when the BSS came up meanwhile

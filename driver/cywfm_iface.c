@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: a second interface on the chip, its rules and life cycle (T54
+ * cywfm: a second interface on the chip, its rules and life cycle (multi-vap
  * step 3; docs/multi-vap.md sections 2.1 and 3.3 items 1-2,
  * docs/multi-vap-driver.md section 2.2).
  *

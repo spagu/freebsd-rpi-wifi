@@ -5,7 +5,7 @@
  */
 
 /*
- * A station and an access point on one chip (T54 steps 4-6,
+ * A station and an access point on one chip (multi-vap steps 4-6,
  * docs/multi-vap.md sections 2.2 and 3.3): the decisions of the driver,
  * with no kernel dependencies, compiled into the module and into the
  * host tests (tests/test_wlmvap.c).
@@ -54,7 +54,7 @@
 
 /* Which vap a call is for. */
 enum cywfmWlMvRole {
-	CYWFM_WL_MV_ALONE = 0,	/* one vap: the code of before T54 */
+	CYWFM_WL_MV_ALONE = 0,	/* one vap: the code of before multi-vap */
 	CYWFM_WL_MV_STA,	/* the station, an access point beside it */
 	CYWFM_WL_MV_AP2		/* the access point of the second interface */
 };
@@ -120,7 +120,7 @@ struct cywfmWlMvJoinOut {
 	bool		stopAp;		/* stop the AP's BSS before the join */
 };
 
-/* Without ap: exactly what the join sent before T54 (full when
+/* Without ap: exactly what the join sent before multi-vap (full when
  * joinDown or not infraSet, pm, roamOff != 0).  With ap: never full;
  * with override PM 0 and roam_off 1; stopAp when the BSS runs,
  * stopOnMove and follow are set (without follow nothing would start

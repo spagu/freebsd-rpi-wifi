@@ -5,12 +5,12 @@
  */
 
 /*
- * cywfm: what the firmware permits for wide channels (T53;
- * docs/hostap-wide-dfs.md, sections 2, 3 and 5).
+ * cywfm: what the firmware permits for wide channels
+ * (docs/hostap-wide-dfs.md, sections 2, 3 and 5).
  *
  * hw.cywfm.ap_wide (loader tunable, default 0) switches the whole
  * feature: with 0 nothing below reads from the firmware, the com gets
- * no HT or VHT capability and the channel table stays the 0.18.1 one.
+ * no HT or VHT capability and the channel table stays the 20 MHz one.
  * With 1, cywfmWideRead() runs at attach and after each country change
  * (from cywfmWlChannels(), before the table is rebuilt): GET_VERSION
  * (the chanspec layout), "nmode", "vhtmode", "bw_cap" for 5 GHz
@@ -139,7 +139,7 @@ cywfmWideReadList(struct cywfmSoftc *sc, struct cywfmWlWide *w)
 
 /*
  * "per_chan_info" of 5 GHz channel chan into the marks of *w (radar,
- * not for an access point); sleeps.  Attach, and each start (T53 DFS,
+ * not for an access point); sleeps.  Attach, and each start (DFS,
  * cywfm_apdfs.c).  The answer is returned, -1 when there is none.
  */
 int64_t

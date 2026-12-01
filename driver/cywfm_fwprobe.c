@@ -36,7 +36,7 @@ static const uint16_t getCmds[] = {
 	77,	/* GET_DTIMPRD */
 	85,	/* GET_PM */
 	98,	/* GET_REVINFO */
-	107,	/* GET_MONITOR: monitor state (T64b, docs/monitor-mode.md) */
+	107,	/* GET_MONITOR: monitor state (docs/monitor-mode.md) */
 	117,	/* GET_AP */
 	127,	/* GET_RSSI */
 	133,	/* GET_WSEC */
@@ -44,12 +44,12 @@ static const uint16_t getCmds[] = {
 	159,	/* GET_ASSOCLIST: in, the capacity; out, count and addresses */
 	164,	/* GET_WPA_AUTH */
 	217,	/* GET_VALID_CHANNELS */
-	242,	/* GET_RADAR: radar detector (T53, docs/hostap-dfs.md) */
-	245,	/* GET_SPECT_MANAGMENT: 802.11h mode (T53) */
+	242,	/* GET_RADAR: radar detector (docs/hostap-dfs.md) */
+	245,	/* GET_SPECT_MANAGMENT: 802.11h mode */
 };
 
 /*
- * Variables never sent, in any form (T54): interface_create makes a
+ * Variables never sent, in any form: interface_create makes a
  * firmware interface although it is a get, interface_remove deletes
  * one.  Only the driver's own code (cywfm_iface.c) sends them.
  */
@@ -237,7 +237,7 @@ parseVar(char *text, struct cywfmFwProbe *probe)
 /*
  * Parse the request in text (cut in place) into probe.  The name of the
  * set and input forms is left whole: cywfmBcdcVar() refuses one that is
- * too long (T42); the plain read keeps its old cut at 31 bytes.
+ * too long; the plain read keeps its old cut at 31 bytes.
  */
 enum cywfmFwProbeResult
 cywfmFwProbeParse(char *text, struct cywfmFwProbe *probe)

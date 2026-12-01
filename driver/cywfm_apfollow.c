@@ -6,7 +6,7 @@
 
 /*
  * cywfm: the access point of the second interface follows the station
- * (T54 step 4; docs/multi-vap.md sections 1.5 and 3.3 items 3-4).
+ * (multi-vap step 4; docs/multi-vap.md sections 1.5 and 3.3 items 3-4).
  *
  * One radio, one channel: the access point runs on the station's.  What
  * the firmware does to a running access point when the station joins on
@@ -114,7 +114,7 @@ cywfmApFollowQueue(struct cywfmSoftc *sc __unused)
 /*
  * The station went to SCAN or INIT (its join, if any, ended without
  * RUN); com lock held: the follow task only when a join stopped the
- * access point's BSS (A2 of the T54 review).
+ * access point's BSS (A2 of the multi-vap review).
  */
 void
 cywfmApFollowLeft(struct cywfmSoftc *sc)
@@ -174,7 +174,7 @@ cywfmApJoinRules(struct cywfmSoftc *sc, struct cywfmWlMvJoinIn *in,
 }
 
 /*
- * What the decision needs of both vaps, com lock held (A3 of the T54
+ * What the decision needs of both vaps, com lock held (A3 of the multi-vap
  * review): a transition queued on either vap or a start due on the
  * access point means a later transition decides, an interface the user
  * took down is not restarted.

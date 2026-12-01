@@ -55,9 +55,10 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, clm_ms, CTLFLAG_RD, &cywfmSc.clmMs, 0,
 /*
  * Settings before use.  bus:txglom = 0: the firmware must not
  * aggregate the frames it sends to the host, because the receive path
- * does not take them (docs/driver-plan.md, decision of T14).  The name
+ * does not take them (docs/driver-plan.md, decision on aggregated
+ * frames).  The name
  * is the chip's view: its transmit is the host's receive.  It is 1 with
- * hw.cywfm.glom_rx (T57, cywfm_glomrx.c).
+ * hw.cywfm.glom_rx (cywfm_glomrx.c).
  */
 static const struct {
 	const char	*name;
@@ -85,7 +86,7 @@ cywfmFwSettings(struct cywfmSoftc *sc)
 		printf("cywfm: set %s = %u (%s)\n", cywfmSettings[i].name,
 		    value, reason);
 	}
-	cywfmBtcRead(sc);	/* T59: read only, never fails the load */
+	cywfmBtcRead(sc);	/* read only, never fails the load */
 	return (0);
 }
 

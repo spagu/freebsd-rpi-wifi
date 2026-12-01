@@ -6,7 +6,7 @@
 
 /*
  * cywfm: the net80211 com cywfm0 and its vap (iteration 9b; access
- * point T46).
+ * point).
  *
  * Station-only FullMAC glue (docs/net80211-design.md): the firmware
  * scans, joins and roams; net80211 keeps the state machine, the scan
@@ -14,9 +14,9 @@
  * `ifconfig wlan0 create wlandev cywfm0` creates the one station vap,
  * `... wlanmode hostap` one access point vap instead (cywfm_ap.c,
  * docs/hostap-net80211.md).  Beside a station, one access point vap
- * gets a second firmware interface (T54, cywfm_iface.c) and runs on the
+ * gets a second firmware interface (cywfm_iface.c) and runs on the
  * station's channel (cywfm_wlstate.c, cywfm_apfollow.c).  With
- * hw.cywfm.monitor 1 or 3 one monitor vap alone (T64d, cywfm_monvap.c);
+ * hw.cywfm.monitor 1 or 3 one monitor vap alone (cywfm_monvap.c);
  * other combinations and modes are refused.  The iv_newstate wrapper of every
  * vap is in cywfm_wlstate.c.
  * Every hostap step below is guarded by the vap's mode: a station vap
@@ -26,13 +26,13 @@
  * Attach (stage "net80211"): the channel list comes from the firmware
  * (GET_VALID_CHANNELS), or from the fixed lists of cywfm_wlscan.c when
  * the firmware does not answer; 2.4 GHz channels are 802.11b/g, 5 GHz
- * channels 802.11a.  With hw.cywfm.ap_wide 1 (T53, cywfm_wide.c) also
+ * channels 802.11a.  With hw.cywfm.ap_wide 1 (cywfm_wide.c) also
  * HT20, and at 5 GHz HT40 and VHT80 as far as the firmware lists them;
  * a station vap keeps no HT or VHT flags either way.
  *
  * The firmware's country comes from hw.cywfm.country or `ifconfig wlan0
  * country` (cywfm_country.c); net80211's regdomain starts as that
- * country, claimed before ieee80211_ifattach() (T80, cywfm_wlcc.h), so
+ * country, claimed before ieee80211_ifattach() (cywfm_wlcc.h), so
  * a create without `country` leaves the attach table alone.  Signal,
  * noise and rate are read while the vap runs (cywfm_link.c).
  *
@@ -138,7 +138,7 @@ cywfmWlChannels(struct cywfmSoftc *sc)
 	cywfmWideRead(sc, cywfmCh5g, cywfmN5g);
 }
 
-/* False while the 5 GHz channels are the fixed list (T53 review). */
+/* False while the 5 GHz channels are the fixed list (wide channels review). */
 bool
 cywfmWlChan5Listed(void)
 {
@@ -179,14 +179,14 @@ cywfmWlRadioCaps(struct ieee80211com *ic __unused, int maxchans,
  * regulatory power limit regdomain.xml gave its frequency
  * (cywfmCountryRegPower(); 0 when it gave none).  As in
  * ieee80211_setregdomain(): the vap's desired channel is looked up again
- * and its scan cache flushed, for every vap (T54: two at most).  Skipped
+ * and its scan cache flushed, for every vap (multi-vap: two at most).  Skipped
  * while any vap is past INIT (it points into the table) and once the
  * com is going away.
  *
  * ifconfig(8) reads the table without the com lock
  * (IEEE80211_IOC_CHANINFO, ieee80211_ioctl_getchaninfo()), so
  * `ifconfig wlan0 channel 6` right after a create with a country could
- * read it while it changed (run ap5).  Since T79 the `country` ioctl
+ * read it while it changed (run ap5).  The `country` ioctl
  * returns only after this task (cywfmKeysIoctl() waits), so a later
  * command reads the final table.  The new table is still built aside,
  * sorted as net80211 sorts, and written in one copy, only when it
@@ -223,12 +223,12 @@ cywfmWlChannelsApply(void)
 	key.ic_freq = UINT16_MAX;
 	key.ic_ieee = UINT8_MAX;
 	IEEE80211_LOCK(ic);
-	/* Every vap in INIT (T54: two of them at most), desired channels. */
+	/* Every vap in INIT (two of them at most), desired channels. */
 	n = 0;
 	TAILQ_FOREACH(vap, &ic->ic_vaps, iv_next) {
 		if (vap->iv_state != IEEE80211_S_INIT || n == CYWFM_IF_MAX) {
 			/* Copied under the lock: a destroy may free the vap
-			 * once it is dropped (review of T80). */
+			 * once it is dropped (review of the country claim). */
 			strlcpy(name, if_name(vap->iv_ifp), sizeof(name));
 			IEEE80211_UNLOCK(ic);
 			free(chans, M_CYWFM);
@@ -289,8 +289,8 @@ cywfmWlVapHold(struct cywfmSoftc *sc)
 
 /*
  * The access point vap for an event handler or task, or NULL: slot 0's
- * when it is hostap (one vap, as before T54), else slot 1's, which is
- * always hostap (T54).  Release with cywfmWlVapRelease().
+ * when it is hostap (one vap, as before multi-vap), else slot 1's, which is
+ * always hostap.  Release with cywfmWlVapRelease().
  */
 struct ieee80211vap *
 cywfmWlVapHoldAp(struct cywfmSoftc *sc)
@@ -353,7 +353,7 @@ cywfmWlVapCreate(struct ieee80211com *ic, const char name[IFNAMSIZ],
 		free(cv, M_80211_VAP);
 		return (NULL);
 	}
-	cywfmWideVapSta(vap, true);	/* T53: a station stays legacy */
+	cywfmWideVapSta(vap, true);	/* A station stays legacy */
 	cv->newstate = vap->iv_newstate;
 	vap->iv_newstate = cywfmWlNewState;
 	cywfmKeysVap(vap);
@@ -369,7 +369,7 @@ cywfmWlVapCreate(struct ieee80211com *ic, const char name[IFNAMSIZ],
 		cywfmIfSetVap(sc, slot, vap);
 		sx_xunlock(&cywfmWlSx);
 	}
-	/* T54: the address the access point must keep (cywfm_wlstate.c). */
+	/* The address the access point must keep (cywfm_wlstate.c). */
 	IEEE80211_ADDR_COPY(cv->addr, slot == CYWFM_IF_SECOND ? addr : mac);
 	ieee80211_vap_attach(vap, ieee80211_media_change,
 	    ieee80211_media_status, cv->addr);
@@ -378,7 +378,7 @@ cywfmWlVapCreate(struct ieee80211com *ic, const char name[IFNAMSIZ],
 	if (slot == CYWFM_IF_PRIMARY)
 		cywfmIfSetVap(sc, slot, vap);
 	sx_xunlock(&cywfmWlSx);
-	cywfmMonVapSet(vap, true);	/* T64d: monitor vap only */
+	cywfmMonVapSet(vap, true);	/* monitor vap only */
 	printf("cywfm: %s created on %s\n", if_name(vap->iv_ifp),
 	    CYWFM_COM_NAME);
 	return (vap);
@@ -390,11 +390,11 @@ cywfmWlVapDelete(struct ieee80211vap *vap)
 	struct cywfmSoftc *sc = vap->iv_ic->ic_softc;
 	u_int slot = ((struct cywfmVap *)vap)->slot;
 
-	cywfmMonVapSet(vap, false);	/* T64d: before the epoch wait */
+	cywfmMonVapSet(vap, false);	/* before the epoch wait */
 	sx_xlock(&cywfmWlSx);
 	cywfmIfSetVap(sc, slot, NULL);
 	sx_xunlock(&cywfmWlSx);
-	cywfmApRetryCancel(vap);	/* T79: no second check after this */
+	cywfmApRetryCancel(vap);	/* no second check after this */
 	/* A packet on its way up through the vap has arrived. */
 	NET_EPOCH_WAIT();
 	ieee80211_vap_detach(vap);
@@ -404,7 +404,7 @@ cywfmWlVapDelete(struct ieee80211vap *vap)
 		cywfmIfaceRemove(sc, atomic_load_acq_int(&cywfmWlGoing) != 0);
 	} else if (atomic_load_acq_int(&cywfmWlGoing) == 0) {
 		/*
-		 * T54: wlan0 destroyed while wlan1 exists (net80211 cannot
+		 * wlan0 destroyed while wlan1 exists (net80211 cannot
 		 * refuse a delete): the access point stays as it is, nothing
 		 * follows; a new vap is refused until wlan1 goes, since the
 		 * first vap must be the station (cywfm_ifacerule.c).
@@ -429,12 +429,12 @@ cywfmWlParent(struct ieee80211com *ic)
 	bool up = ic->ic_nrunning > 0;
 	int error;
 
-	cywfmMonRadio(sc, up);		/* T64c: SET_MONITOR 0 before DOWN */
+	cywfmMonRadio(sc, up);		/* SET_MONITOR 0 before DOWN */
 	if (up)
-		cywfmMonVapChannel(ic);	/* T64d: monitor vap only */
+		cywfmMonVapChannel(ic);	/* monitor vap only */
 	error = cywfmCmdSetInt(sc, up ? CYWFM_BCDC_CMD_UP :
 	    CYWFM_BCDC_CMD_DOWN, 1);
-	/* T64d: SET_MONITOR after an UP that took; else nothing is armed. */
+	/* SET_MONITOR after an UP that took; else nothing is armed. */
 	if (up && error == 0)
 		cywfmMonVapStart(sc);
 	/* Rare; timed, to set it against flow control changes. */
@@ -492,7 +492,7 @@ cywfmWlSetChannel(struct ieee80211com *ic)
 
 	/*
 	 * The firmware picks the channel of the network it joins; only a
-	 * monitor vap sets one (T64d).
+	 * monitor vap sets one.
 	 */
 	cywfmMonVapChannel(ic);
 }
@@ -514,14 +514,14 @@ cywfmWlAttach(struct cywfmSoftc *sc)
 	ic->ic_caps = IEEE80211_C_STA | IEEE80211_C_HOSTAP |
 	    IEEE80211_C_8023ENCAP | IEEE80211_C_WPA;
 	cywfmKeysAttach(sc, ic);
-	cywfmWideCaps(ic);		/* T53: ap_wide 1 only */
-	cywfmMonVapCaps(ic);		/* T64d: hw.cywfm.monitor only */
+	cywfmWideCaps(ic);		/* ap_wide 1 only */
+	cywfmMonVapCaps(ic);		/* hw.cywfm.monitor only */
 	IEEE80211_ADDR_COPY(ic->ic_macaddr, sc->mac);
 	cywfmWlRadioCaps(ic, IEEE80211_CHAN_MAX, &ic->ic_nchans,
 	    ic->ic_channels);
-	cywfmCountryClaim(ic);		/* T80: before ifconfig can see it */
+	cywfmCountryClaim(ic);		/* before ifconfig can see it */
 	ieee80211_ifattach(ic);
-	cywfmMonVapAttach(ic);		/* T64d: radiotap, before any vap */
+	cywfmMonVapAttach(ic);		/* radiotap, before any vap */
 	ic->ic_vap_create = cywfmWlVapCreate;
 	ic->ic_vap_delete = cywfmWlVapDelete;
 	ic->ic_parent = cywfmWlParent;
@@ -530,7 +530,7 @@ cywfmWlAttach(struct cywfmSoftc *sc)
 	ic->ic_getradiocaps = cywfmWlRadioCaps;
 	ic->ic_set_channel = cywfmWlSetChannel;
 	ic->ic_update_mcast = cywfmMcastUpdate;
-	ic->ic_update_promisc = cywfmOffloadPromisc;	/* T61b */
+	ic->ic_update_promisc = cywfmOffloadPromisc;	/* station offloads */
 	cywfmApAttach(sc);
 	cywfmApFollowAttach(sc);
 	cywfmIfaceAttach(sc);
@@ -538,7 +538,7 @@ cywfmWlAttach(struct cywfmSoftc *sc)
 	cywfmScanAttach(ic);
 	cywfmAssocAttach(sc);
 	cywfmLinkAttach(ic);
-	cywfmOffloadAttach(sc);		/* T61 */
+	cywfmOffloadAttach(sc);		/* station offloads */
 	cywfmCountryAttach(ic);
 	cywfmWlUp = true;
 	printf("cywfm: net80211 device %s, address %s, %d channels; create "
@@ -561,12 +561,12 @@ cywfmWlDetach(struct cywfmSoftc *sc)
 	atomic_store_rel_int(&cywfmWlGoing, 1);
 	cywfmCountryDrain();
 	ieee80211_ifdetach(&cywfmIc);
-	cywfmMonVapDetach();		/* T64d */
+	cywfmMonVapDetach();		/* monitor vap */
 	cywfmEapolDetach(sc);
 	cywfmScanDetach(sc);
 	cywfmAssocDetach(sc);
 	cywfmLinkDetach(sc);
-	cywfmOffloadDetach(sc);		/* T61 */
+	cywfmOffloadDetach(sc);		/* station offloads */
 	cywfmCountryDetach(sc);
 	cywfmKeysDetach(sc);
 	cywfmApKickDetach(sc);

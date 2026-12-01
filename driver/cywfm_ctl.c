@@ -21,7 +21,7 @@
  * only to copy in or out, never across a bus command (lock order in
  * cywfm_poll.c).
  *
- * Interface (T54, docs/multi-vap.md section 1.3): every command carries
+ * Interface (docs/multi-vap.md section 1.3): every command carries
  * the firmware interface index in its header, 0 for the primary
  * interface and for every command of a single-interface run.  The
  * answer's index is compared with the one sent; a difference is counted
@@ -150,7 +150,7 @@ cywfmCtlWait(struct cywfmSoftc *sc)
 
 /*
  * An answer came on another interface than its command went to;
- * sc->pollMtx held.  Counted always, logged the first times (T54: what
+ * sc->pollMtx held.  Counted always, logged the first times (multi-vap: what
  * the firmware echoes is unverified).
  */
 static void
@@ -234,7 +234,7 @@ out:
 	return (error);
 }
 
-/* cywfmCtlCallIf() on the primary interface, as every command before T54. */
+/* cywfmCtlCallIf() on the primary interface, as before multi-vap. */
 int
 cywfmCtlCall(struct cywfmSoftc *sc, uint32_t cmd, bool set,
     const uint8_t *data, size_t dataLen, size_t msgLen, uint8_t *out,

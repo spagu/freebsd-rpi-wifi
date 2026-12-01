@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: monitor vap M4 (T64d, docs/monitor-mode.md section 8).
+ * cywfm: monitor vap M4 (docs/monitor-mode.md section 8).
  *
  *   hw.cywfm.monitor  loader tunable, 0 by default.  0 keeps the module
  *                     as before: no IEEE80211_C_MONITOR, no radiotap, a

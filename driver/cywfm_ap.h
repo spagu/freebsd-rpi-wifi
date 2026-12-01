@@ -26,11 +26,11 @@ struct cywfmApBssStart {
 	struct cywfmWlApSaved saved;
 	struct cywfmGroupKeys keys;	/* group and WEP keys, sent again */
 	uint8_t		rsnIe[2 + 255];	/* copy of hostapd's iv_rsn_ie */
-	uint8_t		wpaIe[2 + 255];	/* T62: copy of its iv_wpa_ie */
-	struct cywfmWlWide wide;	/* T53: the firmware's list, copied */
+	uint8_t		wpaIe[2 + 255];	/* copy of its iv_wpa_ie */
+	struct cywfmWlWide wide;	/* the firmware's list, copied */
 	bool		savedRead;	/* saved holds the values at load */
 	u_int		savedSlot;	/* the interface they were read on */
-	/* T54: where the start goes (cywfm_apif.c); slot 0: as before. */
+	/* Where the start goes (cywfm_apif.c); slot 0: as before. */
 	u_int		slot;		/* interface entry of the vap */
 	uint8_t		ifIdx;		/* firmware interface: BCDC header */
 	int		bssCfg;		/* bsscfg of prefixed variables, or
@@ -47,7 +47,7 @@ int	cywfmApRun(struct cywfmSoftc *sc, const struct cywfmApBssStart *st,
 	    bool start);
 const char *cywfmApSecName(const struct cywfmWlApBss *b);
 
-/* cywfm_apif.c: a start on the second interface (T54) */
+/* cywfm_apif.c: a start on the second interface */
 void	cywfmApIfSnap(struct ieee80211vap *vap, struct cywfmApBssStart *st);
 void	cywfmApIfChannel(struct cywfmSoftc *sc, struct cywfmApBssStart *st);
 bool	cywfmApIfStopPlan(struct cywfmApBssStart *st);
@@ -59,7 +59,7 @@ bool	cywfmApDfsPrepare(struct cywfmSoftc *sc,
 
 void	cywfmApDfsReset(void);
 
-/* cywfm_apdfs.c: a start on a radar channel follows the firmware (T53) */
+/* cywfm_apdfs.c: a start on a radar channel follows the firmware */
 extern u_int	cywfmApDfsSt;		/* enum cywfmWlDfsState, atomic */
 extern u_int	cywfmApDfsStops;	/* hw.cywfm.ap_dfs_stops */
 void	cywfmApDfsBegin(struct cywfmSoftc *sc, u_int gen, uint16_t cs);

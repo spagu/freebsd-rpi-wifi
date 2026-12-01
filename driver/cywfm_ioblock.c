@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm, bus "mmcbr": CMD53 in block mode on function 2 (T57b), behind
+ * cywfm, bus "mmcbr": CMD53 in block mode on function 2, behind
  * the loader tunable hw.cywfm.f2_block.
  *
  * The tunable is -1 by default: the board profile's f2BlockOn decides

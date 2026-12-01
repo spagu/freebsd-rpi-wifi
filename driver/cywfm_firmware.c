@@ -22,7 +22,7 @@
  * 347-359: linker_reference_module() before the file read) while the
  * caller sleeps without a limit (line 422).  A kldunload holds that lock
  * through the module's unload event, so the sdiob detach does not wait
- * long for a start thread in here: cywfmFirmwareReading() (T29j).
+ * long for a start thread in here: cywfmFirmwareReading().
  */
 
 #include <sys/param.h>

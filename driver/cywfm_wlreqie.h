@@ -8,7 +8,7 @@
  * The RSN or WPA element of a station's association request, as the
  * firmware sent it, against the element the driver gave the firmware
  * ("wpaie", wpa_supplicant's).  No kernel dependencies: compiled into
- * the module and into the host test tests/test_wlreqie.c (T78).
+ * the module and into the host test tests/test_wlreqie.c.
  *
  * Why: wpa_supplicant puts its own element into message 2 of 4; on
  * FreeBSD it never sees the request elements, because driver_bsd.c

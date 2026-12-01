@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: the firmware side of a second interface (T54 step 3,
+ * cywfm: the firmware side of a second interface (multi-vap step 3,
  * docs/multi-vap.md sections 1.1 and 1.2): the interface_create
  * requests, the wait for the IF event and the address read back.  The
  * life cycle and its rules are in cywfm_iface.c.

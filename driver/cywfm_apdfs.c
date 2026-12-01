@@ -6,7 +6,7 @@
 
 /*
  * cywfm: access point on a radar (DFS) channel, following the firmware
- * (T53; docs/hostap-dfs.md).
+ * (docs/hostap-dfs.md).
  *
  * The firmware owns the channel availability check (CAC), radar
  * detection, the non-occupancy list and any channel move; net80211 is
@@ -36,7 +36,7 @@
  * state is an atomic.  The poll keeps the BSS generation it read at its
  * top and acts, under the com lock, only while that generation is up
  * and by a compare-and-set from the state it loaded; Down changes the
- * state under the com lock too; End cancels and drains the poll.  T54:
+ * state under the com lock too; End cancels and drains the poll.  Multi-vap:
  * also beside a station, on the access point's interface.  Compiled,
  * never run on a board.
  */
@@ -233,7 +233,7 @@ cywfmApDfsPoll(void *arg, int pending __unused)
 			cywfmApDfsSay(sc, vap, act, fw, el);
 	}
 	cywfmWlVapRelease(sc);
-	/* A declined open stays in CAC and is tried again (T53 review). */
+	/* A declined open stays in CAC and is tried again (wide review). */
 	if (!(took && act == CYWFM_WL_DFSACT_STOP) && cywfmApDfsActive())
 		taskqueue_enqueue_timeout(taskqueue_thread, &cywfmApDfsTask,
 		    hz);

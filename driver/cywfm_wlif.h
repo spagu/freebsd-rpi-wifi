@@ -5,7 +5,7 @@
  */
 
 /*
- * A second firmware interface (T54, docs/multi-vap.md), with no kernel
+ * A second firmware interface (docs/multi-vap.md), with no kernel
  * dependencies, compiled into the kernel module and into the host tests
  * (tests/test_wlif.c).
  *

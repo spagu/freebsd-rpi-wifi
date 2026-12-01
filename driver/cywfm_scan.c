@@ -205,7 +205,7 @@ cywfmScanAdd(struct cywfmSoftc *sc, const uint8_t *data,
 	vap = cywfmWlVapHold(sc);
 	if (vap == NULL || (vap->iv_ic->ic_flags & IEEE80211_F_SCAN) == 0)
 		goto out;		/* nobody scans any more */
-	/* T64d: a monitor vap keeps no scan table of the firmware's. */
+	/* A monitor vap keeps no scan table of the firmware's. */
 	if (vap->iv_opmode == IEEE80211_M_MONITOR)
 		goto out;
 	chan = cywfmScanChannel(vap->iv_ic, bss);

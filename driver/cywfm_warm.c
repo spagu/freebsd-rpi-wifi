@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: a chip that keeps its power between loads (Pi 5, T45).
+ * cywfm: a chip that keeps its power between loads (Pi 5).
  *
  * The chip state.  hw.cywfm.chip_state reads a set of chip registers
  * and the module's view of the frame channel and returns them as one
@@ -23,13 +23,13 @@
  * power-cycled.  A register that cannot be read shows as "?".
  *
  * The reset at unload.  hw.cywfm.unload_reset picks what follows the
- * CPU halt at unload on such a chip: 0 nothing (the rule since
- * 0.17.2-t31), 1 a reset of the SDIO device core through its wrapper,
+ * CPU halt at unload on such a chip: 0 nothing (the default
+ * rule), 1 a reset of the SDIO device core through its wrapper,
  * 2 the chip common watchdog, which resets the whole chip after a few
  * ticks of its clock.  After 1 or 2 the chip's registers are not read
  * again; the next load starts with the I/O reset and CMD5 as always.
  * On the Pi 5 that CMD5 gets no answer after either reset, and only a
- * restart of the board brings the chip back (0.20.1-t45): diagnostic
+ * restart of the board brings the chip back (docs/pi5.md): diagnostic
  * values, not a way to a clean reload.
  */
 
@@ -204,7 +204,7 @@ cywfmSysctlChipState(SYSCTL_HANDLER_ARGS)
 	char buf[CYWFM_STATE_LEN];
 	int error, waits;
 
-	/* Before the locks exist and from the start of the unload (T29i). */
+	/* Before the locks exist and from the start of the unload. */
 	error = cywfmLifeEnter();
 	if (error != 0)
 		return (error);

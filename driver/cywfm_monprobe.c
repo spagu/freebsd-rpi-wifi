@@ -5,7 +5,7 @@
  */
 
 /*
- * Monitor probe M3 (T64c): the rules of hw.cywfm.mon_set, the frame
+ * Monitor probe M3: the rules of hw.cywfm.mon_set, the frame
  * classes and the log rate; see cywfm_monprobe.h.
  */
 

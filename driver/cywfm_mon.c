@@ -5,8 +5,8 @@
  */
 
 /*
- * cywfm: monitor probe M3 (T64c, docs/monitor-mode.md section 6) and the
- * SET_MONITOR path of the monitor vap M4 (T64d, cywfm_monvap.c).  The
+ * cywfm: monitor probe M3 (docs/monitor-mode.md section 6) and the
+ * SET_MONITOR path of the monitor vap M4 (cywfm_monvap.c).  The
  * probe is a diagnostic; frames reach net80211 only through a monitor
  * vap (hw.cywfm.monitor 1 or 3), which uses the same command, arming and
  * way back as the probe: there is one path.
@@ -22,7 +22,6 @@
  *                       ENETDOWN with the interface down, EBUSY for 1 or
  *                       3 while an access point BSS runs, ENXIO before
  *                       the attach and from the start of the unload
- *                       (T29i)
  *
  * From the first set that is not 0 until a 0 the firmware takes, the
  * probe is armed: cywfmMonRx() classifies every data channel payload
@@ -157,7 +156,7 @@ cywfmMonSysctlSet(SYSCTL_HANDLER_ARGS)
 	error = sysctl_handle_int(oidp, &val, 0, req);
 	if (error != 0 || req->newptr == NULL)
 		return (error);
-	/* No control channel lock before attach, after unload (T29i). */
+	/* No control channel lock before attach, after unload. */
 	error = cywfmLifeEnter();
 	if (error != 0)
 		return (error);

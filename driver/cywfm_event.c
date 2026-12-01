@@ -54,11 +54,10 @@ static const struct {
 };
 
 /*
- * Events access point mode adds to the mask: the station indications,
- * and for diagnosis prune and the BSS start and DFS events
- * (docs/hostap-firmware.md, section 4).  The other events it uses
- * (0, 5, 6, 11, 12, 16, and MIC error 17 since T62b) are in the station
- * mode mask already.
+ * Events access point mode adds to the mask: the station indications, and for
+ * diagnosis prune and the BSS start and DFS events (docs/hostap-firmware.md,
+ * section 4).  The other events it uses (0, 5, 6, 11, 12, 16, and MIC error 17
+ * since the Michael failure handling) are in the station mode mask already.
  */
 static const uint8_t apEvents[] = {
 	CYWFM_E_AUTH_IND, CYWFM_E_ASSOC_IND, CYWFM_E_REASSOC_IND,

@@ -5,7 +5,7 @@
  */
 
 /*
- * Monitor vap M4 (T64d, docs/monitor-mode.md section 8): the parser of a
+ * Monitor vap M4 (docs/monitor-mode.md section 8): the parser of a
  * data channel payload that carries an 802.11 frame, its counters and
  * the receive radiotap header.  Kernel-independent, host-tested in
  * tests/test_monframe.c; the kernel side is cywfm_monvap.c.  The chip

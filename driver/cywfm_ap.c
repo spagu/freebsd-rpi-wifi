@@ -5,30 +5,28 @@
  */
 
 /*
- * cywfm: access point mode, the BSS lifecycle (T46-T48;
+ * cywfm: access point mode, the BSS lifecycle (open, WPA2-PSK and WEP;
  * docs/hostap-net80211.md, sections 1.2 and 1.4).
  *
- * A hostap vap (`ifconfig wlan0 create wlandev cywfm0 wlanmode hostap`)
- * runs the firmware's access point on BSS configuration 0; beside a
- * station, a hostap vap on the second interface runs it on that
- * interface's bsscfg (T54: cywfm_apif.c, no DOWN, the station's channel).  net80211
- * keeps the state machine: every move into RUN starts the BSS in the
- * firmware with the ordered steps of cywfmWlApConfig(), every move out
- * of RUN stops it with those of cywfmWlApConfigStop() (cywfm_apcfg.c
- * sends them).  A restart (ENETRESET: SSID, authmode, hostapd's
- * element) is a stop and a start.  Each start and each stop bumps the
- * BSS generation, so station commands queued for an older BSS are
- * dropped (cywfm_apkick.c).  Before a start, the gate of
- * cywfm_wlapgate.c (design 1.5): no start while the vap's ifnet is not
- * up and running (net80211 drops a down that arrives while our stop
- * runs with the com lock dropped, and brings the vap back to RUN), and
- * no open restart of a BSS that ran with security (hostapd clears
- * privacy and its element before it takes the interface down) until
- * the interface has been down.  Both send nothing and move the vap to
- * INIT through the give-up task.  With hw.cywfm.ap_up_retry 1 (the
- * default), every move out of RUN or into INIT queues the retry check
- * (design 1.6, T79): an interface-up net80211 dropped because the vap
- * was not in INIT is started again, after a second look
+ * A hostap vap (`ifconfig wlan0 create wlandev cywfm0 wlanmode hostap`) runs
+ * the firmware's access point on BSS configuration 0; beside a station, a
+ * hostap vap on the second interface runs it on that interface's bsscfg
+ * (multi-vap: cywfm_apif.c, no DOWN, the station's channel).  net80211 keeps
+ * the state machine: every move into RUN starts the BSS in the firmware with
+ * the ordered steps of cywfmWlApConfig(), every move out of RUN stops it with
+ * those of cywfmWlApConfigStop() (cywfm_apcfg.c sends them).  A restart
+ * (ENETRESET: SSID, authmode, hostapd's element) is a stop and a start.  Each
+ * start and each stop bumps the BSS generation, so station commands queued for
+ * an older BSS are dropped (cywfm_apkick.c).  Before a start, the gate of
+ * cywfm_wlapgate.c (design 1.5): no start while the vap's ifnet is not up and
+ * running (net80211 drops a down that arrives while our stop runs with the com
+ * lock dropped, and brings the vap back to RUN), and no open restart of a BSS
+ * that ran with security (hostapd clears privacy and its element before it
+ * takes the interface down) until the interface has been down.  Both send
+ * nothing and move the vap to INIT through the give-up task.  With
+ * hw.cywfm.ap_up_retry 1 (the default), every move out of RUN or into INIT
+ * queues the retry check (design 1.6): an interface-up net80211 dropped because
+ * the vap was not in INIT is started again, after a second look
  * (cywfm_aptry.c).
  *
  * Context: cywfmApNewState() runs from iv_newstate in net80211's task
@@ -41,7 +39,7 @@
  * Refused before any command, with one log line: no fixed channel, a
  * channel cywfmWlApChanOk() refuses (one the firmware does not list or
  * permit for an access point), a security cywfmWlApSecurity() refuses.
- * A radar (DFS) channel is the firmware's: cywfm_apdfs.c (T53).  A failed start step
+ * A radar (DFS) channel is the firmware's: cywfm_apdfs.c.  A failed start step
  * is logged with its number, so is a SET_SSID the firmware reports
  * failed during the steps; a task then moves the vap to INIT, so the
  * carrier stays down (cywfm_aptry.c).  After the steps the group keys
@@ -136,14 +134,14 @@ cywfmApStart(struct ieee80211vap *vap)
 	bool radar;
 	int error;
 
-	/* T54: beside a station, the station's channel at 20 MHz. */
+	/* Beside a station, the station's channel at 20 MHz. */
 	if (cywfmAp.slot == CYWFM_IF_SECOND)
 		cywfmApIfChannel(sc, &cywfmAp);
-	/* T53: the firmware's list and marks; a radar start closes the gate. */
+	/* The firmware's list and marks; a radar start closes the gate. */
 	if (!cywfmApDfsPrepare(sc, vap, &cywfmAp, &radar) ||
 	    !cywfmApPlan(&cywfmAp))	/* refusals: no command but reads */
 		return (false);
-	/* T61b: station offloads off before the values are read and set. */
+	/* Station offloads off before the values are read and set. */
 	cywfmOffloadAp(true);
 	if (!cywfmAp.savedRead || cywfmAp.savedSlot != cywfmAp.slot) {
 		cywfmApSaveRead(sc, &cywfmAp);
@@ -203,13 +201,13 @@ cywfmApStop(struct cywfmSoftc *sc)
 	cywfmApLocDown();
 	atomic_store_rel_int(&cywfmApUp, 0);
 	atomic_add_int(&cywfmApGenNo, 1);
-	primary = cywfmApIfStopPlan(&cywfmAp);	/* T54: per interface */
+	primary = cywfmApIfStopPlan(&cywfmAp);	/* per interface */
 	(void)cywfmApRun(sc, &cywfmAp, false);
 	error = cywfmEventMask(sc, false);
 	if (primary)
 		cywfmAssocInfraReset();
 	cywfmApStarted = false;
-	cywfmOffloadAp(false);		/* T61b: values written back first */
+	cywfmOffloadAp(false);		/* values written back first */
 	printf("cywfm: ap: BSS stopped: generation %u, station event mask "
 	    "errno %d at %ju ms\n", atomic_load_acq_int(&cywfmApGenNo), error,
 	    (uintmax_t)sbttoms(sbinuptime()));
@@ -320,8 +318,8 @@ cywfmApNewState(struct ieee80211vap *vap, int nstate)
 }
 
 /*
- * Stop the BSS now, before a station join on another channel (T54,
- * docs/multi-vap.md 3.3 item 3); net80211's task, com lock not held.
+ * Stop the BSS now, before a station join on another channel (docs/multi-vap.md
+ * 3.3 item 3); net80211's task, com lock not held.
  * The vap stays in RUN: the follow check restarts it (cywfm_apfollow.c).
  */
 void

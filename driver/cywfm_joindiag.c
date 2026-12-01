@@ -5,9 +5,9 @@
  */
 
 /*
- * cywfm: diagnostics of the first join after a load (T43c).  On the
+ * cywfm: diagnostics of the first join after a load.  On the
  * Pi 4 about half of the first joins end in an authentication timeout
- * (docs/boards.md, T43b and T43c).  Two diagnostic tunables, both off
+ * (docs/boards.md).  Two diagnostic tunables, both off
  * by default, so a load sends what it sent before:
  *
  *   hw.cywfm.init_set   a mask of settings Linux brcmfmac and OpenBSD

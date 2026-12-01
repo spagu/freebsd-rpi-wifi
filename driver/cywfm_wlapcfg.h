@@ -47,7 +47,7 @@ struct cywfmWlApSec {
 struct cywfmWlApBss {
 	uint8_t		ssid[CYWFM_WL_SSID_MAX];
 	size_t		ssidLen;	/* 1-32 */
-	struct cywfmWlApChan ch;	/* channel and width (T53) */
+	struct cywfmWlApChan ch;	/* channel and width */
 	bool		hidden;		/* F_HIDESSID: closednet 1 */
 	bool		isolate;	/* F_NOBRIDGE: ap_isolate 1 */
 	uint32_t	bintval;	/* TU, 0: firmware default */
@@ -57,13 +57,13 @@ struct cywfmWlApBss {
 	uint32_t	wepTxKey;	/* WEP: iv_def_txkey, 0-3 */
 	const uint8_t	*rsnIe;		/* WPA2: copy of iv_rsn_ie */
 	size_t		rsnIeLen;
-	const uint8_t	*wpaIe;		/* WPA1 (T62): copy of iv_wpa_ie */
+	const uint8_t	*wpaIe;		/* WPA1: copy of iv_wpa_ie */
 	size_t		wpaIeLen;
 	int32_t		regulatory;	/* SET_REGULATORY value, <0: not sent */
 	bool		secVars;	/* auth, wsec, wpa_auth as variables */
 	bool		bssidBcast;	/* SET_SSID BSSID ff:..:ff, not zero */
 	bool		wmeOffAlways;	/* wme_bss_disable 1 for every RSN */
-	/* T54: a second interface (bsscfg not 0) beside a station. */
+	/* A second interface (bsscfg not 0) beside a station. */
 	bool		secondary;
 };
 
@@ -94,7 +94,7 @@ struct cywfmWlApStep {
 	bool		soft;		/* failure is logged, next step runs */
 	/*
 	 * OP_VAR, OP_KEYS: per BSS, so with the "bsscfg:" prefix on a
-	 * second interface; only in its plans (T54).
+	 * second interface; only in its plans.
 	 */
 	bool		bss;
 };
@@ -115,19 +115,19 @@ struct cywfmWlApPlan {
  * or MFPR: wsec 4 (AES), wpa_auth 0x80, mfp 0, wme_bss_disable 0 when
  * the RSN capabilities have replay counter bits (2-3), else 1 (Linux
  * rule; wmeOffAlways: 1 always).
- * T62, never run: WPA-PSK (wpa1 alone) from the WPA element (vendor
+ * Never run: WPA-PSK (wpa1 alone) from the WPA element (vendor
  * 00:50:f2 type 1, version 1, AKM 00:50:f2:2, TKIP or CCMP): wpa_auth
  * 0x04, wsec the bits of its ciphers (TKIP 2, AES 4), no
  * wme_bss_disable.  WPA/WPA2 mixed (wpa1 and wpa2 with both elements):
  * wpa_auth 0x84 (OpenBSD bwfm(4)), wsec the bits of both elements,
  * whose RSN element may then name TKIP too and whose group ciphers must
  * agree; wme_bss_disable by the RSN rule.  wpa1 and wpa2 without a WPA
- * element: WPA2 alone, as before T62.  TKIP in a WPA2-only element,
+ * element: WPA2 alone, as before WPA-PSK.  TKIP in a WPA2-only element,
  * other AKMs, 802.11w, different group ciphers: CYWFM_WL_UNSUPPORTED;
  * WPA or WPA2 with the element not delivered yet (hostapd sets
  * privacy and the flags first): NO_IE, a wait; an element that is
  * there but unreadable: BAD_IE.
- * T73: a mixed network whose pairwise lists the firmware's single wsec
+ * A mixed network whose pairwise lists the firmware's single wsec
  * word cannot reproduce (the lists differ, or an element lists two
  * ciphers: the firmware's order, TKIP first, is not hostapd's):
  * CYWFM_WL_PAIR_DIFF; wpa_supplicant would fail at message 3 of 4.
@@ -147,7 +147,7 @@ enum cywfmWlResult cywfmWlApSecurity(const struct cywfmWlApBss *bss,
  * WEP, OP_KEYS for WPA and WPA2, the
  * 52-byte SET_SSID (count 0, BSSID zero or broadcast), closednet,
  * ap_isolate; the chanspec is cywfmWlApChanspec().  Errors: channel
- * (cywfmWlApChanOk()), NO_SSID (T74: SSID empty, a wait, checked
+ * (cywfmWlApChanOk()), NO_SSID (SSID empty, a wait, checked
  * before the security), BAD_SSID (over 32 bytes), BAD_LEN
  * (bintval over 65535, dtim over 255), BAD_KEY (wepTxKey over 3), and
  * those of cywfmWlApSecurity(); *plan is then empty.
@@ -166,7 +166,7 @@ enum cywfmWlResult cywfmWlApConfigStop(const struct cywfmWlApSaved *saved,
 	    struct cywfmWlApPlan *plan);
 
 /*
- * T54, docs/multi-vap.md 1.3-1.5: with bss->secondary set,
+ * Multi-vap, docs/multi-vap.md 1.3-1.5: with bss->secondary set,
  * cywfmWlApConfig() leaves out what acts on the whole radio or on the
  * station beside it (DOWN, apsta 0, SET_REGULATORY) and sends the
  * security as variables (auth, wsec, wpa_auth, mfp), marked bss like

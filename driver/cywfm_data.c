@@ -41,7 +41,7 @@ cywfmBdcParse(const uint8_t *buf, size_t len, struct cywfmBdcHdr *hdr)
  * Complete a data frame whose packet of pktLen bytes the caller has put
  * at buf + CYWFM_DATA_TX_OFF: the SDPCM headers and the BCDC data header
  * (firmware interface ifIdx, no data offset) go in front of it.  Index
- * 0, the primary interface, gives the frames of every run before T54.
+ * 0, the primary interface, gives the frames of every run before multi-vap.
  * *frameLen is the frame length; the transfer pads it
  * (cywfmSdpcmXferLen()).
  */

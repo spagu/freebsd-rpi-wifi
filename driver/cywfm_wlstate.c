@@ -7,9 +7,9 @@
 /*
  * cywfm: the iv_newstate wrapper of every vap (iteration 9b; moved out
  * of cywfm_wlan.c and extended for a station beside an access point in
- * T54 step 4, docs/multi-vap.md section 2.2).
+ * multi-vap step 4, docs/multi-vap.md section 2.2).
  *
- * With one vap the wrapper does what it did before T54
+ * With one vap the wrapper does what it did before multi-vap
  * (cywfmWlNewStateOne()): the station hooks of cywfm_assoc.c and
  * cywfm_link.c, or the BSS lifecycle of cywfm_ap.c for a hostap vap.
  *
@@ -72,7 +72,7 @@ CTASSERT(CYWFM_WL_S_CSA == IEEE80211_S_CSA);
 CTASSERT(CYWFM_WL_S_SLEEP == IEEE80211_S_SLEEP);
 
 /*
- * The one-vap wrapper, as before T54: an access point's BSS lifecycle,
+ * The one-vap wrapper, as before multi-vap: an access point's BSS lifecycle,
  * or the station hooks.  Com lock held.
  */
 static int
@@ -84,12 +84,13 @@ cywfmWlNewStateOne(struct ieee80211vap *vap, enum ieee80211_state nstate,
 	enum cywfmWlSec sec;
 	int rc;
 
-	/* T64d: a monitor vap has no firmware state of its own. */
+	/* A monitor vap has no firmware state of its own. */
 	if (vap->iv_opmode == IEEE80211_M_MONITOR)
 		return (cv->newstate(vap, nstate, arg));
 	/*
 	 * Access point: the port is per station (cywfm_apdata.c); the gate
-	 * opens after a start that took and was no radar one (T53 review).
+	 * opens after a start that took and was no radar one (wide channels
+	 * review).
 	 */
 	if (vap->iv_opmode == IEEE80211_M_HOSTAP) {
 		if (nstate != IEEE80211_S_RUN)
@@ -103,7 +104,7 @@ cywfmWlNewStateOne(struct ieee80211vap *vap, enum ieee80211_state nstate,
 			    false);
 		return (rc);
 	}
-	cywfmWideVapSta(vap, false);	/* T53: HTCONF may have set them */
+	cywfmWideVapSta(vap, false);	/* HTCONF may have set them */
 	/* Open and static WEP have no handshake: all packets pass in RUN. */
 	sec = cywfmWlSecOf((vap->iv_flags & IEEE80211_F_PRIVACY) != 0,
 	    (vap->iv_flags & IEEE80211_F_WPA1) != 0,
@@ -114,7 +115,7 @@ cywfmWlNewStateOne(struct ieee80211vap *vap, enum ieee80211_state nstate,
 		    sec == CYWFM_WL_SEC_OPEN || sec == CYWFM_WL_SEC_WEP);
 	cywfmAssocNewState(vap, nstate);
 	cywfmLinkNewState(vap, nstate);
-	cywfmOffloadNewState(vap, nstate);	/* T61: queues its task */
+	cywfmOffloadNewState(vap, nstate);	/* queues its task */
 	return (cv->newstate(vap, nstate, arg));
 }
 

@@ -13,7 +13,7 @@
  * card's path, bus:0:0 on the SIM that is the parent of the SDIO
  * bridge.  Nothing here touches the controller driver directly.
  *
- * The read (cywfmSdiobCamGet) ran on the Raspberry Pi 5 (T29b): 1 bit,
+ * The read (cywfmSdiobCamGet) ran on the Raspberry Pi 5: 1 bit,
  * 400000 Hz.  The switch (hw.cywfm.sdiob_bus=1) has not run.
  *
  * High speed (cywfm_hsbus.c): the host's capabilities and highest clock
@@ -22,7 +22,7 @@
  * control high-speed bit follows the timing, not the clock
  * (sdhci.c:2852-2856), and the clock is rounded to the divider
  * (sdhci.c:2774-2777).  Compiled on the Pi 5 against 15.0
- * GENERIC-MMCCAM (T63), not run.
+ * GENERIC-MMCCAM, not run.
  */
 
 #include <sys/param.h>

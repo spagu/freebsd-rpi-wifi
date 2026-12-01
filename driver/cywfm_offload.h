@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: between the two kernel files of the station offloads (T61):
+ * cywfm: between the two kernel files of the station offloads:
  * cywfm_offload.c decides what is wanted (tunables, vap state,
  * addresses of the interface), cywfm_offloadfw.c brings the firmware
  * there with the plans of cywfm_wlofl.c.

@@ -349,7 +349,7 @@ cywfmWlResultName(enum cywfmWlResult result)
 	}
 }
 
-/* A start that waits for hostapd, no refusal (T74). */
+/* A start that waits for hostapd, no refusal. */
 bool
 cywfmWlResultWaits(enum cywfmWlResult result)
 {

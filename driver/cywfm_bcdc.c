@@ -92,7 +92,7 @@ putLe16(uint8_t *p, uint16_t v)
 /*
  * Write a command into buf: header, dataLen bytes of data, zeros up to
  * the announced buffer length msgLen (room for the answer), for firmware
- * interface ifIdx (0: the primary, as every command before T54; at most
+ * interface ifIdx (0: the primary, as every command before multi-vap; at most
  * CYWFM_BCDC_IF_MAX), status 0.  A buffer longer than a command carries
  * (CYWFM_BCDC_TX_MAX) goes out cut there, its length field unchanged;
  * the data itself must fit.  *outLen is the number of bytes to send.

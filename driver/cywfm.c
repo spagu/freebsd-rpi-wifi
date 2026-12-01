@@ -75,7 +75,7 @@
 #include "cywfm_start.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_VERSION		"0.22.8-t85"
+#define	CYWFM_VERSION		"0.22.9-t86"
 #define	CYWFM_STAGE_LEN		32
 
 MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");
@@ -83,7 +83,7 @@ MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");
 struct cywfmSoftc cywfmSc;
 
 /*
- * The gate of the entry points from outside the bring-up (T29i): the
+ * The gate of the entry points from outside the bring-up: the
  * lifetime of the locks cywfmInit() creates, under a lock that lives as
  * long as the module image (set up before any SYSINIT of the module
  * that can attach, gone after its sysctls).  Handlers hold it shared
@@ -175,7 +175,7 @@ cywfmStageName(void)
 
 /*
  * From any thread: on, the running bring-up ends at its next completed
- * stage; off before the next cywfmStart().  Bus "sdiob" detach (T29d).
+ * stage; off before the next cywfmStart().  Bus "sdiob" detach.
  */
 void
 cywfmStageCancel(bool on)
@@ -297,7 +297,7 @@ cywfmFirmwareTalk(struct cywfmSoftc *sc)
 		return (false);
 	if (cywfmWlAttach(sc) != 0)
 		return (false);
-	/* T43c diagnostic, off by default: start settings of others. */
+	/* Join diagnostic, off by default: start settings of others. */
 	if (cywfmJoinDiagInit(sc))
 		cywfmAssocInfraDone();
 	(void)cywfmStageDone("net80211");
@@ -443,7 +443,7 @@ cywfmStop(struct cywfmSoftc *sc)
 	 * Events first, so that no handler reaches net80211 any more;
 	 * net80211 next, while the poll thread still carries the commands
 	 * its detach sends; the poll thread last.  Before all of them the
-	 * monitor probe sends SET_MONITOR 0 if it is armed (T64c).
+	 * monitor probe sends SET_MONITOR 0 if it is armed.
 	 */
 	cywfmMonStop(sc);
 	cywfmEvStop(sc);
@@ -478,4 +478,4 @@ MODULE_DEPEND(cywfm, wlan, 1, 1, 1);
 /* net80211 of 15.0 does not load cipher modules on demand. */
 MODULE_DEPEND(cywfm, wlan_ccmp, 1, 1, 1);
 MODULE_DEPEND(cywfm, wlan_tkip, 1, 1, 1);
-MODULE_DEPEND(cywfm, wlan_wep, 1, 1, 1);	/* static WEP keys (T40) */
+MODULE_DEPEND(cywfm, wlan_wep, 1, 1, 1);	/* static WEP keys */

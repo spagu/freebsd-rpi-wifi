@@ -7,7 +7,7 @@
 /*
  * cywfm: the way to the chip.  Everything above this file reaches the
  * chip through cywfmRwDirect() (CMD52) and cywfmRwExtended() (CMD53),
- * on function 2 also cywfmRwBlocks() (CMD53 in block mode, T57b);
+ * on function 2 also cywfmRwBlocks() (CMD53 in block mode);
  * what carries them is one set of bus operations (struct cywfmBusOps in
  * cywfm_var.h), chosen by the build:
  *

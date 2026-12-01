@@ -5,7 +5,7 @@
  */
 
 /*
- * cywfm: regulatory domain (iteration 11, T20).
+ * cywfm: regulatory domain (iteration 11).
  *
  * The firmware limits channels and transmit power by country, from the
  * regulatory blob loaded at bring-up (clmload).  The country reaches it
@@ -14,13 +14,13 @@
  *  - hw.cywfm.country, a two-letter code set before kldload, is sent
  *    when net80211 attaches, before the channel list is read, so the
  *    list is the one of that country;
- *  - net80211's regdomain is claimed before ieee80211_ifattach() (T80,
- *    rules and sources in cywfm_wlcc.h): the tunable's letters, else
+ *  - net80211's regdomain is claimed before ieee80211_ifattach() (rules
+ *    and sources in cywfm_wlcc.h): the tunable's letters, else
  *    the firmware's own country when net80211 has a number for it.
  *    ifconfig(8) then sends no default regdomain (FCC, US) when it
  *    creates wlan0, so the first create after a load leaves the table
  *    the firmware gave at attach alone; a firmware code without a
- *    number (XX, 00, ...) claims nothing, as before T80;
+ *    number (XX, 00, ...) claims nothing, as before the country claim;
  *  - `ifconfig wlan0 country XX` reaches ic_setregdomain, which holds
  *    the com lock: it only records the code and hands the work to a
  *    task, which sends it, reads the channel list again and makes it
@@ -28,7 +28,7 @@
  *    ifconfig(8) computed from the previous country is replaced.  The
  *    ioctl handler of wlanN waits for that task (cywfmKeysIoctl(), no
  *    lock held there), so the request returns to userland only after
- *    the table is final (T79).
+ *    the table is final.
  *    The regulatory power limits of that table (regdomain.xml, one per
  *    channel, never 0) are kept by frequency and given to the new
  *    table (cywfmCountryRegPower()), so `ifconfig wlan0' shows the

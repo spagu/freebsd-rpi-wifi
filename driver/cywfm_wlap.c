@@ -151,7 +151,7 @@ cywfmWlApJoinKindName(enum cywfmWlApJoinKind sec)
 
 /*
  * The 20 MHz channels of a 5 GHz start: the firmware's marks.  No range
- * rule of the driver's (T53 review): admission is what the firmware
+ * rule of the driver's (wide channels review): admission is what the firmware
  * lists; only a number past the marks table is refused.
  */
 static enum cywfmWlResult

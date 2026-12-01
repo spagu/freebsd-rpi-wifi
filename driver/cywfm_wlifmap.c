@@ -6,7 +6,7 @@
 
 /*
  * The map between the driver's interface slots and the firmware's
- * interface and bsscfg indexes (T54, docs/multi-vap.md section 3.1);
+ * interface and bsscfg indexes (docs/multi-vap.md section 3.1);
  * see cywfm_wlif.h.  No locking here: the caller holds the lock of the
  * map it passes (sc->txMtx in the driver).
  */
@@ -81,7 +81,7 @@ cywfmWlIfMapByBss(const struct cywfmWlIfMap *map, unsigned int bssIdx)
 
 /*
  * An interface_remove may name these indexes: neither is the primary's
- * (0) and both fit the BCDC header and the bsscfg prefix (T54 review).
+ * (0) and both fit the BCDC header and the bsscfg prefix (multi-vap review).
  */
 bool
 cywfmWlIfRemovable(unsigned int ifIdx, unsigned int bssIdx)

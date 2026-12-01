@@ -5,7 +5,7 @@
  */
 
 /*
- * Offload plans of a running station (T61); layouts and order in
+ * Offload plans of a running station; layouts and order in
  * cywfm_wlofl.h and docs/fw-offloads.md.
  */
 
@@ -285,7 +285,7 @@ cywfmWlKeepAliveMs(int tunable)
 }
 
 /*
- * May the station offloads run now (T61b)?  Only for a station in RUN,
+ * May the station offloads run now?  Only for a station in RUN,
  * not while an access point's BSS owns arp_ol, arpoe and ndoe
  * (cywfm_wlapcfg.c writes them at its start and stop), not while the
  * interface is promiscuous (the host wants every frame).  Checked in

@@ -6,7 +6,7 @@
 
 /*
  * cywfm: the interface entries and their state (iteration 8; one entry
- * per firmware interface since T54, docs/multi-vap.md section 3.1).
+ * per firmware interface since multi-vap, docs/multi-vap.md section 3.1).
  *
  * sc->ifs[] holds one entry ("slot") per firmware interface the driver
  * uses: slot 0 (CYWFM_IF_PRIMARY) is the primary interface, firmware
@@ -99,10 +99,10 @@ cywfmIfSlotLocked(struct cywfmSoftc *sc, const struct ieee80211vap *vap)
 }
 
 /*
- * Where commands for vap go (T54, docs/multi-vap.md 1.3): its slot, the
+ * Where commands for vap go (docs/multi-vap.md 1.3): its slot, the
  * firmware interface for the BCDC header and the bsscfg of prefixed
  * variables; slot 0 has interface 0 and the plain names, the bytes of
- * before T54.  A vap without a slot is the primary's unless its record
+ * before multi-vap.  A vap without a slot is the primary's unless its record
  * says second (being created, or being detached after its slot was
  * cleared: its key deletes must not reach the station's bsscfg 0); it
  * then takes slot 1's indexes while they are mapped.  False: drop the
@@ -223,7 +223,7 @@ cywfmIfPortOpen(struct cywfmSoftc *sc, u_int slot)
 
 /*
  * Slot leaves RUN for the host although its vap stays (an access point
- * whose BSS was stopped under it, T54): nothing passes, its queue is
+ * whose BSS was stopped under it): nothing passes, its queue is
  * flushed.
  */
 void
