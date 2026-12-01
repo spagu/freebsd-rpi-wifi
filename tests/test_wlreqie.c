@@ -13,7 +13,8 @@
  * elements, RSN element at 36, capabilities 0x000c), whose SSID makes a
  * walk from offset 4 parse to the end; the element with and without the
  * capabilities field, with a PMKID list, cut, malformed; the WPA vendor
- * element; open and WEP joins (nothing given); every kind's name.
+ * element; open and WEP joins (nothing given); every kind's name; the
+ * "wpa_cap" a join sets with hw.cywfm.join_wpa_cap.
  */
 
 #include <stdio.h>
@@ -370,6 +371,45 @@ testNames(void)
 	CHECK(strcmp(cywfmWlReqIeName((enum cywfmWlReqIe)99), "?") == 0);
 }
 
+/*
+ * The "wpa_cap" of a join (hw.cywfm.join_wpa_cap): the capabilities of
+ * wpa_supplicant's RSN element, 0 without the field; nothing for a WPA
+ * vendor element, an open or WEP join (no element) or an element that
+ * does not parse.
+ */
+static void
+testJoinWpaCap(void)
+{
+	uint8_t el[sizeof(rsnGiven)];
+	uint32_t cap;
+
+	cap = 7;
+	CHECK(cywfmWlJoinWpaCap(rsnGiven, sizeof(rsnGiven), &cap) && cap == 0);
+	memcpy(el, rsnGiven, sizeof(el));
+	el[20] = 0x0c;
+	el[21] = 0x80;
+	CHECK(cywfmWlJoinWpaCap(el, sizeof(el), &cap) && cap == 0x800c);
+	/* No capabilities field: the default of 802.11-2020, 0. */
+	el[1] = 18;
+	cap = 7;
+	CHECK(cywfmWlJoinWpaCap(el, 20, &cap) && cap == 0);
+	el[1] = 2;
+	cap = 7;
+	CHECK(cywfmWlJoinWpaCap(el, 4, &cap) && cap == 0);
+	/* Nothing sent. */
+	cap = 7;
+	CHECK(!cywfmWlJoinWpaCap(wpaGiven, sizeof(wpaGiven), &cap) &&
+	    cap == 0);
+	cap = 7;
+	CHECK(!cywfmWlJoinWpaCap(rsnGiven, 0, &cap) && cap == 0);
+	cap = 7;
+	CHECK(!cywfmWlJoinWpaCap(shortRsnEl, sizeof(shortRsnEl), &cap) &&
+	    cap == 0);
+	memcpy(el, rsnGiven, sizeof(el));
+	el[1] = 19;			/* the capabilities cut in half */
+	CHECK(!cywfmWlJoinWpaCap(el, 21, &cap) && cap == 0);
+}
+
 int
 main(void)
 {
@@ -379,6 +419,7 @@ main(void)
 	testMeasured();
 	testCompare();
 	testNames();
+	testJoinWpaCap();
 	if (failures != 0) {
 		printf("test_wlreqie: %d failures\n", failures);
 		return (1);

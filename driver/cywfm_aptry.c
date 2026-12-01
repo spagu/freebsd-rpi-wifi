@@ -52,6 +52,13 @@
  *   bring the checks back: no loop.  Left open: an up whose thread
  *   stays preempted between IFF_UP and its ioctl for longer than the
  *   delay is started twice (an extra SCAN, counted as a retry).
+ *   T79b: the give-up task that leaves the vap alone (a later attempt, a
+ *   start or stop since, a transition queued) queues the first check
+ *   too, and the checks also take a vap in RUN with no BSS and
+ *   IFF_DRV_RUNNING clear: started with IFF_UP, else moved to INIT.  Both
+ *   checks look only at a settled vap (iv_nstate_n 0, iv_nstate equal to
+ *   iv_state: no transition queued, none half done with the com lock
+ *   dropped).
  *
  * Unverified [U]: whether the firmware reports a failed SET_SSID for the
  * stop's empty SSID.  One handled before the next start sent its own
@@ -67,7 +74,8 @@
  * cancels and drains the second check after it cleared the slot
  * (cywfmApRetryCancel()); the detach drains it.  Every shared value is
  * an atomic.
- * Compiled, never run on a board; the retry checks (T79) not compiled.
+ * The retry checks of T79 ran on the Pi 4; the T79b changes are not
+ * compiled.
  */
 
 #include <sys/param.h>
@@ -136,25 +144,43 @@ cywfmApGiveUpQueue(void)
  * The give-up task: only while no later attempt, start or stop, and the
  * vap sits in RUN with no transition queued behind it; check and INIT
  * under the com lock, so no transition slips in between (T46b).
+ * Otherwise it queues the retry check (T79b): a RUN queued behind the
+ * refused start is RUN to RUN, which sends nothing, and leaves the vap
+ * in RUN with no BSS (Zero 2 W, 0.22.3-t79); a vap so left is named in
+ * one line.
  */
 static void
 cywfmApGiveUpRun(void *arg, int pending __unused)
 {
 	struct cywfmSoftc *sc = arg;
 	struct ieee80211vap *vap;
+	const char *why;
+	u_int gen;
 	bool up;
 
 	vap = cywfmWlVapHoldAp(sc);	/* T54: slot 0 or 1 */
 	if (vap == NULL || vap->iv_opmode != IEEE80211_M_HOSTAP)
 		goto out;
 	IEEE80211_LOCK(vap->iv_ic);
-	if (atomic_load_acq_int(&cywfmApTryNo) ==
-	    atomic_load_acq_int(&cywfmApGiveUpTry) &&
-	    cywfmApGen(&up) == atomic_load_acq_int(&cywfmApGiveUpGen) &&
-	    !up && vap->iv_nstate_n == 0 && vap->iv_state == IEEE80211_S_RUN) {
+	gen = cywfmApGen(&up);
+	why = NULL;
+	if (atomic_load_acq_int(&cywfmApTryNo) !=
+	    atomic_load_acq_int(&cywfmApGiveUpTry))
+		why = "a later start attempt";
+	else if (gen != atomic_load_acq_int(&cywfmApGiveUpGen))
+		why = "a start or stop since";
+	else if (vap->iv_nstate_n != 0)
+		why = "a transition queued";
+	if (why == NULL && !up && vap->iv_state == IEEE80211_S_RUN) {
 		printf("cywfm: ap: BSS not started: %s to INIT\n",
 		    if_name(vap->iv_ifp));
 		ieee80211_new_state_locked(vap, IEEE80211_S_INIT, -1);
+	} else {
+		/* T79b: a vap left in RUN with no BSS is the check's. */
+		if (why != NULL && vap->iv_state == IEEE80211_S_RUN && !up)
+			printf("cywfm: ap: give-up of %s skipped: %s; the vap "
+			    "stays in RUN\n", if_name(vap->iv_ifp), why);
+		cywfmApRetryQueue(vap->iv_ic);
 	}
 	IEEE80211_UNLOCK(vap->iv_ic);
 out:
@@ -165,8 +191,10 @@ out:
  * A retry check (design 1.6); second: the late one.  A hostap vap in
  * INIT with nothing queued, IFF_UP set and IFF_DRV_RUNNING clear: the
  * first check arms the second, the second starts the vap as SIOCSIFFLAGS
- * would have.  A vap that is gone (destroy, unload) or suspended by
- * net80211 is left alone.
+ * would have.  T79b: a vap in RUN with nothing queued, no BSS and
+ * IFF_DRV_RUNNING clear: the second starts it with IFF_UP, else asks for
+ * INIT, as the lost down would have.  A vap that is gone (destroy,
+ * unload) or suspended by net80211 is left alone.
  */
 static void
 cywfmApRetryCheck(struct cywfmSoftc *sc, bool second)
@@ -174,6 +202,7 @@ cywfmApRetryCheck(struct cywfmSoftc *sc, bool second)
 	struct cywfmWlApRetry r;
 	struct ieee80211vap *vap;
 	struct ieee80211com *ic;
+	bool settled;
 
 	memset(&r, 0, sizeof(r));
 	r.second = second;
@@ -183,7 +212,11 @@ cywfmApRetryCheck(struct cywfmSoftc *sc, bool second)
 		goto out;
 	ic = vap->iv_ic;
 	IEEE80211_LOCK(ic);
-	r.init = vap->iv_state == IEEE80211_S_INIT && vap->iv_nstate_n == 0;
+	/* Nothing queued, none in hand (newstate_cb() set iv_nstate). */
+	settled = vap->iv_nstate_n == 0 && vap->iv_nstate == vap->iv_state;
+	r.init = settled && vap->iv_state == IEEE80211_S_INIT;
+	r.run = settled && vap->iv_state == IEEE80211_S_RUN;
+	(void)cywfmApGen(&r.bssUp);
 	r.adminUp = (if_getflags(vap->iv_ifp) & IFF_UP) != 0;
 	r.running = (if_getdrvflags(vap->iv_ifp) & IFF_DRV_RUNNING) != 0;
 	r.resume = (vap->iv_flags_ext & IEEE80211_FEXT_RESUME) != 0;
@@ -195,9 +228,14 @@ cywfmApRetryCheck(struct cywfmSoftc *sc, bool second)
 	case CYWFM_WL_APRETRY_START:
 		atomic_add_int(&cywfmApUpRetries, 1);
 		printf("cywfm: ap: %s is up but net80211 dropped its start "
-		    "(the vap was not in INIT): started again from INIT\n",
-		    if_name(vap->iv_ifp));
+		    "(the vap was not in INIT): started again from %s\n",
+		    if_name(vap->iv_ifp), r.run ? "RUN" : "INIT");
 		ieee80211_start_locked(vap);
+		break;
+	case CYWFM_WL_APRETRY_INIT:
+		printf("cywfm: ap: %s is down, in RUN with no BSS: to INIT\n",
+		    if_name(vap->iv_ifp));
+		ieee80211_new_state_locked(vap, IEEE80211_S_INIT, -1);
 		break;
 	case CYWFM_WL_APRETRY_NONE:
 		break;

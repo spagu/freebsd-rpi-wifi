@@ -55,6 +55,13 @@
  * the access point).  A WEP join without a transmit key is refused
  * before any command.  Not compiled and not run on a board.
  *
+ * With hw.cywfm.join_wpa_cap 1 (default 0) a WPA2 join sets the
+ * firmware's "wpa_cap" to the RSN capabilities of wpa_supplicant's
+ * element before "wpaie" (cywfmAssocWpaCap(); an experiment against the
+ * 0x000c of the first request after a load, cywfm_wlreqie.h).  Stop
+ * undoes nothing: the firmware is loaded again with the module, and
+ * every join sets the variable again.  Not compiled.
+ *
  * The SSID and the BSSID are logged only with hw.cywfm.debug; keys never.
  */
 
@@ -121,6 +128,11 @@ static u_int cywfmJoinIeDiffers;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_differs, CTLFLAG_RD,
     &cywfmJoinIeDiffers, 0,
     "Joins whose request carried another RSN/WPA element than the one given");
+/* Experiment: "wpa_cap" from the RSN element (cywfm_wlreqie.h). */
+static int cywfmJoinWpaCap;
+SYSCTL_INT(_hw_cywfm, OID_AUTO, join_wpa_cap, CTLFLAG_RWTUN,
+    &cywfmJoinWpaCap, 0,
+    "1: a WPA2 join sets wpa_cap to the RSN capabilities of its element");
 /* Only the event task writes it. */
 static u_int cywfmJoinUnsolicited;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_unsolicited, CTLFLAG_RD,
@@ -150,6 +162,7 @@ static bool cywfmInfraSet;		/* DOWN, infra, UP done since attach */
  */
 static uint8_t cywfmJoinIe[CYWFM_WL_IE_MAX];
 static size_t cywfmJoinIeLen;
+static bool cywfmJoinWpaCapSaid;	/* a refused wpa_cap was logged */
 
 static const char *const cywfmSecName[] = {
 	[CYWFM_WL_SEC_OPEN] = "open",
@@ -185,6 +198,33 @@ cywfmAssocCopy(struct ieee80211vap *vap, struct cywfmAssocReq *r)
 		r->ieLen = MIN(ie->ie_len, sizeof(r->ie));
 		memcpy(r->ie, ie->ie_data, r->ieLen);
 	}
+}
+
+/*
+ * hw.cywfm.join_wpa_cap 1 (experiment, cywfm_wlreqie.h): "wpa_cap" from
+ * the RSN capabilities of wpa_supplicant's element, before "wpaie".
+ * Nothing for a WPA1, open or WEP join.  A refusal is logged once per
+ * load and the join goes on; nothing is restored afterwards, as the next
+ * join sets it again.  May sleep.
+ */
+static void
+cywfmAssocWpaCap(struct cywfmSoftc *sc, const uint8_t *ie, size_t ieLen)
+{
+	uint32_t cap;
+	int error;
+
+	if (!cywfmWlJoinWpaCap(ie, ieLen, &cap))
+		return;
+	error = cywfmVarSetInt(sc, "wpa_cap", cap);
+	if (error == 0) {
+		printf("cywfm: join: wpa_cap 0x%04x set\n", cap);
+		return;
+	}
+	if (cywfmJoinWpaCapSaid)
+		return;
+	cywfmJoinWpaCapSaid = true;
+	printf("cywfm: join: wpa_cap 0x%04x refused, errno %d; the join goes "
+	    "on (logged once)\n", cap, error);
 }
 
 /* The join itself; may sleep. */
@@ -274,6 +314,8 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	/* After wpa_auth and wsec, as OpenBSD bwfm(4) sends it. */
 	if (error == 0 && cywfmMfp != 0)
 		error = cywfmVarSetInt(sc, "mfp", mfp);
+	if (error == 0 && cywfmJoinWpaCap != 0)
+		cywfmAssocWpaCap(sc, r->ie, ieLen);
 	/*
 	 * Every join: the element, or an empty one for an open or WEP
 	 * network, which clears the element of an earlier WPA join (run
@@ -611,6 +653,7 @@ cywfmAssocAttach(struct cywfmSoftc *sc)
 	    cywfmAssocTimedOut, sc);
 	cywfmJoinLast = 0;
 	cywfmJoinIeLen = 0;
+	cywfmJoinWpaCapSaid = false;
 	cywfmInfraSet = false;
 }
 

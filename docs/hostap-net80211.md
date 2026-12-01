@@ -149,7 +149,7 @@ The race does not need the country task. Any delay of the queued SCAN or of the 
 | Input | Start again when |
 | --- | --- |
 | the slot still holds the hostap vap | yes (no destroy, no unload) |
-| `iv_state` INIT, `iv_nstate_n` 0 | yes |
+| `iv_state` INIT, settled: `iv_nstate_n` 0 and `iv_nstate` equal to `iv_state` (no transition queued, none half done) | yes |
 | `IFF_UP` | set |
 | `IFF_DRV_RUNNING` | clear |
 | `IEEE80211_FEXT_RESUME` | clear (net80211 resumes a suspended vap itself) |
@@ -171,7 +171,13 @@ The retry only does what the dropped ioctl would have done. An up whose thread s
 - `ap_up_retry` 1 on 3 fresh loads: first starts 15 of 15, repeat starts 15 of 15, an open BSS after a stop 0 of 30. `ap_up_retries` rose 3 times in all; each `started again` line was followed by exactly one `BSS started`, with no double start.
 - An open access point with `ifconfig wlan0 down` and `up` 20 of 20, the counter unchanged. Destroy and unload right after an up: no hang.
 - `ap_up_retry` 0 (default), section 1.5: first starts 5 of 5, repeat 5 of 5. With 0, 5 of 5 first starts passed, so the Pi 4 run shows no lost start that the retry then repaired; with 1 the retry fired 3 times in 15 first starts, and each time the BSS started once.
-- Not run: the Zero 2 W, a client, the retry against a client's `hostapd` join.
+- Not run: a client, the retry against a client's `hostapd` join.
+
+**Measured on the Zero 2 W** (`0.22.3-t79`, `ap_up_retry` 1, WPA2-PSK, 2 fresh loads of 10 starts) **[R]**: 4 of 20 starts ended with no BSS, always the first and the repeat start of one vap. At the 30 s limit `ifconfig wlan0` showed `UP` without `RUNNING` and `status: running` (the vap in RUN, `ieee80211.c` 2280-2282). `ap_up_retries` stayed 0, `ap_bss_failed` 0, and neither the start nor the stop after it logged `BSS start waits`, `BSS started` or `to INIT`. The kit counts the gate lines only after a stop, so whether the start logged `is not up and running` is not in the log.
+
+**A vap left in RUN** **[S]**, the cause inferred, not proven **[U]**: when two SCANs are queued (the start and a restart by `hostapd`'s element), each `create_ibss` asks for RUN (`ieee80211_node.c` 933). The first RUN meets the gate with the interface not running and queues the give-up task. That task finds the second RUN still queued (`iv_nstate_n` 1) and does nothing. The second RUN is RUN to RUN: the driver sends nothing and the vap stays in RUN. `SIOCSIFFLAGS` then moves this vap neither way: an up needs INIT (`ioctl.c` 3631) and a down needs `IFF_DRV_RUNNING` (3636). So the repeat start on the same vap fails as well. The model in `tests/test_wlapcfg5.c` reproduces this sequence.
+
+**The change** (same tunable; host-tested, not compiled): a give-up task that leaves the vap alone queues the first check, and logs `give-up of wlan0 skipped: <why>; the vap stays in RUN` when the vap is in RUN with no BSS. The checks also take a settled vap in RUN with no BSS and `IFF_DRV_RUNNING` clear. The second check starts it with `ieee80211_start_locked()` when `IFF_UP` is set (`started again from RUN`, one count in `ap_up_retries`), else asks for INIT (`is down, in RUN with no BSS: to INIT`), where the next up starts it. A vap whose BSS runs, a running vap and a resumed one are left alone.
 
 ## 2. Stations
 

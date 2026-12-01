@@ -25,7 +25,8 @@
 #   test_wlkey driver/cywfm_wlkey.c (join, key and disassociation
 #              parameters)
 #   test_wlreqie driver/cywfm_wlreqie.c (T78: the RSN or WPA element of
-#              a station's association request against the one given)
+#              a station's association request against the one given;
+#              the wpa_cap of a join, hw.cywfm.join_wpa_cap)
 #   test_wllink driver/cywfm_wllink.c (country, dBm, rate, power)
 #   test_wlcc  driver/cywfm_wlcc.c (T80: the country claimed in
 #              net80211's regdomain at attach, letters to ISO number)
@@ -45,6 +46,7 @@
 #              move into RUN starts the BSS: ifnet down, security
 #              removed from a running secured BSS); with test_wlapcfg5.c
 #              its retry of an interface-up net80211 dropped (T79)
+#              and of a vap left in RUN with no BSS (T79b)
 #   test_wlaplive driver/cywfm_wlaplive.c (which request on a running BSS
 #              the firmware takes live: hidessid as closednet)
 #   test_fwprobe driver/cywfm_fwprobe.c (the hw.cywfm.fw_get request text)
