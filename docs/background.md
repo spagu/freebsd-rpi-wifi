@@ -14,7 +14,7 @@ FreeBSD 15.1-RELEASE ships no driver for the Wi-Fi chip on Raspberry Pi boards: 
 
 ## Kernel
 
-The module runs on the stock GENERIC kernel; that is the route of every tested board. The sources also hold a second bus layer for kernels built with `options MMCCAM`, which have an SDIO bus of their own: `make` in `driver/` picks the layer from the running kernel (`CYWFM_BUS=mmcbr` or `sdiob`), and `sysctl hw.cywfm.bus` names it. That layer was first compiled and run on the Raspberry Pi 5: it attaches and reads the chip ID, and the full bring-up has not completed on it yet ([docs/pi5.md](pi5.md)); the Pi 5 itself runs on the GENERIC route. What each stack gives the driver, measured or read from sources: [docs/kernel-stacks.md](kernel-stacks.md).
+The module runs on the stock GENERIC kernel; that is the route of every tested board. The sources also hold a second bus layer for kernels built with `options MMCCAM`, which have an SDIO bus of their own: `make` in `driver/` picks the layer from the running kernel (`CYWFM_BUS=mmcbr` or `sdiob`), and `sysctl hw.cywfm.bus` names it. That layer was first compiled and run on the Raspberry Pi 5: it attaches and reads the chip ID, and the full bring-up has not completed on it ([docs/pi5.md](pi5.md)); the Pi 5 itself runs on the GENERIC route. What each stack gives the driver, measured or read from sources: [docs/kernel-stacks.md](kernel-stacks.md).
 
 ## Tested boards
 

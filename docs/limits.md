@@ -7,7 +7,7 @@ What the module cannot do, what is not written and what has not passed on a boar
 - **WPA3-SAE:** FreeBSD has no SAE for this kind of driver ([net80211-design.md](net80211-design.md), section 9).
 - **P2P (Wi-Fi Direct):** FreeBSD has no interface for it ([p2p.md](p2p.md)).
 - **Scheduled scans and wake on wireless:** not available on FreeBSD on these boards ([fw-offloads.md](fw-offloads.md)).
-- **Kernels with `options MMCCAM`:** the second bus layer does not start the firmware yet ([pi5.md](pi5.md)).
+- **Kernels with `options MMCCAM`:** the second bus layer does not start the firmware ([pi5.md](pi5.md)).
 - **5 GHz on the Zero 2 W:** the chip has no 5 GHz radio.
 - **Monitor interface:** `tcpdump` needs `-y IEEE802_11_RADIO`; 40 and 80 MHz need `hw.cywfm.ap_wide`, and on the Zero 2 W frames come without FCS and duration ([monitor-mode.md](monitor-mode.md)).
 - **Pi 4, data held by the firmware:** rare at 2.4 GHz; the module rejoins after `hw.cywfm.fc_stall_ms` ([net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard)).

@@ -1,6 +1,6 @@
 # Boards and Wi-Fi chips
 
-Which Raspberry Pi boards carry which Wi-Fi chip, and on which of them `cywfm` has been run. One row counts as tested only with a run on that board; everything else is open. Features and run keys are in [test-matrix.md](test-matrix.md). The driver was tested on FreeBSD 15.0 earlier; current work and testing are on 15.1, on all three boards. The Pi 5 runs below were made on 15.0, before that board moved to 15.1.
+Which Raspberry Pi boards carry which Wi-Fi chip, and on which of them `cywfm` has been run. One row counts as tested only with a run on that board; everything else is open. Features and run keys are in [test-matrix.md](test-matrix.md). The driver is built and tested on FreeBSD 15.1, on all three boards; it was tested on 15.0 earlier. The Pi 5 sections below record runs made on 15.0.
 
 On every board the chip is wired to the SoC over SDIO. "Kernel" is the kernel configuration the module runs on: GENERIC means the stock kernel, with no rebuild and no patch.
 

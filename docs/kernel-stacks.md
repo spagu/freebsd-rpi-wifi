@@ -2,9 +2,9 @@
 
 FreeBSD has two MMC stacks, and a kernel contains one of them: the classic stack (`device mmc`, in GENERIC) or the CAM-based one (`options MMCCAM`, in `GENERIC-MMCCAM`). Only the second has an SDIO bus. They cannot be in one kernel ([findings.md](findings.md), section 1), so the choice between them is a choice of kernel, made before the module is built.
 
-`cywfm` runs on GENERIC. A second bus layer for MMCCAM kernels is in the sources (`driver/cywfm_sdiob.c`, chosen at build time with `CYWFM_BUS`). It was compiled and run on the Raspberry Pi 5 under a `GENERIC-MMCCAM` kernel built on the board: attach, card identification and the chip ID work; the full bring-up has not completed on that route ([pi5.md](pi5.md)). Both boots that went past the chip ID (one with all stages, one with `chipid` then `cores`) stopped the board without a trace on the test host; the stage and the operation are not known yet.
+`cywfm` runs on GENERIC. A second bus layer for MMCCAM kernels is in the sources (`driver/cywfm_sdiob.c`, chosen at build time with `CYWFM_BUS`). It was compiled and run on the Raspberry Pi 5 under a `GENERIC-MMCCAM` kernel built on the board: attach, card identification and the chip ID work; the full bring-up has not completed on that route ([pi5.md](pi5.md)). Both boots that went past the chip ID (one with all stages, one with `chipid` then `cores`) stopped the board without a trace on the test host; the stage and the operation are not known.
 
-Each row says where the statement comes from: **measured** on the Pi 4 Model B with this module (GENERIC column) or on the Pi 5 (MMCCAM column, marked "Pi 5"), **sources** (read in `releng/15.0`, not run), or **not tried**.
+Each row says where the statement comes from: **measured** on the Pi 4 Model B with this module (GENERIC column) or on the Pi 5 (MMCCAM column, marked "Pi 5"), **sources** (read in `releng/15.0`, not run; the bus files involved are identical in 15.1, [findings.md](findings.md)), or **not tried**.
 
 ## Side by side
 

@@ -98,7 +98,7 @@ State at the moment of the loss (dump taken 1 s after the writer stopped, and ag
 - No interrupt at all on `gic0,s126` (both controllers) or on `bcm_dma0` during that second.
 - `fsync` asleep in `bufobj_wwait`, the `mmcsd0` thread in `mmcreq`, `syslogd` in `getbuf`.
 
-How that state comes about, read from the 15.0 sources:
+How that state comes about, read in the source (`sdhci.c` and `bcm2835_sdhci.c` are identical in 15.0 and 15.1, [findings.md](findings.md)):
 
 - `vmstat -i` lists `gic0,s126` as `++`: the Arasan (`sdhci_bcm0`) and EMMC2 (`sdhci_bcm1`) handlers share one interrupt line, and an interrupt of either runs both handlers.
 - During a DMA transfer `bcm2835_sdhci.c` masks the data interrupts (buffer ready, data end) in the signal enable register only; the status bits keep latching (`bcm_sdhci_start_dma_seg`).

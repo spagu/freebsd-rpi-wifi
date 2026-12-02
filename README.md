@@ -38,9 +38,9 @@ Every board runs the stock GENERIC kernel; the Pi 5 starts through UEFI firmware
 
 ## FreeBSD versions
 
-Current work and testing are on FreeBSD 15.1-RELEASE, on all three boards. The driver was also tested on 15.0 earlier. 15.2 and 16-CURRENT are not tried yet.
+The driver is built and tested on FreeBSD 15.1-RELEASE, on all three boards. It was also tested on 15.0 earlier. Other releases are untested.
 
-The module in [release/](release/README.md) is built on 15.1. On other versions build it on the board. Every feature against every board: [docs/test-matrix.md](docs/test-matrix.md).
+The module in [release/](release/README.md) is built on 15.1. On another release, build it on the board against that release's kernel sources ([why](release/README.md#which-kernels-a-module-loads-on)). Every feature against every board: [docs/test-matrix.md](docs/test-matrix.md).
 
 ## Install
 
@@ -121,7 +121,7 @@ Tunables and counters: [docs/sysctl.md](docs/sysctl.md).
 
 ## Test your board
 
-Three boards and two releases are tested. Yours can be the next row. A failed run is as useful as a good one.
+Three boards are tested. Yours can be the next row. A failed run is as useful as a good one.
 
 ```
 sh tools/board-report.sh -d dump.txt > report.md    # reads the board's description, changes nothing
