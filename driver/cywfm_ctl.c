@@ -87,6 +87,18 @@ cywfmCtlOpen(const struct cywfmSoftc *sc)
 	return (sc->pollTd != NULL && !sc->pollStop && !sc->pollEnding);
 }
 
+/* As cywfmCtlOpen(), for a caller that holds no lock. */
+bool
+cywfmCtlReady(struct cywfmSoftc *sc)
+{
+	bool open;
+
+	mtx_lock(&sc->pollMtx);
+	open = cywfmCtlOpen(sc);
+	mtx_unlock(&sc->pollMtx);
+	return (open);
+}
+
 /* From the poll thread: a frame on the control channel. */
 void
 cywfmCtlAnswer(struct cywfmSoftc *sc, const uint8_t *buf, size_t len)

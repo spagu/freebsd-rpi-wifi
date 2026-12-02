@@ -670,6 +670,7 @@ void	cywfmCtlAnswer(struct cywfmSoftc *sc, const uint8_t *buf, size_t len);
 int	cywfmCtlCallIf(struct cywfmSoftc *sc, uint8_t ifIdx, uint32_t cmd,
 	    bool set, const uint8_t *data, size_t dataLen, size_t msgLen,
 	    uint8_t *out, size_t outSize, size_t *outLen, int32_t *status);
+bool	cywfmCtlReady(struct cywfmSoftc *sc);
 int	cywfmCtlCall(struct cywfmSoftc *sc, uint32_t cmd, bool set,
 	    const uint8_t *data, size_t dataLen, size_t msgLen, uint8_t *out,
 	    size_t outSize, size_t *outLen, int32_t *status);

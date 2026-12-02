@@ -35,14 +35,10 @@ static int
 cywfmBtcGet(struct cywfmSoftc *sc, int *value)
 {
 	uint32_t mode;
-	bool up;
 	int error;
 
-	mtx_lock(&sc->pollMtx);
-	up = sc->pollTd != NULL && !sc->pollStop && !sc->pollEnding;
-	mtx_unlock(&sc->pollMtx);
 	*value = -1;
-	if (!up)
+	if (!cywfmCtlReady(sc))
 		return (ENXIO);
 	error = cywfmVarGetInt(sc, "btc_mode", &mode);
 	if (error == 0)
@@ -78,10 +74,11 @@ cywfmSysctlBtcMode(SYSCTL_HANDLER_ARGS)
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_PROC(_hw_cywfm, OID_AUTO, btc_mode,
     CTLTYPE_INT | CTLFLAG_RD | CTLFLAG_MPSAFE | CTLFLAG_SKIP, NULL, 0,
-    cywfmSysctlBtcMode, "I", "Bluetooth coexistence mode the firmware holds, read from it at "
+    cywfmSysctlBtcMode, "I",
+    "Bluetooth coexistence mode the firmware holds, read from it at "
     "each call, -1 if it did not answer");
 
-/* Read "btc_mode" at load, log it and keep it for the sysctl. */
+/* Read "btc_mode" at load and log it. */
 void
 cywfmBtcRead(struct cywfmSoftc *sc)
 {
