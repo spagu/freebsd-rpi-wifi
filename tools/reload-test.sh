@@ -32,9 +32,12 @@
 # hw.cywfm.unload_reset.  The module's lines of each cycle (from
 # /var/log/messages, which keeps what the kernel's message buffer loses
 # when it wraps) go into the log, MAC addresses masked.  The run ends, also when a cycle fails,
-# with the module loaded and the network of rc.conf started, and the
-# board restarts when that gets no address: a run over the Wi-Fi it
-# tests can go detached (daemon -f) and the board comes back.
+# with the module loaded and the network of rc.conf started.  The script
+# waits up to CYWFM_NET_WAIT seconds (default 120; a first join has taken
+# 45 s) for an address on wlan0.  When none comes it logs what it waited
+# for and exits 1; it does not restart the board.  CYWFM_NET_REBOOT=1
+# (default off) restarts the board then, for a board that has a console
+# and an owner who accepts it; a Pi 5 must not be restarted by a script.
 #
 # Every cycle also logs one "join-summary:" line: start, module version,
 # result of the first join, attempts, attempt and time of the first
@@ -51,8 +54,8 @@
 # cycle and on INT, TERM or HUP, as the board started it: wlan0 and the
 # test module are removed, the kenv values are put back
 # (tools/kenv-keep.sh), /boot/modules/cywfm.ko is loaded and the network
-# of rc.conf is started, the way CYWFM_NET=1 does it (the board restarts
-# when it gets no address).  Without it a run ends with the test module
+# of rc.conf is started, the way CYWFM_NET=1 does it (the wait and the
+# CYWFM_NET_REBOOT option are the same).  Without it a run ends with the test module
 # loaded only under CYWFM_NET=1.  The kenv values go back before the
 # boot module is loaded, so it starts with what loader.conf gives it.
 #
@@ -89,7 +92,7 @@
 #
 # usage: [CYWFM_SYNC=0] [CYWFM_DEBUG=0] [CYWFM_RESTORE_BOOT=1] [CYWFM_STAGE=s] [CYWFM_STOP_AFTER=s]
 #        [CYWFM_SCAN=1 [CYWFM_COUNTRY=XX]]
-#        [CYWFM_NET=1 [CYWFM_HOLD=s] [CYWFM_PINGS=n [CYWFM_PRELOAD=n]]
+#        [CYWFM_NET=1 [CYWFM_NET_WAIT=s] [CYWFM_NET_REBOOT=1] [CYWFM_HOLD=s] [CYWFM_PINGS=n [CYWFM_PRELOAD=n]]
 #        [CYWFM_UNLOAD_RESET=n] [CYWFM_FW_VARS="a b"]]
 #        [CYWFM_CARD_INTR=n] [CYWFM_F2_BLOCK=n] [CYWFM_BUS_HS=n]
 #        [CYWFM_TCP=host [CYWFM_TCP_SECS=s]] [CYWFM_GATE=1]
@@ -102,6 +105,8 @@ want=${CYWFM_STAGE:-chipid}
 fwVars=${CYWFM_FW_VARS:-isup mpc pm chanspec bcmerror counters/x}
 gate=${CYWFM_GATE:-0}
 restoreBoot=${CYWFM_RESTORE_BOOT:-0}
+netWait=${CYWFM_NET_WAIT:-120}
+netReboot=${CYWFM_NET_REBOOT:-0}
 bootModule=/boot/modules/cywfm.ko
 tcpHost=${CYWFM_TCP:-}
 if [ "$gate" = 1 ]; then
@@ -120,6 +125,11 @@ loadsPassed=0
 tcpBad=0
 
 # Refusals come before the log is touched and before the first load.
+case $netWait in
+''|*[!0-9]*)
+	echo "reload-test: CYWFM_NET_WAIT must be a number of seconds, got '$netWait'" >&2
+	exit 2 ;;
+esac
 if [ "$gate" = 1 ] && [ -z "$tcpHost" ]; then
 	echo "reload-test: CYWFM_GATE=1 needs CYWFM_TCP=<iperf3 server>" >&2
 	exit 2
@@ -273,7 +283,7 @@ silentDiag() {
 netCycle() {
 	service netif start wlan0 >/dev/null 2>&1
 	t=0
-	while [ $t -lt 60 ] && ! hasAddress; do
+	while [ $t -lt "$netWait" ] && ! hasAddress; do
 		sleep 2
 		t=$((t + 2))
 	done
@@ -333,7 +343,9 @@ netCycle() {
 # CYWFM_RESTORE_BOOT=1), else a restart.  Runs once.  With
 # CYWFM_RESTORE_BOOT=1 the test module goes first and the module of
 # /boot/modules is loaded after the kenv values are back; with
-# CYWFM_NET=1 alone the module under test is loaded when none is.
+# CYWFM_NET=1 alone the module under test is loaded when none is.  When no
+# address comes within CYWFM_NET_WAIT seconds it returns 1, and restarts
+# the board only with CYWFM_NET_REBOOT=1.
 netRestore() {
 	[ "$netDone" = 0 ] || return 0
 	netDone=1
@@ -356,15 +368,21 @@ netRestore() {
 	fi
 	hasAddress || service netif start wlan0 >/dev/null 2>&1
 	t=0
-	while [ $t -lt 60 ] && ! hasAddress; do
+	while [ $t -lt "$netWait" ] && ! hasAddress; do
 		sleep 2
 		t=$((t + 2))
 	done
 	if hasAddress; then
 		step "network again after $t s, stage $(sysctl -n hw.cywfm.stage)"
 	else
-		step "no address after $t s, stage $(sysctl -n hw.cywfm.stage): restart"
-		shutdown -r now
+		stageNow=$(sysctl -n hw.cywfm.stage)
+		if [ "$netReboot" = 1 ]; then
+			step "no address on wlan0 after $t s (CYWFM_NET_WAIT=$netWait), stage $stageNow: restart (CYWFM_NET_REBOOT=1)"
+			shutdown -r now
+		else
+			step "no address on wlan0 after $t s (CYWFM_NET_WAIT=$netWait), stage $stageNow: not restarting (CYWFM_NET_REBOOT=1 restarts the board)"
+		fi
+		return 1
 	fi
 }
 
