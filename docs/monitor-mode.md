@@ -2,7 +2,7 @@
 
 Whether `cywfm` can offer monitor mode (`ifconfig wlan0 create wlandev cywfm0 wlanmode monitor`, radiotap frames to `bpf(4)` and `tcpdump`) on the Pi 4, Pi 5 and Zero 2 W chips under FreeBSD 15.1: what the firmware offers, what net80211 expects from a driver, what is missing, and what cannot be done inside the module.
 
-Written from sources and read-only chip answers. Since then:
+The first version of this document was written from sources and read-only chip answers. Later work:
 
 - The diagnostic probe for M3 (section 7) ran on the Zero 2 W (section 7.5), and on no other board.
 - M4 added a monitor interface behind the tunable `hw.cywfm.monitor` (section 8). It ran on the Zero 2 W (`0.22.0-t76`, run zm1). The radiotap change it led to (FCS flag, signal in dBm) ran there too (run zm2, 8.2).
@@ -180,7 +180,7 @@ Facts only:
 - Monitor frames from an SDIO chip need firmware that sets a delivery path and a header format the host can read. Stock firmware of these two chips offers none that was found. A change of firmware is not in scope of this repository and none is proposed.
 - net80211 has everything a driver needs for monitor mode (section 2.3); no kernel change is needed for the host side.
 
-## 4. What could be implemented now
+## 4. What could be implemented
 
 Monitor mode itself is implemented behind `hw.cywfm.monitor` (section 8). The two lesser items of (b) are small and need no firmware support, but neither was asked for and no caller exists, so they stay in this document. If the owner wants either later, the steps are in section 5.
 
@@ -497,7 +497,7 @@ All of these run on the Zero 2 W first (the only board where M3 ran), with the o
 
 Runs (measured, Zero 2 W, FreeBSD 15.1 GENERIC `mmcbr`, no station during the monitor phases): zm1 with `0.22.0-t76`, zm2 with the change of 8.2 and 8.3 under the same version string (`cywfm.ko` SHA-256 `36d194f4...40e3`).
 
-Run on the current module (`0.22.9-t86`, Zero 2 W, `hw.cywfm.monitor` 1, channel 11; measured): `SET_MONITOR` accepted; 800 of 800 requested frames captured in 13 s. ACK of 10 bytes in 128 of 128 and CTS of 10 bytes in 66 of 66, so the frames reach net80211 without the FCS; radiotap flags 0 in 800 of 800 and no `bad-fcs`; a signal in 774 of 800. `mon.ctl14` 262 and `mon.ctl10` 0: these counters count the frames as the chip delivers them, with the FCS, so `ctl10` 0 does not mean a failure. A channel change to 1 and back read back correctly. After the teardown a station join succeeded 1 of 1 and pinged 10 of 10. Not done: mode 3 on this module and repeated create and destroy (one cycle).
+Run on module `0.22.9-t86` (Zero 2 W, `hw.cywfm.monitor` 1, channel 11; measured): `SET_MONITOR` accepted; 800 of 800 requested frames captured in 13 s. ACK of 10 bytes in 128 of 128 and CTS of 10 bytes in 66 of 66, so the frames reach net80211 without the FCS; radiotap flags 0 in 800 of 800 and no `bad-fcs`; a signal in 774 of 800. `mon.ctl14` 262 and `mon.ctl10` 0: these counters count the frames as the chip delivers them, with the FCS, so `ctl10` 0 does not mean a failure. A channel change to 1 and back read back correctly. After the teardown a station join succeeded 1 of 1 and pinged 10 of 10. Not done: mode 3 on this module and repeated create and destroy (one cycle).
 
 - U1: the build
   - Probe: `make` with `CYWFM_BUS=mmcbr` and with `CYWFM_BUS=sdiob`
