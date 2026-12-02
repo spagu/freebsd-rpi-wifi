@@ -1,8 +1,8 @@
 # Test matrix
 
-Every feature of `cywfm` against every board, FreeBSD version and kernel it is tested on. The tree is module version `0.22.11-t88` (README badge). All three boards run FreeBSD 15.1; FreeBSD 15.0 is a legacy system, and what worked on it is at the bottom of this page. Measured: the tree was built on the Pi 4 for `mmcbr` and `sdiob` (15.1-RELEASE-p7), 0 warnings each, and loaded there for `mmcbr` (runs b20 and b21; `sdiob` compiled only). It was built on the Pi 5 against the 15.1 sources, 0 warnings, and run there (run e18, boot only so far). It was not built at this exact version on the Zero 2 W; its newest module there is `0.22.10-t87` (run d27, 0 warnings). The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board and kernel it is tested on. The tree is module version `0.22.11-t88` (README badge). The main tables are for FreeBSD 15.1, RELEASE, arm64: each column is one board on that release, and another release gets its own column or replaces these. FreeBSD 15.0 results are in the legacy section at the bottom. Measured: the tree was built on the Pi 4 for `mmcbr` and `sdiob` (15.1-RELEASE-p7), 0 warnings each, and loaded there for `mmcbr` (runs b20 and b21; `sdiob` compiled only). It was built on the Pi 5 against the 15.1 sources, 0 warnings, and run there (run e18, boot only so far). It was not built at this exact version on the Zero 2 W; its newest module there is `0.22.10-t87` (run d27, 0 warnings). The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
 
-The newest runs:
+Runs behind the tables, by module version:
 
 - b16 and b17, the Pi 4 (`0.22.3-t79`, `0.22.4-t81`): country claim, channel table, access point starts with and without `ap_up_retry`, monitor channel and width, station joins with `join_ie_rejoin` 1 and a matching element.
 - d22, the Zero 2 W as access point and station (`0.22.3-t79`, `0.22.4-t81`): country claim, monitor first channel, `ap_up_retry`.
@@ -11,7 +11,7 @@ The newest runs:
 - b19 and d25 (`0.22.8-t85`): error recovery by injection on the Pi 4 and the Zero 2 W (full series on each), the real trap on the Pi 4, the first load and 20-load reloads with the board defaults, the card interrupt default on the Pi 4, the TCP measurements of the settings on the Zero 2 W.
 - b20 and d27 (`0.22.9-t86`, `0.22.10-t87`, `0.22.11-t88`): first join after a load on the Pi 4 and the Zero 2 W, with a capture of the Pi 4's first join; the receive order tracker (`glom_rx`) on the Pi 4; the debug-on load time; reloads with the network; on the Zero 2 W the three board-default candidates together and the monitor run.
 - b21 and d28 (`0.22.11-t88`): on the Pi 4 the unload against concurrent reads, `mgmt_frame` by length and interface state, the stall count on channel 11 and a second capture of the first join; the Zero 2 W as monitor in that capture.
-- e18, the Pi 5 on 15.1 (`0.22.11-t88`): three boots from `rc.conf` with the board profile, firmware start, WPA2-PSK join and DHCP.
+- e18, the Pi 5 (`0.22.11-t88`): three boots from `rc.conf` with the board profile, firmware start, WPA2-PSK join and DHCP.
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -28,7 +28,7 @@ A ✓ is a result from a run named in the run key; nothing is inferred from anot
 
 ## Configurations
 
-Three combinations are tested. All FreeBSD versions are RELEASE, arm64.
+Three combinations are tested, all on FreeBSD 15.1.
 
 | Column | Board | FreeBSD | Kernel |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Three combinations are tested. All FreeBSD versions are RELEASE, arm64.
 | Z 15.1 | Pi Zero 2 W | 15.1 (p7) | GENERIC |
 | P5 15.1 | Pi 5 Model B | 15.1 (p7) | GENERIC |
 
-The `sdiob` route on the Pi 5 (a kernel with `options MMCCAM`) has not been run on 15.1; see [pi5.md](pi5.md). Its results on 15.0 are in the legacy section.
+The `sdiob` route on the Pi 5 (a kernel with `options MMCCAM`) has not been run; see [pi5.md](pi5.md). Its results on 15.0 are in the legacy section.
 
 No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.diff` was compiled only; a kernel built with it was never booted. One `GENERIC` + `INVARIANTS` kernel was booted once on the Pi 4 with the stand-alone reproducer, without `cywfm` ([freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md)). Every cell of such a column would be `·`.
 
@@ -176,7 +176,7 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - Debug-on load, measured: `kldload` 75.0 s to 4.2 s on the Zero 2 W; the Pi 4 4.4 s on the new module.
   - Z 15.1 board defaults ◐ (d27): `card_intr=1`, `f2_block=1` and `bus_hs=1` together, 20 of 20 loads, from the board a median of 35.1 Mbit/s against 23.5 for the defaults, to the board 20.8 against 19.8 (ranges overlap). No default changed, so the cell stays ◐.
   - Z 15.1 monitor interface ◐ (d27, `0.22.9-t86`): 800 of 800 requested frames on channel 11, ACK and CTS 10 bytes, radiotap flags 0 in 800 of 800, a signal in 774 of 800, a join after teardown. Not run: mode 3 again, repeated create and destroy (one cycle).
-- P4 15.1 and Z 15.1 on the current tree (b21, d28, `0.22.11-t88`; [Pi 4](boards.md#pi-4-unload-against-reads-mgmt_frame-monitor-and-the-stall-count-02211-t88)); 0 panics, hangs and board restarts:
+- P4 15.1 and Z 15.1 on `0.22.11-t88` (b21, d28, `0.22.11-t88`; [Pi 4](boards.md#pi-4-unload-against-reads-mgmt_frame-monitor-and-the-stall-count-02211-t88)); 0 panics, hangs and board restarts:
   - Pi 4, measured (b21): unload against concurrent `chip_state` and `fw_get=ver` reads, 60 of 60 unloads returned 0; `fw_get` answered `ENXIO` in the unload window in 20 of 20 cycles, `chip_state` normally or "unknown oid". `mgmt_frame`: with no `wlan0` created since the load, zeros of 12 to 32 bytes halted the firmware in 15 of 15 tries and 4 to 9 bytes got -27; with `wlan0` created, 1 halt in 72 tries. Monitor `channel 6 up` after create 20 of 20, chanspec `0x1006`, 40 frames in all on a nearly empty channel. 30 loads on channel 11 with 60 s of ping: 0 stalls, ping 8991 of 9000. The chip state row stays ◐ (the reset values did not rerun).
   - Pi 4 first join, second capture (b21 with d28 as monitor, 40 loads): the access point stayed silent in 12 of 15 loads whose first authentication number equalled the last one it had answered, and in 2 of 25 otherwise. An experimental second join from the driver 1 s after the timeout was answered by the access point 8 of 8 and received by the board 2 of 8; the first-join rate did not move (14 of 20 against 11 of 20). The change is not in the tree ([boards.md](boards.md#pi-4-and-pi-5-first-join-after-a-load-02210-t87)).
 - Code of `0.22.0` and later that did not run:
@@ -194,7 +194,7 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
 
 ## Run key
 
-Marks with a run key below `0.22` were set by earlier runs whose records are in the git history; a rerun on a current module replaces the key. Runs of `0.22` and later link to their section in [boards.md](boards.md).
+Marks with a run key below `0.22` were set by earlier runs whose records are in the git history; a rerun on a newer module replaces the key. Runs of `0.22` and later link to their section in [boards.md](boards.md).
 
 | Id | Configuration | Module version | What ran |
 | --- | --- | --- | --- |
@@ -257,7 +257,7 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 - **`fw_get`:** b10, d9, d16, b21.
 - **Stall guard, poll pacing:** b10, b11 (Pi 4 only); b21 (30 loads on channel 11, no stall).
 - **Aggregated receive, bus sleep, ND offload:** b10 on the Pi 4; d12 on the Zero 2 W. **Aggregated receive on `0.22.11-t88`:** b20 (Pi 4).
-- **Block mode, card interrupt, board report:** b8, d8, d15; b19, d25 (the settings on the current module).
+- **Block mode, card interrupt, board report:** b8, d8, d15; b19, d25 (the settings on `0.22.8-t85`).
 - **High-speed bus:** b6, b8 (Pi 4); d7, d15, d25 (Zero 2 W).
 - **Chip state, unload reset:** b9, d15; b21 (`chip_state` read during unloads).
 - **Monitor probe:** d15 (Zero 2 W only). **Monitor interface:** d18, d19, d21, d22, d27 (Zero 2 W); b14, b15, b16, b21 (Pi 4).

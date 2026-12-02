@@ -1,6 +1,6 @@
 # Draft: FreeBSD bug report, shared SDHCI interrupt on the BCM2711
 
-Status: **draft, not submitted.** The evidence that needs no patched kernel is complete; the work left before submission is a patched kernel, 30 cycles without the workarounds, an SD card regression test). The owner decides whether and when it goes to bugs.freebsd.org (Base System, component `arm`). The patch was written with an AI assistant; say so in the report if the owner submits it, and check the project's current policy on generated code before attaching it.
+Status: **draft, not submitted.** The evidence that needs no patched kernel is complete; the work left before submission is a patched kernel, 30 cycles without the workarounds, an SD card regression test). The owner decides whether and when it goes to bugs.freebsd.org (Base System, component `arm`). The patch was written with an AI assistant; say so in the report if the owner submits it, and check the project's policy on generated code before attaching it.
 
 What has been checked: the patch applies to `releng/15.0` and to `main` and compiles with `-Werror` against the 15.0 headers. The same filter inside the module (`hw.cywfm.irq_fix`) ran on the machine (runs I1 and I2 in [hardware.md](hardware.md), Finding 4). **Not checked yet:** a kernel built with the patch has not been run.
 
