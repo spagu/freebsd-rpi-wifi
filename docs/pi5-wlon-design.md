@@ -28,7 +28,7 @@ Sources used:
 - Raspberry Pi Linux `rpi-6.12.y` at `8f5f2e15`;
 - the UEFI firmware's platform tree at the v0.3 pointer `8e1779b5`;
 - FreeBSD 15.0-RELEASE `sys/`;
-- this repository at `83f6ff4`;
+- this repository;
 - `rp1fan` at `82bd4a1`.
 
 ## 1. The chip side (data sheet)
