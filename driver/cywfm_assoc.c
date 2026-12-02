@@ -53,7 +53,7 @@
  * the access point).  A WEP join without a transmit key is refused
  * before any command.  Not compiled and not run on a board.
  *
- * With hw.cywfm.join_ie_rejoin 1 (default 0) a WPA or WPA2 association
+ * With hw.cywfm.join_ie_rejoin 1 (the default) a WPA or WPA2 association
  * whose request carried another element than wpa_supplicant's
  * (cywfmAssocReqCheck(), before RUN is asked for) is not reported: the
  * event task asks net80211 for AUTH again, and the AUTH to AUTH change
@@ -139,11 +139,11 @@ static u_int cywfmJoinIeDiffers;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_differs, CTLFLAG_RD,
     &cywfmJoinIeDiffers, 0,
     "Joins whose request carried another RSN/WPA element than the one given");
-static int cywfmJoinIeRejoin;
+static int cywfmJoinIeRejoin = CYWFM_JOIN_IE_REJOIN_DEFAULT;
 SYSCTL_INT(_hw_cywfm, OID_AUTO, join_ie_rejoin, CTLFLAG_RWTUN,
     &cywfmJoinIeRejoin, 0,
-    "1: a WPA/WPA2 association whose request element differs is left and "
-    "joined again once");
+    "1 (default): a WPA/WPA2 association whose request element differs is "
+    "left and joined again once; 0: reported as it is");
 /* Only the event task writes it. */
 static u_int cywfmJoinIeRejoins;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_rejoins, CTLFLAG_RD,
