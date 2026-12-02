@@ -63,6 +63,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Open network | · | · | · | · | ✓ | · | · |
 | DHCP | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
 | Traffic: ping flood and TCP | ◐ | ✓ | ✓ | ✓ | ✓ | · | · |
+| TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | · | · | · | · | · | · | · |
 | Reassociation after an access point restart | ✓ | · | ✓ | · | · | · | · |
 | Regulatory country | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
 | Firmware country claimed at attach (`country_claim`) | · | ✓ | · | ◐ | ✓ | · | · |
