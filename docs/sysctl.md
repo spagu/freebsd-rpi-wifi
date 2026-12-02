@@ -46,7 +46,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `sdiob_block` | 1 | bus `sdiob` only: 0 keeps every CMD53 in byte mode |
 | `board` | empty | board name in the device tree's spelling, for a machine booted without a device tree |
 | `mmc_unit` | -1 | MMC bus on the Wi-Fi controller; -1 finds it by its device tree node |
-| `debug` | 0 | log every command and frame, and more detail in join and EAPOL lines |
+| `debug` | 0 | log every command and frame, except the per-command lines of the firmware download and read-back, and more detail in join and EAPOL lines |
 | `manage_pins` | 1 | the module switches the controller pins and cycles `WL_ON` itself, and restores them on unload ([boards.md](boards.md)) |
 | `keep_power` | 0 | diagnostic: leave the slot powered at unload |
 | `unload_reset` | 0 | diagnostic: reset after the CPU halt at unload (1 SDIO core, 2 chip watchdog); *live* |
@@ -118,6 +118,8 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 - `mmc_unit`: -1 finds the unit by the controller's device tree node (`0x7e300000`). A number forces that unit. A unit that does not exist is read without touching the Wi-Fi hardware.
 
 - `debug`: Logs every command and frame, SSID and BSSID in join lines, and the BSSID in the line of a refused scan result (compiled, not run).
+
+  The one exception is the firmware and NVRAM download and the read-back after it. The download sends one CMD53 per 64 bytes, 7000 to 9700 commands, and a line for each went through the synchronous kernel console. So the CMD52 and CMD53 lines are off while an image is written and read back, on both bus layers, and one summary line per image replaces them: `image of N bytes written in about M CMD53 writes; per-command lines are off during the download and the read-back`. A command that fails still gets its line. The cause is read in the source and the times are measured, see `download_ms` ([below](#notes-on-read-only-values)).
 
   It also logs the name of each EAPOL-Key message received or sent until the pairwise key is installed, for example `cywfm: EAPOL 4-way message 1 received at N ms, flow control mask 0x0`. The names are 4-way message 1 to 4, group message 1 and 2, and key frame.
 
@@ -438,7 +440,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Card | `ocr`, `functions`, `vendor`, `device`, `bus_width_set`, `bus_clock_set` |
 | Chip | `chipid_reg`, `chip_id`, `chip_rev`, `chip_name`, `cores`, `erom_addr`, `erom`, `cpu_halted`, `ram_base`, `ram_size` |
 | Firmware | `board`, `fw_bytes`, `clm_bytes`, `nvram_bytes`, `download_ms`, `verify_ms`, `ht_ms`, `func2_ms`, `reset_vector`, `fw_version`, `mac`, `clm_version`, `clm_chunks`, `clm_ms` |
-| Poll and frames | `polling`, `polls`, `poll_us`, `rx_control`, `rx_event`, `rx_data`, `rx_glom`, `rx_other`, `rx_errors`, `rx_bad_seq`, `rx_seq_early`, `rx_seq_lost`, `rx_seq_back`, `rx_seq_shared`, `tx_frames`, `tx_waits`, `ctl_rtt_us`, `mailbox` |
+| Poll and frames | `polling`, `polls`, `poll_us`, `rx_control`, `rx_event`, `rx_data`, `rx_glom`, `rx_other`, `rx_errors`, `rx_bad_seq`, `rx_seq_early`, `rx_seq_lost`, `rx_seq_back`, `rx_seq_shared`, `rx_seq_overflow`, `tx_frames`, `tx_waits`, `ctl_rtt_us`, `mailbox` |
 | Commands | `ctl_calls`, `ctl_timeouts`, `ctl_fw_errors`, `ctl_dropped`, `ctl_if_mismatch` |
 | Events | `ev_frames`, `ev_bad`, `ev_dropped`, `ev_handled` |
 | Scan | `scans`, `scan_results`, `scan_refused`, `scan_stale`, `scan_busy` |
@@ -471,21 +473,25 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Chip: `cores` gives ID, name, revision, register and wrapper base per core. `erom` prints with `sysctl -x` in the form of the test fixture.
 
-- Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked.
+- Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked. With `debug` 1 these times no longer include a console line per command. Measured with `debug` 1, before and after: the Zero 2 W wrote the image in 35683 ms and now takes 237 ms, the Pi 5 49736 ms and now 215 ms, and the Pi 4 took 273 ms; the same load ran from 75.0 s to 4.2 s on the Zero 2 W and from 103.2 s to 4.3 s on the Pi 5. With `debug` 0 the time did not change (234 and 216 ms).
 
 - Poll and frames: `rx_glom` counts aggregated frames and dropped ones.
 
   `rx_errors` counts frames refused or not read. The log lines of a refused receive header and of a mailbox word (`mailbox`) are printed at most 8 times per load each, without limit with `debug` 1; the counter keeps counting.
 
-  `rx_bad_seq` counts frames not in the order of their sequence numbers: the next four together.
+  `rx_bad_seq` counts frames not in the order of their sequence numbers: the next five together.
 
-  `rx_seq_early`: came ahead of its turn, nothing lost. The firmware lets a control frame pass queued data frames or an aggregate.
+  `rx_seq_early`: came ahead of its turn, nothing lost. The firmware lets a control frame pass queued data frames or an aggregate. The tracker holds up to 16 such numbers.
 
   `rx_seq_lost`: numbers that never came, summed.
 
-  `rx_seq_back`: a number seen before.
+  `rx_seq_back`: a number seen before. Right after a `rx_seq_overflow` it is explained by that counter: the numbers between that arrive later count here.
 
-  `rx_seq_shared`: a frame, not on the control channel, right after the turn of one or more early control frames, that carries the first one's number. With `glom_rx` 1 a control frame that passes an aggregate carries the number of the frame numbered before it and its own never comes, nothing lost or repeated. Counted once per such turn, at most `rx_seq_early` ([glom.md](glom.md), section 2).
+  `rx_seq_shared`: a frame, not on the control channel, right after the turn of one or more early control frames, that carries the first one's number. With `glom_rx` 1 a control frame that passes an aggregate still being filled carries its own number (measured on the Pi 4), or the number of the frame numbered before it with its own never coming (seen on the Zero 2 W); both are handled, and nothing is lost or repeated. Counted once per such turn, at most `rx_seq_early` ([glom.md](glom.md), section 2).
+
+  `rx_seq_overflow`: control frames that came ahead of their turn while sixteen numbers were already held. Nothing is counted lost for them. Normally 0. The accounting only: frames are passed on in arrival order whatever the verdict. Host-tested; it has not risen on a board (Pi 4 and Pi 5, `glom_rx` 1), so the path ran only in host tests.
+
+  Measured with `glom_rx` 1: on the Pi 4 `rx_seq_lost`, `rx_seq_back` and `rx_seq_overflow` stayed 0 in 12 of 12 TCP transfers in 4 loads (`rx_seq_early` 87 to 112 and `rx_seq_shared` 64 to 82 per load). On the Pi 5 they stayed 0 in 3 of 3 loads (9 transfers).
 
   With each lost or seen-before log line the module prints the last 8 frames the tracker saw (`rx seq <n>, the last <c> frames: ...`, [glom.md](glom.md), G2).
 
@@ -589,7 +595,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   Refused by the frame parser: `mon.empty`, `mon.too_long` (above 11454 bytes), `mon.bad_version`, `mon.trunc` (shorter than the header of its type). `mon.no_mbuf` counts frames with no mbuf or no receive parameter tag.
 
-  Facts for the board session: `mon.ctl10` and `mon.ctl14` (ACK and CTS of 10 or 14 bytes: whether frames carry their FCS). `mon.beacon_bcast` and `mon.beacon_odd` (address 1 of a beacon at bytes 4-9 broadcast or not: whether the 2 bytes after frame control keep the 802.11 layout; `beacon_odd` 0 on the Zero 2 W). `mon.signal` and `mon.no_signal` (frames delivered with a signal between -128 and -1 dBm, from bytes 2-3 or from the receive status header, and without one; 3108 and 37 on the Zero 2 W, 3701 and 0 on the Pi 4). `mon.chan_same` and `mon.chan_other` (the channel in a beacon's DS element against the set channel).
+  Facts for the board session: `mon.ctl10` and `mon.ctl14` (ACK and CTS of 10 or 14 bytes: whether frames carry their FCS). Both count control frames as the chip delivers them, with their FCS, so `ctl10` 0 while 10-byte frames are handed up is expected (measured on the Zero 2 W: `ctl14` 262, `ctl10` 0, ACK and CTS handed up at 10 bytes). `mon.beacon_bcast` and `mon.beacon_odd` (address 1 of a beacon at bytes 4-9 broadcast or not: whether the 2 bytes after frame control keep the 802.11 layout; `beacon_odd` 0 on the Zero 2 W). `mon.signal` and `mon.no_signal` (frames delivered with a signal between -128 and -1 dBm, from bytes 2-3 or from the receive status header, and without one; 3108 and 37 on the Zero 2 W, 3701 and 0 on the Pi 4). `mon.chan_same` and `mon.chan_other` (the channel in a beacon's DS element against the set channel).
 
   Channel sets for the monitor interface: `mon.chan_sets`, `mon.chan_errors`, `mon.chan_errno`.
 

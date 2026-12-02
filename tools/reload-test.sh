@@ -376,7 +376,7 @@ fail() {
 }
 
 : > "$log"
-[ "${CYWFM_DEBUG:-1}" = 0 ] || step "debug logging is on (hw.cywfm.debug=1): big logs, slow firmware download; CYWFM_DEBUG=0 turns it off"
+[ "${CYWFM_DEBUG:-1}" = 0 ] || step "debug logging is on (hw.cywfm.debug=1): big logs; CYWFM_DEBUG=0 turns it off"
 saveTunables
 [ "$measure" = 0 ] || { : > "$tcpFile.tx"; : > "$tcpFile.rx"; }
 if [ "${CYWFM_NET:-0}" = 1 ] && kldstat -q -m cywfm; then

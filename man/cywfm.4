@@ -24,7 +24,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd December 1, 2026
+.Dd December 2, 2026
 .Dt CYWFM 4
 .Os
 .Sh NAME
@@ -250,6 +250,11 @@ Ignored when the tree has a name.
 Default empty; the machine is then looked up by its SMBIOS product name.
 .It Va debug
 Log every command and frame, and the SSID and BSSID in join lines.
+The CMD52 and CMD53 lines are not printed while the firmware and the NVRAM
+are written and read back, because the download sends thousands of
+commands and each line goes through the synchronous kernel console.
+One summary line per image replaces them, and a command that fails still
+gets its line.
 It also logs the name of each EAPOL-Key message received or sent until the
 pairwise key is installed, with the flow control mask, and one line of
 interface state when the station leaves or enters RUN, when a join is sent
@@ -688,6 +693,19 @@ string of the device tree root, or the board name in use.
 The chip as read from it.
 .It Va hw.cywfm.fw_version , hw.cywfm.clm_version , hw.cywfm.mac
 Firmware version, regulatory data version and MAC address.
+.It Va hw.cywfm.download_ms , hw.cywfm.verify_ms
+Time to write the firmware and NVRAM, and to read them back.
+.Va verify_ms
+is 0 when
+.Va fw_verify
+is 0.
+With
+.Va debug
+at 1 the times do not include a console line per command.
+Measured with
+.Va debug
+at 1: the write took 35683 ms on the Zero 2 W and 49736 ms on the Pi 5 before
+that change, and 237 ms and 215 ms after it.
 .It Va hw.cywfm.link_rssi , hw.cywfm.link_noise , hw.cywfm.link_rate , hw.cywfm.link_chan
 Link statistics in state
 .Li RUN :
@@ -783,6 +801,46 @@ SoC reset status at load, whether the interrupt filter runs, and the status
 reads in which it hid bits.
 .It Va hw.cywfm.polls , hw.cywfm.rx_* , hw.cywfm.ev_*
 Poll thread, receive path and event counters.
+.It Va hw.cywfm.rx_seq_early , hw.cywfm.rx_seq_lost , hw.cywfm.rx_seq_back , hw.cywfm.rx_seq_shared , hw.cywfm.rx_seq_overflow
+The order of the sequence numbers of received frames.
+.Va rx_seq_early
+counts frames that came ahead of their turn, with nothing lost.
+The firmware lets a control frame pass queued data frames or an aggregate,
+and the driver holds up to 16 such numbers.
+.Va rx_seq_lost
+sums the numbers that never came.
+.Va rx_seq_back
+counts numbers seen before.
+.Va rx_seq_shared
+counts frames on another channel that carry the number of an early control
+frame.
+With
+.Va glom_rx
+at 1 a control frame that passes an aggregate still being filled carries
+its own number (measured on the Pi 4), or the number of the frame before it
+with its own never coming (seen on the Zero 2 W).
+Both are handled, and nothing is lost or repeated.
+.Va rx_seq_overflow
+counts control frames that came ahead of their turn while sixteen numbers
+were already held.
+Nothing is counted lost for them, and the numbers between that arrive later
+are counted in
+.Va rx_seq_back ,
+so
+.Va rx_seq_back
+right after an overflow is explained by this counter.
+Normally 0.
+Frames are passed on in arrival order whatever the count.
+With
+.Va glom_rx
+at 1,
+.Va rx_seq_lost ,
+.Va rx_seq_back
+and
+.Va rx_seq_overflow
+stayed 0 in 12 of 12 TCP transfers on the Pi 4 and in 3 of 3 loads on the
+Pi 5.
+The overflow path ran only in host tests.
 .Va rx_errors ,
 .Va ev_bad
 and
@@ -974,6 +1032,13 @@ the frames with and without a signal
 .Pf ( Va signal , no_signal )
 and the channel sets
 .Pf ( Va chan_sets , chan_errors , chan_errno ) .
+.Va ctl10
+and
+.Va ctl14
+count control frames as the chip delivers them, with their FCS, so
+.Va ctl10
+at 0 while 10-byte frames are handed up is expected
+(measured on the Zero 2 W).
 .Va hw.cywfm.mon.format
 names the frame format the chip table gives: a bare frame with the signal
 over its bytes 2-3 (BCM43430 family) or a 64-byte receive status header
