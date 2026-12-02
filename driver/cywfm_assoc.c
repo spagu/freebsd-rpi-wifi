@@ -71,6 +71,14 @@
  * one, and no second rejoin comes before an association is reported.
  * Not compiled.
  *
+ * With hw.cywfm.join_seq_burst 1 (default 0) the first join after attach
+ * sends, after its settings and before its "join" command, a probe
+ * burst of random length on its channel and waits for its end
+ * (cywfmScanBurst(), cywfm_scan.c; rule in cywfm_wlburst.h), so that
+ * its first authentication does not carry the sequence number of the
+ * load before.  Every outcome of the burst leads to the join.  Not
+ * compiled.
+ *
  * The SSID and the BSSID are logged only with hw.cywfm.debug; keys never.
  */
 
@@ -149,6 +157,13 @@ static u_int cywfmJoinIeRejoins;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_rejoins, CTLFLAG_RD,
     &cywfmJoinIeRejoins, 0,
     "Associations left and joined again for a differing request element");
+static int cywfmJoinSeqBurst;
+SYSCTL_INT(_hw_cywfm, OID_AUTO, join_seq_burst, CTLFLAG_RWTUN,
+    &cywfmJoinSeqBurst, 0,
+    "1: a probe burst of random length before the first join after a load; "
+    "0 (default): none");
+/* A join reached its "join" command since attach; net80211's task only. */
+static bool cywfmJoinSent;
 /* Only the event task writes it. */
 static u_int cywfmJoinUnsolicited;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_unsolicited, CTLFLAG_RD,
@@ -356,6 +371,9 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 		printf("cywfm: join: settings refused, errno %d\n", error);
 		return (error);
 	}
+	/* hw.cywfm.join_seq_burst: the first join since attach spends it. */
+	cywfmScanBurst(sc, &r->join, cywfmJoinSeqBurst != 0, !cywfmJoinSent);
+	cywfmJoinSent = true;
 	cywfmJoinLast = getsbinuptime();
 	/* Events from here on may be this join's (cywfmWlRejoinLate()). */
 	atomic_add_rel_int(&cywfmJoinGen, 1);
@@ -811,6 +829,7 @@ cywfmAssocAttach(struct cywfmSoftc *sc)
 	cywfmJoinUnsolicited = 0;
 	memset(&cywfmRejoin, 0, sizeof(cywfmRejoin));
 	cywfmInfraSet = false;
+	cywfmJoinSent = false;		/* the next join is the first */
 }
 
 /* hw.cywfm.init_set set the infrastructure mode at start. */

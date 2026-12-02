@@ -758,6 +758,8 @@ void	cywfmScanAttach(struct ieee80211com *ic);
 void	cywfmScanDetach(struct cywfmSoftc *sc);
 void	cywfmScanEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev,
 	    const uint8_t *data, size_t len);
+void	cywfmScanBurst(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
+	    bool on, bool first);	/* hw.cywfm.join_seq_burst */
 
 /* cywfm_assoc.c */
 void	cywfmAssocAttach(struct cywfmSoftc *sc);

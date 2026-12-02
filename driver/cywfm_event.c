@@ -164,47 +164,58 @@ cywfmEventParse(const uint8_t *buf, size_t len, struct cywfmEvent *ev)
 }
 
 /*
- * Scan parameters (64 bytes) at buf: SSID (length and 32 bytes, zero
- * for any network), broadcast BSSID, any BSS type, active or passive,
- * firmware default probe count and dwell times, no channel list.
+ * Scan parameters (64 bytes) at buf for req: its SSID (length and 32
+ * bytes, zero for any network), broadcast BSSID, any BSS type, active
+ * or passive, its probe count and active time or the firmware's
+ * default, default passive and home time, no channel list.
  */
 static void
-cywfmEventScanBody(uint8_t *buf, const uint8_t *ssid, size_t ssidLen,
-    bool passive)
+cywfmEventScanBody(uint8_t *buf, const struct cywfmEventScanReq *req)
 {
 	size_t i;
 
-	putLe32(buf, (uint32_t)ssidLen);
-	if (ssidLen > 0)
-		memcpy(buf + 4, ssid, ssidLen);
+	putLe32(buf, (uint32_t)req->ssidLen);
+	if (req->ssidLen > 0)
+		memcpy(buf + 4, req->ssid, req->ssidLen);
 	memset(buf + 36, 0xff, CYWFM_EVENT_ADDR_LEN);	/* BSSID */
 	buf[42] = 2;					/* any BSS type */
-	buf[43] = passive ? 1 : 0;
+	buf[43] = req->passive ? 1 : 0;
 	for (i = 44; i < 60; i += 4)	/* probes and dwell times: default */
 		putLe32(buf + i, 0xffffffff);
+	if (req->nprobes != 0)
+		putLe32(buf + 44, req->nprobes);
+	if (req->activeMs != 0)
+		putLe32(buf + 48, req->activeMs);
 	/* 60-63: channel and SSID count 0, every channel. */
 }
 
 /*
- * Write the parameters of a scan of every channel: escan version,
- * action start, sync ID, then the scan parameters for the SSID of
- * ssidLen bytes (0: any network), active unless passive.
+ * Write the parameters of a scan: escan version, action start, sync
+ * ID, then the scan parameters of req, and the chanspec of its one
+ * channel when it names one.
  */
 enum cywfmEventResult
 cywfmEventEscanParams(uint8_t *buf, size_t bufSize, uint16_t syncId,
-    const uint8_t *ssid, size_t ssidLen, bool passive, size_t *outLen)
+    const struct cywfmEventScanReq *req, size_t *outLen)
 {
+	size_t len;
 
-	if (ssidLen > CYWFM_SSID_MAX)
+	if (req->ssidLen > CYWFM_SSID_MAX)
 		return (CYWFM_EVENT_BAD_LEN);
-	if (bufSize < CYWFM_ESCAN_PARAMS_LEN)
+	len = req->chanspec != 0 ? CYWFM_ESCAN_PARAMS_MAX :
+	    CYWFM_ESCAN_PARAMS_LEN;
+	if (bufSize < len)
 		return (CYWFM_EVENT_NO_ROOM);
-	memset(buf, 0, CYWFM_ESCAN_PARAMS_LEN);
+	memset(buf, 0, len);
 	putLe32(buf, CYWFM_ESCAN_VERSION);
 	putLe16(buf + 4, CYWFM_ESCAN_START);
 	putLe16(buf + 6, syncId);
-	cywfmEventScanBody(buf + 8, ssid, ssidLen, passive);
-	*outLen = CYWFM_ESCAN_PARAMS_LEN;
+	cywfmEventScanBody(buf + 8, req);
+	if (req->chanspec != 0) {
+		putLe32(buf + 8 + 60, 1);	/* one channel, no SSID list */
+		putLe16(buf + CYWFM_ESCAN_PARAMS_LEN, req->chanspec);
+	}
+	*outLen = len;
 	return (CYWFM_EVENT_OK);
 }
 
@@ -216,11 +227,12 @@ cywfmEventEscanParams(uint8_t *buf, size_t bufSize, uint16_t syncId,
 enum cywfmEventResult
 cywfmEventScanAbortParams(uint8_t *buf, size_t bufSize, size_t *outLen)
 {
+	static const struct cywfmEventScanReq any;
 
 	if (bufSize < CYWFM_SCAN_ABORT_LEN)
 		return (CYWFM_EVENT_NO_ROOM);
 	memset(buf, 0, CYWFM_SCAN_ABORT_LEN);
-	cywfmEventScanBody(buf, NULL, 0, false);
+	cywfmEventScanBody(buf, &any);
 	putLe32(buf + 60, 1);
 	putLe16(buf + 64, 0xffff);
 	*outLen = CYWFM_SCAN_ABORT_LEN;

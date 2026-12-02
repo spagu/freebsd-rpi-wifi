@@ -36,6 +36,7 @@ tests/test_data
 tests/test_wlscan
 tests/test_wlkey
 tests/test_wlreqie
+tests/test_wlburst
 tests/test_wllink
 tests/test_wlcc
 tests/test_wlchan
