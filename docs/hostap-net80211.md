@@ -320,7 +320,6 @@ Steps:
 7. Idle stations: removed by the firmware or kept. [Idle client 10 min; events 5 or 6.]
 8. Automatic channel (`iv_des_chan` any): a firmware scan before the BSS exists. The open-network step requires a channel. [`ifconfig ... channel any`, `dmesg`.]
 9. Station mode after AP mode without a reload. [Destroy the hostap vap, create a station vap, run `tools/self-test.sh`.]
-10. 15.0: only the 15.1 tree was read **[U]**. [Build on 15.0.]
 
 ## 8. Is access point mode feasible on stock GENERIC?
 

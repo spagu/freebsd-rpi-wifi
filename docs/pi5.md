@@ -1,6 +1,6 @@
 # Raspberry Pi 5
 
-**Status:** the Pi 5 Model B runs on the stock FreeBSD 15.0 GENERIC kernel: firmware started, scan, WPA2-PSK, DHCP, pings. The module can be unloaded and loaded again without a restart of the board, and the board boots onto Wi-Fi from `rc.conf`. One board; what it covered and what it did not is in [boards.md](boards.md#raspberry-pi-5). No kernel rebuild and no kernel patch is involved.
+**Status:** the Pi 5 Model B runs on the stock FreeBSD GENERIC kernel: firmware started, scan, WPA2-PSK, DHCP, pings. The module can be unloaded and loaded again without a restart of the board, and the board boots onto Wi-Fi from `rc.conf`. These runs were made on 15.0, before the board moved to 15.1; current work and testing are on 15.1. One board; what it covered and what it did not is in [boards.md](boards.md#raspberry-pi-5). No kernel rebuild and no kernel patch is involved.
 
 The second way to the chip, the kernel's SDIO bus on a kernel with `options MMCCAM` (`CYWFM_BUS=sdiob`), was compiled and run: the module attaches, identifies the card and reads the chip ID; the full bring-up has not completed on that route. Its notes are at the end.
 
@@ -11,7 +11,7 @@ The second way to the chip, the kernel's SDIO bus on a kernel with `options MMCC
 | A way to boot | The FreeBSD 15.0 arm64 `RPI` image has no boot files for the Pi 5. Three files of the UEFI firmware release v0.3 for this board went onto the FAT partition: `RPI_EFI.fd`, `bcm2712-rpi-5-b.dtb` and its `config.txt` (which replaces the image's; keep a copy if the card also serves another board). The firmware then starts the image's own `EFI/BOOT/bootaa64.efi` |
 | A console | Screen and USB keyboard work |
 | A way to get files there | The on-board Ethernet has no driver. A USB Ethernet adapter the system knows would do; after the first join the run used Wi-Fi itself |
-| Kernel sources | Not in the image. A module build needs the header files of `sys/` of the same release; the released module for 15.0 arm64 (`release/`) is the other way, once it is built from this version |
+| Kernel sources | Not in the image. A module build needs the header files of `sys/` of the same release; the released module (`release/`) is the other way, once it is built from this version |
 | Firmware files | The CYW43455 set under this board's name: `tools/fetch-firmware.sh -i -b raspberrypi,5-model-b` |
 
 ## Steps

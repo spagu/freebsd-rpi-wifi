@@ -8,7 +8,7 @@ Facts about the Raspberry Pi 4 target machine and its Wi-Fi chip. Everything her
 | --- | --- | --- |
 | Board | Raspberry Pi 4 Model B Rev 1.4, 8 GB | `sysctl hw.fdt.model`, `hw.physmem` |
 | SoC | BCM2711, 4 x Cortex-A72 | device tree `compatible`, `hw.model` |
-| OS | FreeBSD 15.0-RELEASE-p13, GENERIC, arm64 | `uname -a` |
+| OS | FreeBSD 15.1-RELEASE-p7, GENERIC, arm64 (the board ran 15.0-RELEASE-p13 earlier) | `uname -a` |
 | Boot chain | Raspberry Pi firmware -> `u-boot.bin` -> FreeBSD loader (EFI) | `config.txt` of the boot partition |
 | Network interfaces seen by the OS | `genet0`, `lo0` | `ifconfig -l` |
 
@@ -76,7 +76,7 @@ Firmware 7.45.286 (`ver`: `wl0: Oct 28 2024 23:27:00 version 7.45.286 (be70ab3 C
 
 Behaviour that shaped the association code:
 
-- net80211 of 15.0 does not load `wlan_ccmp` on demand, so the module depends on `wlan_ccmp` and `wlan_tkip`.
+- net80211 (15.0 sources) does not load `wlan_ccmp` on demand, so the module depends on `wlan_ccmp` and `wlan_tkip`.
 - The firmware can set the flow control mask to `0xff` a little after the pairwise key and hold the data path until the station leaves. Reading `assoc_info` and the association elements after the association (the quirk reported for 7.45.x, section 7 of [net80211-design.md](net80211-design.md)) is the default, as in `brcmfmac`; runs with `hw.cywfm.assoc_info=0` did not stall either, so what triggers the stall is not settled.
 - Message 1 of the 4-way handshake can arrive before the vap is in `RUN`. The driver keeps it and passes it up on entering `RUN`; without that the access point ended the association some seconds later.
 - Authentication and association timeouts are frames the firmware sent and the access point did not answer (status 2 after 775-804 ms for authentication, 375-409 ms for association). They are outside the driver, and `join_down` makes no difference to them, so it keeps its default of 1.

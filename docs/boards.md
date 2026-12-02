@@ -1,6 +1,6 @@
 # Boards and Wi-Fi chips
 
-Which Raspberry Pi boards carry which Wi-Fi chip, and on which of them `cywfm` has been run. One row counts as tested only with a run on that board; everything else is open. Features and run keys are in [test-matrix.md](test-matrix.md).
+Which Raspberry Pi boards carry which Wi-Fi chip, and on which of them `cywfm` has been run. One row counts as tested only with a run on that board; everything else is open. Features and run keys are in [test-matrix.md](test-matrix.md). The driver was tested on FreeBSD 15.0 earlier; current work and testing are on 15.1, on all three boards. The Pi 5 runs below were made on 15.0, before that board moved to 15.1.
 
 On every board the chip is wired to the SoC over SDIO. "Kernel" is the kernel configuration the module runs on: GENERIC means the stock kernel, with no rebuild and no patch.
 
@@ -8,15 +8,15 @@ The chip of every board other than the Pi 4 Model B, the Pi Zero 2 W and the Pi 
 
 | Board | Wi-Fi chip | Bands | Kernel | FreeBSD 15 | Tested |
 | --- | --- | --- | --- | --- | --- |
-| Pi 4 Model B Rev 1.4 | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.11-t88`. See [Raspberry Pi 4 Model B](#raspberry-pi-4-model-b) |
+| Pi 4 Model B Rev 1.4 | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC | arm64, 15.1 | **yes**; newest run `0.22.11-t88`. See [Raspberry Pi 4 Model B](#raspberry-pi-4-model-b) |
 | Pi 4 Model B, other revisions | CYW43455 **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Compute Module 4 (wireless variants) | CYW43455 or CYW43456 by variant (the firmware repository carries files for both) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Pi 400 | CYW43456 (`0x4345` rev 9) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no; chip selection and firmware fetch are in the module, never run |
 | Pi 3 Model B+, 3 Model A+ | CYW43455 **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Pi 3 Model B | CYW43438 (43430 family) **unverified** | 2.4 GHz | GENERIC | arm64 | no |
-| Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.0 and 15.1 | **yes**, 15.0 and 15.1; newest run `0.22.10-t87`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
+| Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.1 | **yes**; newest run `0.22.10-t87`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
 | Pi Zero 2 W, other revisions | 43436 or 43430, by board revision **unverified** | 2.4 GHz | GENERIC | arm64 | no |
-| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, 15.0 boots through UEFI firmware (ACPI) | **yes**, 15.0, stock GENERIC; newest run `0.22.11-t88`. See [Raspberry Pi 5](#raspberry-pi-5) |
+| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, boots through UEFI firmware (ACPI) | **yes**, stock GENERIC; newest run `0.22.11-t88`, made on 15.0 before the board moved to 15.1. See [Raspberry Pi 5](#raspberry-pi-5) |
 | Compute Module 5, Pi 500 | CYW43455 **unverified** | 2.4 and 5 GHz | not tried | arm64, not checked | no |
 
 Facts below that come from runs of modules older than `0.22` are stated as properties of the board, the firmware or FreeBSD. They were measured on those older modules and not repeated on the current one; the run records are in the git history.
@@ -38,7 +38,7 @@ What decides whether such a board is a candidate is the SDIO host controller, no
 
 ## Raspberry Pi 4 Model B
 
-Pi 4 Model B Rev 1.4, FreeBSD 15.0-RELEASE-p13 and 15.1-RELEASE-p7, GENERIC arm64, firmware 7.45.286. The module profile (`driver/cywfm_board.c`) is the default one: Arasan controller on GPIO 48 to 53 in the device tree, the SD card on EMMC2, `WL_ON` on the firmware expander, the card pins freed by the module (`freeCardPins`).
+Pi 4 Model B Rev 1.4, FreeBSD 15.1-RELEASE-p7, GENERIC arm64, firmware 7.45.286. The module profile (`driver/cywfm_board.c`) is the default one: Arasan controller on GPIO 48 to 53 in the device tree, the SD card on EMMC2, `WL_ON` on the firmware expander, the card pins freed by the module (`freeCardPins`).
 
 - **Shared interrupt (measured on older modules, read in source).** The Wi-Fi controller and the SD card controller share one interrupt line (`gic0,s126` in `vmstat -i`; `tools/board-report.sh` reports `sharedIrq`). The module installs a status filter (`hw.cywfm.irq_fix`, default 1) and it hid data bits in every load tested: 96 to 114 reads filtered right after a load, 130 to 914 per load cycle, with the SD card writer of `tools/irqfix-test.sh` running and never stalling. With `irq_fix=0` the module stops at stage `func2` by design: the poll thread refuses to start without the filter. `sys/dev/sdhci/sdhci.c` and `sys/arm/broadcom/bcm2835/bcm2835_sdhci.c` are identical in 15.0 and 15.1 (compared on the board).
 - **Card interrupt as the default.** On this board `hw.cywfm.card_intr` is on from the board profile (`hw.cywfm.card_intr=0` in `loader.conf` turns it off); `f2_block` and `bus_hs` stay off. The 20-load check on the current module held (measured, [below](#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85)). With `irq_fix=0` nothing changes: polling is refused before the card interrupt is considered. Numbers and the gate: [board-defaults.md](board-defaults.md).
@@ -176,7 +176,7 @@ Not run: the reads of a stalled chip (no stall occurred), 5 GHz, `sdiob`, a moni
 
 ## Raspberry Pi Zero 2 W
 
-Zero 2 W Rev 1.0, FreeBSD 15.0-RELEASE-p13 and 15.1-RELEASE-p7 GENERIC arm64, over the serial console.
+Zero 2 W Rev 1.0, FreeBSD 15.1-RELEASE-p7 GENERIC arm64, over the serial console.
 
 **The system.** The FreeBSD 15 arm64 image boots with the firmware's `bcm2710-rpi-zero-2-w.dtb` through U-Boot. 438 MB of memory are visible to the kernel. The board has no network interface until Wi-Fi works; runs go over the serial console (PL011, 115200), which also carries the files typed into the board (`tools/serial-run.py put` sends a file as base64 text and compares SHA-256).
 
@@ -341,7 +341,7 @@ It also says when the boot configuration has to change first (`dtoverlay=mmc`, a
 
 ## Raspberry Pi 5
 
-Pi 5 Model B (8 GB), FreeBSD 15.0-RELEASE GENERIC arm64, module built on the board. Steps to repeat: [pi5.md](pi5.md).
+Pi 5 Model B (8 GB), FreeBSD 15.0-RELEASE GENERIC arm64 (these runs were made before the board moved to 15.1), module built on the board. Steps to repeat: [pi5.md](pi5.md).
 
 **The system.** The 15.0 `RPI` image has no boot files for this board. With the three files of the UEFI firmware release v0.3 for the Pi 5 (`RPI_EFI.fd`, `bcm2712-rpi-5-b.dtb`, `config.txt`) on the FAT partition it boots the image's own loader and kernel from the SD card. The kernel runs on ACPI; there is no device tree, so the module knows the board by its SMBIOS product name (`raspberrypi,5-model-b`).
 
