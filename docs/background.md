@@ -32,7 +32,7 @@ What each version added: [CHANGELOG.md](../CHANGELOG.md). The kernel-independent
 
 ## Plan
 
-The driver grows by one runnable capability at a time. Reports to FreeBSD are a separate track; nothing has been submitted yet. The shared SDHCI interrupt has a reproducer that needs no Wi-Fi driver: on stock GENERIC it lost a write within a second in 5 of 5 runs, with the filter in 0 of 5 ([docs/freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md)).
+The driver grows by one runnable capability at a time. Reports to FreeBSD are a separate track; one comment has been posted, on FreeBSD PR 250552 ([docs/freebsd-bug-fib-stale-routes.md](freebsd-bug-fib-stale-routes.md)); nothing else has been submitted. The shared SDHCI interrupt has a reproducer that needs no Wi-Fi driver: on stock GENERIC it lost a write within a second in 5 of 5 runs, with the filter in 0 of 5 ([docs/freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md)).
 
 Further reading: [docs/driver-plan.md](driver-plan.md) (layers, firmware files, design choices, other drivers for this chip), [docs/findings.md](findings.md) (what FreeBSD's sources establish), [docs/net80211-design.md](net80211-design.md) (how the chip attaches to net80211).
 
