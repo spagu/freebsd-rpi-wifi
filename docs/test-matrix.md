@@ -51,7 +51,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Reload without restart | ✓ | ✓ | ✓ | ✓ | ✓ | · | ◐ |
 | Boot from `rc.conf` | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
 | Card-install script (`prepare-card`, `card-install.sh`) | · | · | · | · | · | · | · |
-| Released binary from `release/` | · | ✓ | ✓ | ✓ | ✗ | · | n/a |
+| Released binary from `release/` | · | · | · | · | ✓ | · | n/a |
 | **Station** | | | | | | | |
 | Scan | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
 | Scan lists TKIP-only, WEP and mixed-TKIP networks | · | · | · | · | ✓ | · | · |
@@ -282,7 +282,7 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 
 - **Module load, firmware start, reload:** P4 15.0 a1, a5; P4 15.1 b1, b7; Z 15.0 c1, c2; Z 15.1 d1, d5; P5 15.0 e1, e2, e3; P5 MMC g1 (load and chip ID only), g2.
 - **Boot from `rc.conf`:** a4, b1, b7, c3, d1, d5, d24, e2.
-- **Released binary:** b1, c5, d1; e4 (does not start on the Pi 5).
+- **Released binary:** the file is the Pi 5's boot module, `0.22.11-t88` (SHA-256 compared with the board's `/boot/modules`); it was not loaded on the other boards. b1, c5, d1 and e4 ran an earlier file.
 - **Card-install script:** host tests only (`tests/test_card.sh`, `test_card_install.sh`, the Windows script on folders). Never run on a card or a board ([install-card.md](install-card.md)).
 - **Scan, 2.4 GHz, WPA2-PSK, DHCP, 5 GHz, traffic, country:** a2 to a5; b1, b7; c1 to c3, c5; d1, d5; e1, e2.
 - **Reassociation:** a4, c4.
