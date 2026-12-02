@@ -16,8 +16,13 @@
 
 #include "cywfm_sdpcm.h"
 
-/* Numbers held as early besides the nearest one (control frames only). */
-#define	CYWFM_SDPCM_SEQ_MORE	3
+/*
+ * Numbers held as early besides the nearest one (control frames only).
+ * Five control answers have been seen to pass one aggregate whose
+ * subframes took the numbers between them; 15 more keep a scan of the
+ * table to a handful of byte compares per frame.
+ */
+#define	CYWFM_SDPCM_SEQ_MORE	15
 
 /*
  * Receive order: the number expected next; the nearest number that came
@@ -45,7 +50,8 @@ enum cywfmSdpcmOrder {
 	CYWFM_SDPCM_SEQ_EARLY,	/* ahead of its turn, kept in mind */
 	CYWFM_SDPCM_SEQ_LOST,	/* numbers before it never came */
 	CYWFM_SDPCM_SEQ_BACK,	/* a number received before */
-	CYWFM_SDPCM_SEQ_SHARED	/* the early frame's number, other channel */
+	CYWFM_SDPCM_SEQ_SHARED,	/* the early frame's number, other channel */
+	CYWFM_SDPCM_SEQ_OVERFLOW /* control frame ahead, no room to hold it */
 };
 
 int	cywfmSdpcmSeqGap(uint8_t expected, uint8_t got);

@@ -39,6 +39,8 @@ cywfmSeqRingOrder(unsigned order)
 		return ("back");
 	case CYWFM_SDPCM_SEQ_SHARED:
 		return ("shared");
+	case CYWFM_SDPCM_SEQ_OVERFLOW:
+		return ("overflow");
 	}
 	return ("?");
 }

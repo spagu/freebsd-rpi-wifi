@@ -365,6 +365,7 @@ struct cywfmSoftc {
 	u_int		rxSeqLost;	/* numbers that never came, summed */
 	u_int		rxSeqBack;	/* frames with a number seen before */
 	u_int		rxSeqShared;	/* the number of an early frame */
+	u_int		rxSeqOverflow;	/* control frames ahead, table full */
 	u_int		rxPollFrames;	/* frames read in the current poll */
 	uint16_t	rxPrevLen;	/* the frame before: length, channel, */
 	uint8_t		rxPrevChan;	/* number; the one before that */
