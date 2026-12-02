@@ -9,7 +9,8 @@
  *
  * The chip state.  hw.cywfm.chip_state reads a set of chip registers
  * and the module's view of the frame channel and returns them as one
- * line, which also goes to the log (it is read by name only: a listing
+ * line, which is the reply of the sysctl and, with hw.cywfm.debug, also
+ * goes to the log (it is read by name only: a listing
  * of hw.cywfm skips it, so `sysctl hw.cywfm` touches no register): the
  * sleep and clock registers of
  * function 1, the bytes left of a receive frame, the SDIO core's raw
@@ -74,22 +75,7 @@ SYSCTL_INT(_hw_cywfm, OID_AUTO, unload_reset, CTLFLAG_RWTUN,
 SYSCTL_PROC(_hw_cywfm, OID_AUTO, chip_state,
     CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_MPSAFE | CTLFLAG_SKIP, NULL, 0,
     cywfmSysctlChipState, "A",
-    "Chip registers read now by the poll thread (logged too)");
-
-/* Append " name=value" or " name=?" to buf. */
-static void
-cywfmStateAdd(char *buf, size_t len, const char *name, int error,
-    uint32_t val)
-{
-	size_t used = strlen(buf);
-
-	if (used >= len)
-		return;
-	if (error != 0)
-		snprintf(buf + used, len - used, " %s=?", name);
-	else
-		snprintf(buf + used, len - used, " %s=%#x", name, val);
-}
+    "Chip registers read now by the poll thread");
 
 /* A function 1 register read with CMD52. */
 static void
@@ -209,7 +195,10 @@ cywfmSysctlChipState(SYSCTL_HANDLER_ARGS)
 	if (error != 0)
 		return (error);
 	strlcpy(buf, "no poll thread", sizeof(buf));
-	if (req->oldptr != NULL) {
+	if (req->oldptr == NULL) {
+		/* The size probe: no register is read; room for any line. */
+		cywfmStateProbe(buf, sizeof(buf));
+	} else {
 		mtx_lock(&sc->pollMtx);
 		if (sc->pollTd != NULL && !sc->pollStop) {
 			sc->stateDone = false;
@@ -224,9 +213,11 @@ cywfmSysctlChipState(SYSCTL_HANDLER_ARGS)
 			sc->stateReq = false;
 		}
 		mtx_unlock(&sc->pollMtx);
-		printf("cywfm: chip state now:%s\n", buf);
+		if (cywfmDebug)
+			printf("cywfm: chip state now:%s\n", buf);
 	}
 	cywfmLifeExit();
+	/* No lock is held here: the copy-out may fault and sleep. */
 	return (sysctl_handle_string(oidp, buf, sizeof(buf), req));
 }
 

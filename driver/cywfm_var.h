@@ -93,6 +93,7 @@
 #include "cywfm_sdpcmseq.h"
 #include "cywfm_seqring.h"
 #include "cywfm_start.h"
+#include "cywfm_state.h"
 #include "cywfm_wlif.h"
 #include "cywfm_wlkey.h"
 #include "cywfm_wlmvap.h"
@@ -126,7 +127,6 @@
 				    CYWFM_BCDC_HDR_LEN)
 #define	CYWFM_FW_VERSION_LEN	128
 #define	CYWFM_CLM_VERSION_LEN	256
-#define	CYWFM_STATE_LEN		512	/* text of hw.cywfm.chip_state */
 #define	CYWFM_MAC_LEN		6
 #define	CYWFM_EV_QLEN		16	/* events waiting for the task */
 /* Event data kept in full: a scan result holds a whole BSS record. */
