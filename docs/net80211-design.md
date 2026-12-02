@@ -70,7 +70,7 @@ The rule here is the narrower one: only status 6 of events 3, 7 and 9 is ignored
 
 The "ignored" path is compiled and host-tested. Not measured: a run that shows one such event with the join going on to `RUN`. `hw.cywfm.join_unsolicited` counts them; it stayed 0 over more than 200 joins on the Pi 4 in the first-join runs.
 
-**First join after a load.** On the Pi 4 and the Pi 5 the first join after a load often fails at its first attempt, with an authentication timeout or an authentication frame the access point does not acknowledge, and a retry joins; the Zero 2 W did not show it (measured). A capture on channel 11 of 28 Pi 4 loads shows the first authentication request with sequence number 38 in 25 of 27 loads, because the firmware's counter restarts at every load, and in 11 of 13 failures that request is acknowledged by the access point and not answered; the retry has a higher number and is answered. What fits this (inferred, the access point's inside is not observable): the access point drops a retransmit-flagged authentication whose number equals the one it last answered for the station. Ruled out: the disassociation at unload (on the air in 26 of 26 unloads), `leave_wait_ms`, and the fields of the join request against Linux `brcmfmac` (only the BSSID differs). The counts, the capture and the separate 5 GHz case from the Pi 4's position are in [boards.md](boards.md#pi-4-and-pi-5-first-join-after-a-load-02210-t87).
+**First join after a load.** On the Pi 4 and the Pi 5 the first join after a load often fails at its first attempt, with an authentication timeout or an authentication frame the access point does not acknowledge, and a retry joins; the Zero 2 W did not show it (measured). A capture on channel 11 of 28 Pi 4 loads shows the first authentication request with sequence number 38 in 25 of 27 loads, because the firmware's counter restarts at every load, and in 11 of 13 failures that request is acknowledged by the access point and not answered; the retry has a higher number and is answered. A second capture of 40 loads agrees: the access point stayed silent in 12 of 15 loads whose first number equalled the last one it had answered in the load before, and in 2 of 25 otherwise. In 3 of its 17 failures the access point did answer, 7 times, and the board never acknowledged. A second join sent by the driver about 1 s after the timeout was tried as an experiment and is not in the tree: the access point answered it in 8 of 8 loads, the board received the answer in 2 of 8, and the share of loads joining without a retry from `wpa_supplicant` did not move (14 of 20 against 11 of 20), while the attempt of `wpa_supplicant` about 3.3 s later joined 6 of 6. That the board does not receive for a few seconds after a failed first attempt is inferred from this, not measured. What fits the silent access point (inferred, the access point's inside is not observable): the access point drops a retransmit-flagged authentication whose number equals the one it last answered for the station. Ruled out: the disassociation at unload (on the air in 26 of 26 unloads), `leave_wait_ms`, and the fields of the join request against Linux `brcmfmac` (only the BSSID differs). The counts, the capture and the separate 5 GHz case from the Pi 4's position are in [boards.md](boards.md#pi-4-and-pi-5-first-join-after-a-load-02210-t87).
 
 ## 4. WPA2 path (handshake on the host)
 
@@ -233,7 +233,7 @@ Sources read: FreeBSD `releng/15.1` (`contrib/wpa`, `sys/net80211`), Linux `brcm
 
     The access point removed the station 0 times in 23 runs. Fisher exact test on loads without a timeout: 0.07 two-sided, so 10 loads do not prove it alone; it agrees with the 20-load result above. The seconds of this comparison are computed from kernel time stamps (about 0.3 s), not from the supplicant log. Control, `0.22.6-t83` with `join_ie_rejoin` 0, 3 loads: 16, 15 and 15 s, no timeout, so ordinary joins are unchanged.
   - Facts that held in every run. Every timed-out authentication ends 764 to 813 ms after the join was sent, a time reported by the firmware. No scan and no other command runs between the leave and the rejoin's join (read from a `debug` 1 load: the leave, a disassociation event with reason 8, a link down with reason 2, then the join's 10 requests). For nearly every timed-out association attempt the access point logged the association: it answered and the station did not hear it. A first join can time out too. The cause is not known.
-  - Result: `join_ie_rejoin` stays off by default. With it on, a first join takes about 5 s in 8 of 10 loads, against about 16 s without it.
+  - Result: `join_ie_rejoin` stays off by default. Measured on `0.22.11-t88` over 30 loads, the Pi 5 against the Zero 2 W's `hostapd` without WMM: a median of 4.9 s to connected with it on (19 of 20 loads within 8 s) against 15.55 s without it (0 of 10 within 8 s). Other access points and the other two boards as station were not run ([boards.md](boards.md#pi-5-as-station-zero-2-w-as-access-point-02211-t88)).
   - Station on the defaults (`join_ie_rejoin` 0), home network (`0.22.5-t82`): ping 19 of 20 on the Pi 5 and 20 of 20 on the Zero 2 W.
   - Pi 4 as station, `0.22.5-t82`, first join on 5 GHz channel 36, 20 loads alternating: defaults against `join_wait_ms` 1000, the first join timed out in 5 of 10 against 7 of 10 loads, timeouts 7 against 17, mean time to connect 4.9 s against 13.0 s. The pause does not help the Pi 4's first join, so `join_wait_ms` stays 0 ([boards.md](boards.md#pi-4-first-join-and-join_wait_ms-0225-t82)).
 - *Not run.* The Pi 4 on `0.22.6-t83` (compiled for `mmcbr` and `sdiob`, not loaded); the rejoin against an access point other than `hostapd` on the Zero 2 W; the Pi 4 and the Zero 2 W as stations against an access point without WMM.
@@ -357,7 +357,7 @@ Module of this branch built on the Pi 4 (15.1, 0 warnings), loaded in place of t
 - **`cap` from the chip:** `ap sta wme 802.11d 802.11h rm cqa cac dualband ampdu ampdu_tx ampdu_rx amsdurx radio_pwrsave btamp p2p proptxstatus mchan p2po anqpo vht-prop-rates dfrts txpwrcache stbc-tx stbc-rx-1ss epno pfnx wnm bsstrans mfp sae_ext fbt`. `mfp` and `sae_ext` are there, `sae` is not.
 - **`extauth_enable`:** reads 1 after a load, takes a write of 0 and of 1 and reads back each.
 - **`mfp`:** reads 1 after a load.
-- **`mgmt_frame`:** a write of 4 zero bytes halted the firmware in one run (`mailbox 0x40012`, "the firmware reports a halt (trap)"); every command after it timed out until the unload. The 4-byte write reaches the firmware as 15 bytes: the name, a NUL and the value (read in source). In later runs on the same board it did not halt the firmware in 0 of 19 loads (`0.22.9-t86`). Without an association (`wlan0` absent, down, up, and with `wpa_supplicant` running) the answer was error -27 (no memory), errno 12, in 8 of 8 loads and `fault` stayed `none`; associated, it was accepted (errno 0) in 7 of 11 loads and answered -27 in 4 of 11. The earlier halt did not reproduce. The 32-byte write below is the recipe that halts it: every time seen (10 of 10 earlier). An unknown name written the same way gives "unsupported" and no halt, so the name is handled by this firmware. The buffer was far shorter than the structure `brcmfmac` sends. The cause of the difference between the two runs is not known.
+- **`mgmt_frame`:** a write of 4 zero bytes halted the firmware in one run (`mailbox 0x40012`, "the firmware reports a halt (trap)"); every command after it timed out until the unload. The value reaches the firmware after the name and a NUL, at the length given (read in source, `cywfmBcdcVar()` in `driver/cywfm_bcdc.c`). That halt was not reproduced in any later 4-byte write, in any interface state. Which writes halt the firmware is measured [below](#which-writes-of-mgmt_frame-halt-the-firmware-measured-02211-t88). An unknown name written the same way gives "unsupported" and no halt, so the name is handled by this firmware.
 - **`extsae_pwe`, `sae_password`:** unsupported on a write too.
 - **`auth_status`:** not settled in this run. The probe write did not reach the chip: the sysctl cut its own text at byte 31 to bound the name, which here fell inside the hex value, and the odd remainder was refused (errno 22). Fixed in the module of the next section.
 
@@ -383,9 +383,28 @@ The layouts come from Linux `drivers/net/wireless/broadcom/brcm80211/brcmfmac/cy
 What it settles:
 
 - **`auth_status` is supported for writing**, and the firmware checks its length: 60 bytes pass, 4 bytes get "bad length". The size of the Linux structure is right for 7.45.286. Whether all-zero flags did anything inside the firmware is not known; no event came back.
-- **`mgmt_frame` halts the firmware whenever the module sends it outside an external authentication**: with the radio down or up, with no body or a minimal one. No status code comes back, so the firmware gives no hint whether the format is wrong or the state is. What a halt rules out: a write of this variable as a probe. Every probe write costs a reload.
+- **`mgmt_frame` halted the firmware in passes B, C and D**: with no `wlan0`, and with `wlan0` up and no carrier, with no body or a minimal one. No status code comes back, so the firmware gives no hint whether the format is wrong or the state is. A later run narrowed it down (next section): the halt needs a value of about 12 bytes or more and an interface that was never created or is not associated. A write of this variable is still no probe, because with `recover` 0 every halt costs a reload.
 - **What could have gone on air:** in B, C and D at most one authentication frame (24-byte header, no body in B and C, 6 bytes in D) to the all-zero address on channel 1. No station has that address. Whether the firmware transmitted before it halted is not known.
 - **Still open:** whether `mgmt_frame` works after the firmware itself asks for external authentication (event 187 during a join to a SAE network with `extauth_enable` 1), which is when Linux uses it, or needs a version other than 0 on this build. That needs a WPA3 network and a join path that does not exist on FreeBSD yet (section above).
+
+#### Which writes of `mgmt_frame` halt the firmware (measured, `0.22.11-t88`)
+
+Pi 4, 15.1, `mmcbr`. Each try is a fresh load, a state, the write and 6 s of waiting; 3 tries per cell. "Header" is the 32-byte structure above with the values of pass B, cut to the length. Halts per tries:
+
+| Value bytes | no `wlan0` since the load, zeros | same, header | `wlan0` created and down, zeros / header | `wlan0` up, zeros / header |
+| --- | --- | --- | --- | --- |
+| 4, 8 | 0 of 6 | 0 of 6 | 0 of 6 / 0 of 6 | 0 of 6 / 0 of 6 |
+| 9 | 0 of 3 | not run | not run | not run |
+| 10, 11 | 2 of 6 | not run | not run | not run |
+| 12 | 6 of 6 | 2 of 3 | 0 of 3 / 0 of 3 | 0 of 3 / 0 of 3 |
+| 16, 24 | 6 of 6 | not run | 0 of 6 / 0 of 6 | 1 of 6 / 0 of 6 |
+| 32 | 3 of 3 | 3 of 3 | 0 of 3 / 0 of 3 | 0 of 3 / 0 of 3 |
+
+- With no `wlan0` created since the load, zeros of 12 bytes and more halt the firmware (15 of 15) and values up to 9 bytes get firmware error -27 (no memory), errno 12, with no halt. The edge lies at 10 to 11 bytes (1 of 3 each).
+- After `ifconfig wlan0 create wlandev cywfm0 country GB` the same writes halted it once in 72 tries. That try had `wlan0` up while a join was being retried and never succeeded, which matches passes C and D above (up, no carrier). No try on an associated interface halted.
+- Zeros and the header behave alike, so the contents of the frame do not decide.
+- The halt reads `trap: mailbox 0x40012, type 0x4 epc 0x1c115a pc 0x1c115a; down`. The way back is `kldunload cywfm; kldload cywfm`, or `recover` 1, which restarted the chip in 3 of 3 halts.
+- Not known: what the firmware reads from the 12th byte on when no interface exists. The per-length rows are in [boards.md](boards.md#pi-4-unload-against-reads-mgmt_frame-monitor-and-the-stall-count-02211-t88).
 
 ### The two routes
 
@@ -452,7 +471,7 @@ After the status, the association and the 4-way handshake run as for WPA2-PSK, w
 - before a join with AKM 8: `extauth_enable` 1, `wpa_auth` `0x40000`, `mfp` 2 (the refusal "WPA3-SAE is not supported" in `cywfmWlRsnSecurity()` goes); `extsae_pwe` for hash-to-element is unsupported on 7.45.286, so hunting-and-pecking only, unless a later firmware answers it;
 - enable events 187 to 190 through `event_msgs_ext` (the 144-bit `event_msgs` ends at 143; on the Pi 4 a read of `event_msgs_ext` gives errno 5, a write was not tried);
 - event 187: post the external authentication message (BSSID, SSID, AKM); event 188: post the received Authentication frame; events 189 and 190: the transmit status, if item 3 carries it;
-- the transmit request: write `mgmt_frame` (32-byte header and the body, layout above), only inside an external authentication the firmware started, since every write outside one halted the firmware;
+- the transmit request: write `mgmt_frame` (32-byte header and the body, layout above), only inside an external authentication the firmware started, since a write outside one halts the firmware when the interface is absent or not associated;
 - the status request: write `auth_status` (60 bytes, flags 4 success or 3 fail, peer, SSID, PMKID); the 60-byte length is accepted by 7.45.286;
 - `extsae_transition_mode` (reads 1) for WPA2/WPA3 mixed networks: what it changes is not known.
 
@@ -492,7 +511,7 @@ None for 802.11w. None in the kernel for SAE either, if a module may define its 
 
 ### Open questions
 
-1. Pi 4: whether `mgmt_frame` is accepted during an external authentication the firmware started (event 187), or needs another version number. Outside one, every write tried halts the firmware. `cap`, `extauth_enable` and `auth_status` are answered above.
+1. Pi 4: whether `mgmt_frame` is accepted during an external authentication the firmware started (event 187), or needs another version number. Outside one, a write of 12 bytes or more halts the firmware when no `wlan0` was created or the interface is not associated. `cap`, `extauth_enable` and `auth_status` are answered above.
 2. Zero 2 W: what `extsae` means. The other names of this question are answered: none of them works there.
 3. Whether `wsec_key` index 4 or 5 with AES-CCM installs the IGTK on 7.45.286 and 7.45.96.s1 as on the chips `brcmfmac` runs, and whether the receive IPN must be set (`brcmfmac` sets it from the key sequence; the module leaves it 0).
 4. Whether `mfp` must come before `wpa_auth` or with the radio down on these builds.

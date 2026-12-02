@@ -480,7 +480,7 @@ Pi 5, FreeBSD 15.0, full series, module built on the board, 0 panics, 0 hangs, 0
 
 What the checks show about the plan above: `ctl_timeouts` rises with a 1 ms limit only when the card interrupt is off (the Zero 2 W and the Pi 5, and the Pi 4 with `card_intr=0`); with the card interrupt on, the answer beats the limit and the counter stays 0. A 4-byte zero write to `mgmt_frame` does not halt the firmware on the Pi 4 in this run; the 32-byte write does, and the trap record is then read every time.
 
-Not verified: `devctl` notifications on the Pi 5 (not captured). Not run on any board: the real `bus`, `frames` and `stall` faults. Not run on the Pi 5: a real trap (nobody at the power switch). Not run on `sdiob`: everything (compiled only).
+The `devctl` notifications were captured on the Pi 5 on `0.22.11-t88` for two injected faults: `RESTARTED` with `class=trap` and `DOWN` with `class=bus`, 2 of 2. Not run on any board: the real `bus`, `frames` and `stall` faults. Not run on the Pi 5: a real trap (nobody at the power switch). Not run on `sdiob`: everything (compiled only).
 
 ## Decisions
 
