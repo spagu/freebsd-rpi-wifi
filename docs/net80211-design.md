@@ -6,7 +6,7 @@ Design for iterations 9b to 11. The chip runs scanning, authentication, associat
 
 `cywfm` attaches to net80211 as a **station-only FullMAC driver** with its own small glue in the module. `ifconfig wlan0 create wlandev cywfm0`, `wpa_supplicant` and `dhclient` work unchanged. The fallback (an Ethernet interface with a private control path, section 6) is not needed.
 
-Everything below uses only what stock 15.0 exports. Checked on the machine (`15.0-RELEASE-p13`): `ieee80211_vap_deliver_data`, `ieee80211_vap_ifp_check_is_running`, `ieee80211_sta_join`, `ieee80211_scan_done`, `ieee80211_new_state` and `ieee80211_crypto_set_supported_hardware_ciphers` are in `kernel` or `wlan.ko`; `IEEE80211_C_8023ENCAP` is in the installed headers, and the `releng/15.0` `ieee80211_output.c` honours it (lines 272, 309). `wpa_supplicant` is installed. No kernel rebuild, no net80211 patch.
+Everything below uses only what stock FreeBSD exports. Checked on the machine (`15.0-RELEASE-p13`): `ieee80211_vap_deliver_data`, `ieee80211_vap_ifp_check_is_running`, `ieee80211_sta_join`, `ieee80211_scan_done`, `ieee80211_new_state` and `ieee80211_crypto_set_supported_hardware_ciphers` are in `kernel` or `wlan.ko`; `IEEE80211_C_8023ENCAP` is in the installed headers, and the `releng/15.0` `ieee80211_output.c` honours it (lines 272, 309). `wpa_supplicant` is installed. No kernel rebuild, no net80211 patch.
 
 The generic FullMAC layer of `b1nc0d3x/bwfm-driver` (`ieee80211_fullmac.c`, 2904 lines, BSD-2-Clause) is the closest prior art and runs on stock 15.1. It is not taken over: about 1200 of its lines are access point, SAE and private ioctl support that the first release does not need. Its station logic and its notes on firmware quirks are the reference for the scan and join code.
 

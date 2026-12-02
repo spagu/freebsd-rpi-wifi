@@ -1,6 +1,6 @@
 # Test matrix
 
-Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.11-t88` (README badge). It was built on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7), 0 warnings each, and loaded there for `mmcbr` (runs b20 and b21; `sdiob` compiled only). It was built and run on the Pi 5 (15.0, runs e16 and e17), 0 warnings. It was not built at this exact version on the Zero 2 W; its newest module there is `0.22.10-t87` (run d27, 0 warnings). The error recovery and board default cells come from runs of `0.22.8-t85` on all three boards (b19, d25, e15). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board, FreeBSD version and kernel it has been booted with. The tree is module version `0.22.11-t88` (README badge). It was built on the Pi 4 for `mmcbr` and `sdiob` (FreeBSD 15.1-RELEASE-p7), 0 warnings each, and loaded there for `mmcbr` (runs b20 and b21; `sdiob` compiled only). It was built and run on the Pi 5 (15.0, runs e16 and e17), 0 warnings. It was not built at this exact version on the Zero 2 W; its newest module there is `0.22.10-t87` (run d27, 0 warnings). The error recovery and board default cells come from runs of `0.22.8-t85` on all three boards (b19, d25, e15). Cells not named below are from earlier runs, named in the run key. The driver was tested on FreeBSD 15.0 earlier; current work and testing are on 15.1. The Pi 5 columns marked 15.0 hold runs made before that board moved to 15.1.
 
 The newest runs:
 
@@ -27,100 +27,98 @@ A ✓ is a result from a run named in the run key; nothing is inferred from anot
 
 ## Configurations
 
-Seven combinations have been booted with the module. All FreeBSD versions are RELEASE, arm64.
+Five combinations have been booted with the module. All FreeBSD versions are RELEASE, arm64.
 
 | Column | Board | FreeBSD | Kernel |
 | --- | --- | --- | --- |
-| P4 15.0 | Pi 4 Model B | 15.0 (p13) | GENERIC |
 | P4 15.1 | Pi 4 Model B | 15.1 (p7) | GENERIC |
-| Z 15.0 | Pi Zero 2 W | 15.0 (p13) | GENERIC |
 | Z 15.1 | Pi Zero 2 W | 15.1 (p7) | GENERIC |
 | P5 15.0 | Pi 5 Model B | 15.0 | GENERIC, started through UEFI firmware |
-| P5 15.1 | Pi 5 Model B | 15.1 | GENERIC: never booted with the module |
+| P5 15.1 | Pi 5 Model B | 15.1 | GENERIC: the module has not been run there yet |
 | P5 MMC | Pi 5 Model B | 15.0 | `GENERIC-MMCCAM` built on the board, plus `patches/test-kernel-mountroot-noask.diff`, `sdiob` bus layer |
 
 No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.diff` compiles against the 15.0 headers; a kernel built with it was never booted. One `GENERIC` + `INVARIANTS` kernel was booted once on the Pi 4 with the stand-alone reproducer, without `cywfm` ([freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md)). Every cell of such a column would be `·`.
 
 ## Station, bring-up and diagnostics
 
-| Feature | P4 15.0 | P4 15.1 | Z 15.0 | Z 15.1 | P5 15.0 | P5 15.1 | P5 MMC |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| **Bring-up** | | | | | | | |
-| Module load, card and chip ID read | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ |
-| Firmware start | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✗ |
-| Reload without restart | ✓ | ✓ | ✓ | ✓ | ✓ | · | ◐ |
-| Boot from `rc.conf` | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
-| Card-install script (`prepare-card`, `card-install.sh`) | · | · | · | · | · | · | · |
-| Released binary from `release/` | · | · | · | · | ✓ | · | n/a |
-| **Station** | | | | | | | |
-| Scan | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
-| Scan lists TKIP-only, WEP and mixed-TKIP networks | · | · | · | · | ✓ | · | · |
-| Association at 2.4 GHz | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
-| Association at 5 GHz | ✓ | ◐ | n/a | n/a | ✓ | · | · |
-| WPA2-PSK | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
-| WPA-PSK (TKIP) | · | · | · | · | ◐ | · | · |
-| WEP | · | · | · | ◐ | ◐ | · | · |
-| Open network | · | · | · | · | ✓ | · | · |
-| DHCP | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
-| Traffic: ping flood and TCP | ◐ | ✓ | ✓ | ✓ | ✓ | · | · |
-| TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | · | · | · | · | · | · | · |
-| Reassociation after an access point restart | ✓ | · | ✓ | · | · | · | · |
-| Regulatory country | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
-| Firmware country claimed at attach (`country_claim`) | · | ✓ | · | ◐ | ✓ | · | · |
-| Request element check (`join_ie_differs`) | · | ◐ | · | ◐ | ✓ | · | · |
-| Rejoin on a differing element (`join_ie_rejoin`) | · | ◐ | · | ◐ | ◐ | · | · |
-| 802.11w (`mfp=1`) | · | ◐ | · | ◐ | ◐ | · | · |
-| Power save (`pm`) | · | ◐ | · | ◐ | ◐ | · | · |
-| **Diagnostics** | | | | | | | |
-| `fw_get` probes | ✓ | ✓ | · | ✓ | ✓ | · | · |
-| Counters and stage under `sysctl hw.cywfm` | ✓ | ✓ | ✓ | ✓ | ✓ | · | ◐ |
-| Board report (`board-report.sh`) | · | ✓ | · | ✓ | ✓ | · | · |
-| Self-test (`self-test.sh`) | · | ◐ | · | ✓ | ✓ | · | · |
-| Chip state and unload reset (`chip_state`, `unload_reset`) | · | ◐ | · | ◐ | ◐ | · | · |
-| Monitor probe (`mon_probe`, `mon_set`) | · | · | · | ✓ | · | · | · |
-| Monitor interface (`hw.cywfm.monitor`) | · | ◐ | · | ◐ | ◐ | · | · |
-| Pi 5 `WL_ON` from the module (`pi5_wl_on`) | n/a | n/a | n/a | n/a | · | · | n/a |
+| Feature | P4 15.1 | Z 15.1 | P5 15.0 | P5 15.1 | P5 MMC |
+| --- | --- | --- | --- | --- | --- |
+| **Bring-up** | | | | | |
+| Module load, card and chip ID read | ✓ | ✓ | ✓ | · | ✓ |
+| Firmware start | ✓ | ✓ | ✓ | · | ✗ |
+| Reload without restart | ✓ | ✓ | ✓ | · | ◐ |
+| Boot from `rc.conf` | ✓ | ✓ | ✓ | · | · |
+| Card-install script (`prepare-card`, `card-install.sh`) | · | · | · | · | · |
+| Released binary from `release/` | · | · | ✓ | · | n/a |
+| **Station** | | | | | |
+| Scan | ✓ | ✓ | ✓ | · | · |
+| Scan lists TKIP-only, WEP and mixed-TKIP networks | · | · | ✓ | · | · |
+| Association at 2.4 GHz | ✓ | ✓ | ✓ | · | · |
+| Association at 5 GHz | ◐ | n/a | ✓ | · | · |
+| WPA2-PSK | ✓ | ✓ | ✓ | · | · |
+| WPA-PSK (TKIP) | · | · | ◐ | · | · |
+| WEP | · | ◐ | ◐ | · | · |
+| Open network | · | · | ✓ | · | · |
+| DHCP | ✓ | ✓ | ✓ | · | · |
+| Traffic: ping flood and TCP | ✓ | ✓ | ✓ | · | · |
+| TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | · | · | · | · | · |
+| Reassociation after an access point restart | · | · | · | · | · |
+| Regulatory country | ✓ | ✓ | ✓ | · | · |
+| Firmware country claimed at attach (`country_claim`) | ✓ | ◐ | ✓ | · | · |
+| Request element check (`join_ie_differs`) | ◐ | ◐ | ✓ | · | · |
+| Rejoin on a differing element (`join_ie_rejoin`) | ◐ | ◐ | ◐ | · | · |
+| 802.11w (`mfp=1`) | ◐ | ◐ | ◐ | · | · |
+| Power save (`pm`) | ◐ | ◐ | ◐ | · | · |
+| **Diagnostics** | | | | | |
+| `fw_get` probes | ✓ | ✓ | ✓ | · | · |
+| Counters and stage under `sysctl hw.cywfm` | ✓ | ✓ | ✓ | · | ◐ |
+| Board report (`board-report.sh`) | ✓ | ✓ | ✓ | · | · |
+| Self-test (`self-test.sh`) | ◐ | ✓ | ✓ | · | · |
+| Chip state and unload reset (`chip_state`, `unload_reset`) | ◐ | ◐ | ◐ | · | · |
+| Monitor probe (`mon_probe`, `mon_set`) | · | ✓ | · | · | · |
+| Monitor interface (`hw.cywfm.monitor`) | ◐ | ◐ | ◐ | · | · |
+| Pi 5 `WL_ON` from the module (`pi5_wl_on`) | n/a | n/a | · | · | n/a |
 
 ## Access point, bus and power, offloads
 
-| Feature | P4 15.0 | P4 15.1 | Z 15.0 | Z 15.1 | P5 15.0 | P5 15.1 | P5 MMC |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| **Access point** | | | | | | | |
-| `hostap`, open | · | ◐ | · | ◐ | ◐ | · | · |
-| `hostap`, WPA2-PSK (`hostapd`) | · | ◐ | · | ◐ | · | · | · |
-| `hostap`, static WEP | · | · | · | ◐ | · | · | · |
-| `hostap`, WPA/WPA2 mixed, CCMP in both elements | · | ◐ | · | ✓ | · | · | · |
-| `hostap`, WPA-PSK (TKIP) only, and mixed with TKIP in both elements | · | · | · | ◐ | · | · | · |
-| `hostap`, hidden SSID (`hidessid`): client returns after a kick and a vap re-create | · | · | · | ✓ | · | · | · |
-| `hostap`, hidden SSID on a running BSS without a restart (`ap_hide_live`) | · | ◐ | · | ◐ | · | · | · |
-| `hostap`, no open BSS after `hostapd` stops | · | ✓ | · | ✓ | · | · | · |
-| `hostap`, interface-up started again (`ap_up_retry`) | · | ◐ | · | ◐ | · | · | · |
-| 40 and 80 MHz (`ap_wide`) | · | · | n/a | n/a | · | · | · |
-| DFS channels | · | · | n/a | n/a | · | · | · |
-| Second interface, station and access point | · | · | · | · | · | · | · |
-| `hostap`, remove a station (`ap_kicks`) | · | · | · | ✓ | · | · | · |
-| `hostap`, stop and start of the access point, client returns | · | · | · | ✓ | · | · | · |
-| `hostap`, vap destroy and create, client returns | · | · | · | ✓ | · | · | · |
-| Unload with the access point vap up | · | · | · | ✓ | · | · | · |
-| **Bus and power** | | | | | | | |
-| Shared-interrupt filter (`irq_fix`) | ✓ | ✓ | n/a | n/a | n/a | n/a | n/a |
-| Start with `irq_fix=0` | ✓ | ✓ | ✓ | ✓ | ✓ | · | n/a |
-| `card_guard=1` | ✓ | ✓ | · | ✓ | ✓ | · | · |
-| High-speed bus (`bus_hs`) | · | ✓ | · | ✓ | ◐ | · | · |
-| Aggregated receive (`glom_rx`) | · | ✓ | · | ✓ | ✓ | · | · |
-| CMD53 in block mode on function 2 (`f2_block`) | · | ✓ | · | ✓ | ✓ | · | · |
-| Card interrupt (`card_intr`) | · | ✓ | · | ✓ | n/a | · | — |
-| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | · | ◐ | · | ◐ | ◐ | · | · |
-| Bus sleep (`bus_sleep`) | · | ✓ | · | n/a | ✓ | · | · |
-| Error recovery (`recover`, `fault`, `fault_inject`) | · | ◐ | · | ◐ | ◐ | · | · |
-| Flow control stall guard (`fc_stall_ms`) | · | ✓ | · | · | · | · | · |
-| Poll pacing while the firmware holds the data | · | ◐ | · | · | · | · | · |
-| `sdiob` bus layer stages | n/a | n/a | n/a | n/a | n/a | n/a | ◐ |
-| **Firmware offloads** | | | | | | | |
-| ARP offload | · | ✓ | · | ✓ | ✓ | · | · |
-| ND offload | · | n/a | · | ✓ | n/a | · | · |
-| Packet filter | · | ◐ | · | ◐ | ◐ | · | · |
-| Keep-alive | · | ◐ | · | ◐ | ◐ | · | · |
+| Feature | P4 15.1 | Z 15.1 | P5 15.0 | P5 15.1 | P5 MMC |
+| --- | --- | --- | --- | --- | --- |
+| **Access point** | | | | | |
+| `hostap`, open | ◐ | ◐ | ◐ | · | · |
+| `hostap`, WPA2-PSK (`hostapd`) | ◐ | ◐ | · | · | · |
+| `hostap`, static WEP | · | ◐ | · | · | · |
+| `hostap`, WPA/WPA2 mixed, CCMP in both elements | ◐ | ✓ | · | · | · |
+| `hostap`, WPA-PSK (TKIP) only, and mixed with TKIP in both elements | · | ◐ | · | · | · |
+| `hostap`, hidden SSID (`hidessid`): client returns after a kick and a vap re-create | · | ✓ | · | · | · |
+| `hostap`, hidden SSID on a running BSS without a restart (`ap_hide_live`) | ◐ | ◐ | · | · | · |
+| `hostap`, no open BSS after `hostapd` stops | ✓ | ✓ | · | · | · |
+| `hostap`, interface-up started again (`ap_up_retry`) | ◐ | ◐ | · | · | · |
+| 40 and 80 MHz (`ap_wide`) | · | n/a | · | · | · |
+| DFS channels | · | n/a | · | · | · |
+| Second interface, station and access point | · | · | · | · | · |
+| `hostap`, remove a station (`ap_kicks`) | · | ✓ | · | · | · |
+| `hostap`, stop and start of the access point, client returns | · | ✓ | · | · | · |
+| `hostap`, vap destroy and create, client returns | · | ✓ | · | · | · |
+| Unload with the access point vap up | · | ✓ | · | · | · |
+| **Bus and power** | | | | | |
+| Shared-interrupt filter (`irq_fix`) | ✓ | n/a | n/a | n/a | n/a |
+| Start with `irq_fix=0` | ✓ | ✓ | ✓ | · | n/a |
+| `card_guard=1` | ✓ | ✓ | ✓ | · | · |
+| High-speed bus (`bus_hs`) | ✓ | ✓ | ◐ | · | · |
+| Aggregated receive (`glom_rx`) | ✓ | ✓ | ✓ | · | · |
+| CMD53 in block mode on function 2 (`f2_block`) | ✓ | ✓ | ✓ | · | · |
+| Card interrupt (`card_intr`) | ✓ | ✓ | n/a | · | — |
+| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | ◐ | ◐ | ◐ | · | · |
+| Bus sleep (`bus_sleep`) | ✓ | n/a | ✓ | · | · |
+| Error recovery (`recover`, `fault`, `fault_inject`) | ◐ | ◐ | ◐ | · | · |
+| Flow control stall guard (`fc_stall_ms`) | ✓ | · | · | · | · |
+| Poll pacing while the firmware holds the data | ◐ | · | · | · | · |
+| `sdiob` bus layer stages | n/a | n/a | n/a | n/a | ◐ |
+| **Firmware offloads** | | | | | |
+| ARP offload | ✓ | ✓ | ✓ | · | · |
+| ND offload | n/a | ✓ | n/a | · | · |
+| Packet filter | ◐ | ◐ | ◐ | · | · |
+| Keep-alive | ◐ | ◐ | ◐ | · | · |
 
 ## Not implemented and known limits
 
@@ -204,11 +202,6 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 
 | Id | Configuration | Module version | What ran |
 | --- | --- | --- | --- |
-| a1 | P4 15.0 | `0.2.x` to `0.9.0-iter8` | stages, firmware, `card_guard`, `irq_fix`, reload, flood |
-| a2 | P4 15.0 | `0.10.0-iter9b` | scan on both bands |
-| a3 | P4 15.0 | `0.11.0-iter10a` to `0.13.0-iter11` | WPA2, DHCP, flood, rekey, 5 GHz |
-| a4 | P4 15.0 | `0.13.1` to `0.14.1` | country, 5 GHz, boot from `rc.conf`, access point restart |
-| a5 | P4 15.0 | `0.16.1-t36` | both bands, flood, `irq_fix=0` refusal, `card_guard=1` |
 | b1 | P4 15.1 | `0.16.1-t36` | load cycles, 5 GHz, release file, TCP, boot from `rc.conf`, `irq_fix=0` |
 | b2 | P4 15.1 | `0.17.0-t29` | load cycles, flood, `irq_fix=0` |
 | b6 | P4 15.1 | `0.21.8-t62b` | 41.67 MHz bus clock: loads, reload cycles, TCP on both bands |
@@ -224,12 +217,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | b16 | P4 15.1 | `0.22.3-t79` (`mmcbr`) | [boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81): country claim, channel table, vap cycles, `hostapd` starts with `ap_up_retry` 0 and 1, monitor channel 6, widths and channel switching; no client |
 | b17 | P4 15.1 | `0.22.4-t81` (`mmcbr`) | [boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81): `hostapd` starts with `ap_up_retry` 1, station joins with `join_ie_rejoin` 1, 15 minute holds; no client |
 | b18 | P4 15.1 | `0.22.5-t82` (`mmcbr`) | [boards.md](boards.md#pi-4-first-join-and-join_wait_ms-0225-t82): first join on 5 GHz channel 36 with the defaults and `join_wait_ms` 1000, 10 loads each, ping |
-| c1 | Z 15.0 | `0.15.0-t33` | start path, scan |
-| c2 | Z 15.0 | `0.15.0-t33`, `0.15.1-t34` | WPA2, DHCP, flood, `irq_fix=0`, reloads |
-| c3 | Z 15.0 | `0.16.0-t35` | boot from `rc.conf`, TCP, flood |
-| c4 | Z 15.0 | `0.16.0-t35` | access point restart, long association |
-| c5 | Z 15.0 | `0.16.1-t36` | TCP, boots, the `release/` file |
-| d1 | Z 15.1 | `0.16.1-t36` | the 15.0 runs repeated, release file, self-test |
+| d1 | Z 15.1 | `0.16.1-t36` | the earlier runs repeated, release file, self-test |
 | d2 | Z 15.1 | `0.17.1-t30` branch with WEP | WEP negative side, `cap`, `mfp=0` regression |
 | d3 | Z 15.1 | `0.16.1-t36` | ping floods |
 | d4 | Z 15.1 | `0.17.5-t43d` | `counters`, TCP |
@@ -281,14 +269,13 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 
 Newest runs per feature, by key. Runs below `0.22` are named without results.
 
-- **Module load, firmware start, reload:** P4 15.0 a1, a5; P4 15.1 b1, b7; Z 15.0 c1, c2; Z 15.1 d1, d5; P5 15.0 e1, e2, e3; P5 MMC g1 (load and chip ID only), g2.
-- **Boot from `rc.conf`:** a4, b1, b7, c3, d1, d5, d24, e2.
-- **Released binary:** the file is the Pi 5's boot module, `0.22.11-t88` (SHA-256 compared with the board's `/boot/modules`); it was not loaded on the other boards. b1, c5, d1 and e4 ran an earlier file.
+- **Module load, firmware start, reload:** P4 15.1 b1, b7; Z 15.1 d1, d5; P5 15.0 e1, e2, e3; P5 MMC g1 (load and chip ID only), g2.
+- **Boot from `rc.conf`:** b1, b7, d1, d5, d24, e2.
+- **Released binary:** the file is the Pi 5's boot module, `0.22.11-t88` (SHA-256 compared with the board's `/boot/modules`); it was not loaded on the other boards. b1, d1 and e4 ran an earlier file.
 - **Card-install script:** host tests only (`tests/test_card.sh`, `test_card_install.sh`, the Windows script on folders). Never run on a card or a board ([install-card.md](install-card.md)).
-- **Scan, 2.4 GHz, WPA2-PSK, DHCP, 5 GHz, traffic, country:** a2 to a5; b1, b7; c1 to c3, c5; d1, d5; e1, e2.
-- **Reassociation:** a4, c4.
-- **`irq_fix`, `card_guard`, `irq_fix=0` start:** a1, a5, b1, b2; c2, d1, d5; d8; e4.
-- **`fw_get`:** a1, b10, d9, d16, e5, b21.
+- **Scan, 2.4 GHz, WPA2-PSK, DHCP, 5 GHz, traffic, country:** b1, b7; d1, d5; e1, e2.
+- **`irq_fix`, `card_guard`, `irq_fix=0` start:** b1, b2; d1, d5; d8; e4.
+- **`fw_get`:** b10, d9, d16, e5, b21.
 - **Stall guard, poll pacing:** b10, b11 (Pi 4 only); b21 (30 loads on channel 11, no stall).
 - **Aggregated receive, bus sleep, ND offload:** b10 on the Pi 4; d12 on the Zero 2 W; e5, e6 on the Pi 5. **Aggregated receive on `0.22.11-t88`:** b20 (Pi 4), e16 (Pi 5).
 - **Block mode, card interrupt, board report:** b8, d8, d15, e4, e6; b19, d25 (the settings on the current module).
@@ -306,17 +293,17 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 
 ## What the table shows
 
-The two tables hold 64 feature rows and 7 configurations: 448 cells. The six rows without code (five known limits and one not implemented) are not counted.
+The two tables hold 64 feature rows and 5 configurations: 320 cells. The six rows without code (five known limits and one not implemented) are not counted.
 
 | Result | Cells |
 | --- | --- |
-| ✓ run and passed | 113 |
-| ◐ partly run | 53 |
-| ✗ run and failed | 2 |
-| · code in the module, never run there | 251 |
-| n/a | 28 |
+| ✓ run and passed | 82 |
+| ◐ partly run | 52 |
+| ✗ run and failed | 1 |
+| · code in the module, never run there | 164 |
+| n/a | 20 |
 | — no code | 1 |
 
-Per configuration, ✓ / ◐ / ✗ / ·: P4 15.0 16 / 1 / 0 / 45; P4 15.1 26 / 18 / 0 / 17; Z 15.0 14 / 0 / 0 / 44; Z 15.1 31 / 18 / 0 / 8; P5 15.0 25 / 13 / 1 / 21; P5 15.1 0 / 0 / 0 / 62; P5 MMC 1 / 3 / 1 / 54. The n/a cells per configuration: 2, 3, 6, 7, 4, 2 and 4; the one `—` is on P5 MMC.
+Per configuration, ✓ / ◐ / ✗ / ·: P4 15.1 25 / 18 / 0 / 18; Z 15.1 30 / 18 / 0 / 9; P5 15.0 26 / 13 / 0 / 21; P5 15.1 0 / 0 / 0 / 62; P5 MMC 1 / 3 / 1 / 54. The n/a cells per configuration: 3, 7, 4, 2 and 4; the one `—` is on P5 MMC.
 
-168 cells have a run behind them. Of the 64 rows, 5 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1. Counted from the tables by script.
+135 cells have a run behind them. Of the 64 rows, 6 have no ✓ or ◐ in any column. No run exists for the Pi 5 on 15.1 yet. Counted from the tables by script.

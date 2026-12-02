@@ -164,7 +164,7 @@ Step 0 alone is about 250 lines, mostly mechanical. Steps 3 and 4 together are a
 
 ### Risky parts
 
-- **The park absorption (step 4).** It depends on the exact callers of `iv_newstate` in 15.1 (four, multi-vap.md 2.2). A change in net80211 breaks it silently, so the test must be re-read against each release (15.0 is not read yet). A wrong guess leaves net80211 thinking the AP runs while the firmware's BSS is down, or the reverse.
+- **The park absorption (step 4).** It depends on the exact callers of `iv_newstate` in 15.1 (four, multi-vap.md 2.2). A change in net80211 breaks it silently, so the test must be re-read against each release. A wrong guess leaves net80211 thinking the AP runs while the firmware's BSS is down, or the reverse.
 - **The firmware's channel behaviour (B7) and the stop without `DOWN` (B6).** Both are unknown, and every wrong guess costs a reload.
 - **`interface_create` on the Pi 4.** Its build tag has no `apsta`, so the firmware may lack the feature; only the chip can answer. The Zero 2 W may lack the memory.
 - **Per-interface queues (step 2).** They touch the data path that every run depends on; the earlier throughput runs must be repeated after it.
@@ -217,7 +217,7 @@ Compiled on the Raspberry Pi Zero 2 W with FreeBSD 15.1-RELEASE-p7 GENERIC after
 | park logic | `cywfmWlParked()` etc. in `cywfm_wlstate.c` | the decision is the pure `cywfmWlMvNewState()`; `cywfm_wlstate.c` holds the wrapper (moved out of `cywfm_wlan.c`), `cywfm_apfollow.c` the follow task and the join rules, `cywfm_apif.c` where the access point runs | host tests; file size |
 | `parked` | in `struct cywfmIf` | in `struct cywfmVap` (`cywfm_wlvap.h`), under the com lock | it is read and written in the wrapper only |
 | absorption | the access point in `RUN` | also the station in `SCAN`, `AUTH`, `ASSOC` or `RUN` when the access point's restart (`ENETRESET`, for example from `hostapd`) parks it; the access point's own `SCAN` unparks it | otherwise every hostapd restart would disconnect the station |
-| fail safe | none | a direct call that is neither `INIT` nor `RUN`, and a park in another state, get net80211's handling (the access point stops, and starts again with the station's `RUN`); `hw.cywfm.ap2_absorb=0` gives that for every park | the 15.0 check is a summary only |
+| fail safe | none | a direct call that is neither `INIT` nor `RUN`, and a park in another state, get net80211's handling (the access point stops, and starts again with the station's `RUN`); `hw.cywfm.ap2_absorb=0` gives that for every park | |
 | AP start | on the `RUN` -> `RUN` of `create_ibss` | so after `INIT` -> `RUN` (normal or woken); after a `SCAN` -> `RUN` (the access point came up while the station was down: `create_ibss` ran in `SCAN`) at once | no `RUN` -> `RUN` follows that path |
 | AP channel | the station's | the control channel of `chanspec` read on interface 0 at each start, 20 MHz; net80211's channel at 20 MHz if not readable; both chanspecs logged. `ap_wide` widths are not used on the second interface | the design does not let the width follow |
 | AP channel setting | none | a fixed `channel` is still required on `wlan1` (its value is not used while the station runs) | without one net80211's restarts would scan |
