@@ -29,7 +29,7 @@ set -eu
 
 TOOLS=$(cd "$(dirname "$0")" && pwd)
 REPO=$(dirname "$TOOLS")
-RELEASE=$REPO/release/freebsd-15.0-arm64
+RELEASE=$REPO/release/freebsd-15.1-arm64
 BOARD=; FAT=; SSID=; COUNTRY=; ROOT=; FWDIR=; KO=
 
 die() {

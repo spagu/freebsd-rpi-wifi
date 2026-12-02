@@ -77,7 +77,7 @@ function Test-Staged([string]$label, [string]$card, [string]$chip) {
     }
     Check "${label}: firmware sums match firmware.list" $sumsOk
     Check "${label}: module is the released one" (
-        (Get-Sha (Join-Path $stage 'cywfm.ko')) -eq (Get-Sha (Join-Path $repo 'release\freebsd-15.0-arm64\cywfm.ko')))
+        (Get-Sha (Join-Path $stage 'cywfm.ko')) -eq (Get-Sha (Join-Path $repo 'release\freebsd-15.1-arm64\cywfm.ko')))
     $lines = @(Get-Content -LiteralPath (Join-Path $stage 'SHA256'))
     $listed = $true
     foreach ($l in $lines) {
