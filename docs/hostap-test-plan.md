@@ -285,7 +285,7 @@ Write the results into the specifications (marks **[U]** become **[R]** with the
 
 ## 9. First run: Zero 2 W as access point, Pi 5 as client
 
-The first run did not use the roles of section 1: the Zero 2 W was the access point (FreeBSD 15.1, GENERIC, `mmcbr`), the Pi 5 the client (FreeBSD 15.0, before the board moved to 15.1), channel 1 instead of 6, country GB, with `wlan_xauth` loaded on the access point for `hostapd`. The results of that run, made with an earlier module, are not kept here. What still holds: the open and WPA2-PSK networks work (the client joins in about 3 s); a TKIP-only BSS starts and rekeys its group key; a mixed network whose two elements list different ciphers stops the client at message 3 of 4, which the module now refuses at the start; the firmware answers a station removal with status 0 when the module sends the 12-byte payload (status -14 for 10 bytes). The run key is in [test-matrix.md](test-matrix.md).
+The first run did not use the roles of section 1: the Zero 2 W was the access point (FreeBSD 15.1, GENERIC, `mmcbr`), the Pi 5 the client, channel 1 instead of 6, country GB, with `wlan_xauth` loaded on the access point for `hostapd`. The results of that run, made with an earlier module, are not kept here. What still holds: the open and WPA2-PSK networks work (the client joins in about 3 s); a TKIP-only BSS starts and rekeys its group key; a mixed network whose two elements list different ciphers stops the client at message 3 of 4, which the module refuses at the start; the firmware answers a station removal with status 0 when the module sends the 12-byte payload (status -14 for 10 bytes). The run key is in [test-matrix.md](test-matrix.md).
 
 ## 10. Retest: Zero 2 W as access point, Pi 5 as client, roles swapped
 
@@ -293,7 +293,7 @@ The retest repeated section 9 with the roles swapped in one run. The results of 
 
 ## 11. Running the rows with the kit
 
-The scenarios of sections 9 and 10 are now options of `tools/hostap-test.sh` ([development.md](development.md), "Access point runs with the test kit"), and this section gives the command for each row. The commands are written and host-tested with stub commands (`tests/test_hostap_scen.sh`).
+The scenarios of sections 9 and 10 are options of `tools/hostap-test.sh` ([development.md](development.md), "Access point runs with the test kit"), and this section gives the command for each row. The commands are written and host-tested with stub commands (`tests/test_hostap_scen.sh`).
 
 Status of the rows in this form:
 
