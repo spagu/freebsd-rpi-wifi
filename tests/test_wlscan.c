@@ -398,6 +398,33 @@ testBad(void)
 }
 
 /*
+ * A hidden network can beacon an SSID element of full length with zero
+ * bytes.  The record's length and bytes reach the frame unchanged: no
+ * terminator, no shortening.
+ */
+static void
+testZeroSsid(void)
+{
+	static const uint8_t zero[6];
+	uint8_t d[CYWFM_WL_FRAME_MAX], frame[CYWFM_WL_FRAME_MAX];
+	const uint8_t *p = frame + CYWFM_WL_HDR_LEN + CYWFM_WL_BODY_FIXED;
+	struct cywfmWlBss bss;
+	uint16_t sync, count;
+	size_t len, outLen;
+
+	len = buildRecord(d, NULL, 0, 6);
+	d[BI + 18] = 6;
+	memset(d + BI + 19, 0, 6);
+	CHECK(cywfmWlEscan(d, len, &sync, &count, &bss) == CYWFM_WL_OK);
+	CHECK(bss.ssidLen == 6);
+	CHECK(cywfmWlFrame(&bss, d, frame, sizeof(frame), &outLen) ==
+	    CYWFM_WL_OK);
+	CHECK(p[0] == 0 && p[1] == 6);
+	CHECK(memcmp(p + 2, zero, sizeof(zero)) == 0);
+	CHECK(outLen == FRAME_IES(6, 4));
+}
+
+/*
  * A record with no control channel (offset 88 is 0, as seen for TKIP and
  * WEP networks, which carry no HT elements) takes it from the chanspec.
  */
@@ -597,6 +624,7 @@ main(void)
 	testRates();
 	testBad();
 	testCtlFromChanspec();
+	testZeroSsid();
 	testSignal();
 	testBand();
 	testChanList();
