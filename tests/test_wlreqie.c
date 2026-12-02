@@ -387,12 +387,17 @@ testRejoinWant(void)
 	enum cywfmWlReqIe k;
 
 	memset(&r, 0, sizeof(r));
+	/* The default of hw.cywfm.join_ie_rejoin is on. */
+	CHECK(CYWFM_JOIN_IE_REJOIN_DEFAULT == 1);
+	CHECK(cywfmWlRejoinWant(&r, CYWFM_JOIN_IE_REJOIN_DEFAULT != 0,
+	    CYWFM_WL_SEC_WPA2, CYWFM_WL_REQIE_CAPS, 1) ==
+	    CYWFM_WL_REJOIN_GO);
 	/* The measured first join after a load: WPA2, capabilities differ. */
 	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA2,
 	    CYWFM_WL_REQIE_CAPS, 1) == CYWFM_WL_REJOIN_GO);
 	CHECK(cywfmWlRejoinWant(&r, true, CYWFM_WL_SEC_WPA,
 	    CYWFM_WL_REQIE_OTHER, 1) == CYWFM_WL_REJOIN_GO);
-	/* Switch off (the default): reported as before. */
+	/* Switch off: reported as before. */
 	CHECK(cywfmWlRejoinWant(&r, false, CYWFM_WL_SEC_WPA2,
 	    CYWFM_WL_REQIE_CAPS, 1) == CYWFM_WL_REJOIN_NO);
 	/* Open and WEP never, whatever the check said. */

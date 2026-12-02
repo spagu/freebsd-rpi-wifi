@@ -44,7 +44,7 @@
  * first RSN element with at least 2 bytes, or vendor element with at
  * least 6 bytes starting 00:50:f2, type 1, version 1 (WPA).
  *
- * The rejoin (hw.cywfm.join_ie_rejoin, default 0): a WPA or WPA2
+ * The rejoin (hw.cywfm.join_ie_rejoin, default 1): a WPA or WPA2
  * association whose request element differs from the one given (CAPS or
  * OTHER, the kinds counted in join_ie_differs) is not reported; the
  * station leaves and sends the same join once more, and the second
@@ -122,6 +122,9 @@ const char *cywfmWlReqIeName(enum cywfmWlReqIe kind);
 
 /* True for a kind counted in hw.cywfm.join_ie_differs. */
 bool	cywfmWlReqIeDiffers(enum cywfmWlReqIe kind);
+
+/* The default of hw.cywfm.join_ie_rejoin: on. */
+#define	CYWFM_JOIN_IE_REJOIN_DEFAULT	1
 
 /* The wait between the rejoin's leave and its join, ms. */
 #define	CYWFM_WL_REJOIN_DOWN_MAX_MS	1000	/* for the link down, at most */
