@@ -40,6 +40,7 @@ test:
 	sh tests/test_join_summary.sh
 	sh tests/test_reload_test.sh
 	sh tests/test_fw_counters.sh
+	sh tests/test_tcp_throughput.sh
 
 coverage:
 	cd tests && $(MAKE) coverage
