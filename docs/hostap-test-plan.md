@@ -81,8 +81,7 @@ Each step starts the access point first, then the client within its watch time (
 | 11 | AP | as 10 with `channel any` | N11 | a logged refusal or a firmware scan; no hang |
 | 12 | AP | step 6 with `ieee80211n=1` added to the `hostapd` file | N5 | expected: `hostapd` fails at start (no HT media); confirms the file of section 1 |
 | 13 | third board | two clients at once, one pinging the other; `sysctl hw.cywfm.rx_packets` on the AP before and after | F17, F19 | see F19 |
-| 14 | any | the module built on a 15.0 board | N13 | 0 errors, 0 warnings |
-| 15 | AP, client | a restart on purpose: during step 6 change the SSID (`ifconfig wlan0 ssid <other>`) or restart `hostapd`; `sysctl hw.cywfm.ev_dropped` before and after, with step 7 joining at the start | S8 | after `BSS stopped` the next start logs `BSS started`, not `SET_SSID failed or the BSS stopped during the steps` (a `SET_SSID before start attempt N sent its SET_SSID: ignored` line is fine); `ev_dropped` does not rise during the joins at the start |
+| 14 | AP, client | a restart on purpose: during step 6 change the SSID (`ifconfig wlan0 ssid <other>`) or restart `hostapd`; `sysctl hw.cywfm.ev_dropped` before and after, with step 7 joining at the start | S8 | after `BSS stopped` the next start logs `BSS started`, not `SET_SSID failed or the BSS stopped during the steps` (a `SET_SSID before start attempt N sent its SET_SSID: ignored` line is fine); `ev_dropped` does not rise during the joins at the start |
 
 The second pass (roles swapped) repeats steps 1, 2, 6 and 7.
 
@@ -131,7 +130,6 @@ Sources: **F** [hostap-firmware.md](hostap-firmware.md) (section in brackets), *
 | N8 | Order of `hostapd`'s calls and the number of BSS restarts at its start (hostapd file) | 6: module log of BSS starts beside the `hostapd -d` log | noted; more than a few restarts: consider ignoring restarts that change nothing (later task) |
 | N2 | net80211's AID and the firmware's (2.1) | 1: `ifconfig wlan0 list sta` AID beside `sta_info` (version 4: offset 152) | noted only |
 | N11 | Automatic channel; risk 8 (1.4) | 11 | refused or a scan and a BSS: noted; a hang: refuse `channel any` in the first version |
-| N13 | 15.0 sources; risk 10 | 14 | builds: 15.0 kept; errors: fix or drop 15.0 for AP mode |
 | N14 | net80211 does not remove an idle station (`FEXT_INACT` off) (1.2) | 3 | the station stays past `ifconfig wlan0 inact` (default 300 s): as designed |
 
 ## 6. Wide channels and DFS channels (prepared, never run)
@@ -287,7 +285,7 @@ Write the results into the specifications (marks **[U]** become **[R]** with the
 
 ## 9. First run: Zero 2 W as access point, Pi 5 as client
 
-The first run did not use the roles of section 1: the Zero 2 W was the access point (FreeBSD 15.1, GENERIC, `mmcbr`), the Pi 5 the client (FreeBSD 15.0), channel 1 instead of 6, country GB, with `wlan_xauth` loaded on the access point for `hostapd`. The results of that run, made with an earlier module, are not kept here. What still holds: the open and WPA2-PSK networks work (the client joins in about 3 s); a TKIP-only BSS starts and rekeys its group key; a mixed network whose two elements list different ciphers stops the client at message 3 of 4, which the module now refuses at the start; the firmware answers a station removal with status 0 when the module sends the 12-byte payload (status -14 for 10 bytes). The run key is in [test-matrix.md](test-matrix.md).
+The first run did not use the roles of section 1: the Zero 2 W was the access point (FreeBSD 15.1, GENERIC, `mmcbr`), the Pi 5 the client (FreeBSD 15.0, before the board moved to 15.1), channel 1 instead of 6, country GB, with `wlan_xauth` loaded on the access point for `hostapd`. The results of that run, made with an earlier module, are not kept here. What still holds: the open and WPA2-PSK networks work (the client joins in about 3 s); a TKIP-only BSS starts and rekeys its group key; a mixed network whose two elements list different ciphers stops the client at message 3 of 4, which the module now refuses at the start; the firmware answers a station removal with status 0 when the module sends the 12-byte payload (status -14 for 10 bytes). The run key is in [test-matrix.md](test-matrix.md).
 
 ## 10. Retest: Zero 2 W as access point, Pi 5 as client, roles swapped
 

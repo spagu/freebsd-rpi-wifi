@@ -207,7 +207,7 @@ Step 0 introduces the index everywhere with index 0 only. Each step after it com
 
 | Risk | Answer |
 | --- | --- |
-| net80211's `markwaiting` stops the AP on every station rescan (2.2) | absorbed in the wrapper by the `iv_nstate` test, `SCANWAIT` cleared; 15.1 re-read on the board before step 4; 15.0 compared from the public `releng/15.0` mirror in summary only, no difference found ([multi-vap-driver.md](multi-vap-driver.md), section 5) **[U]** |
+| net80211's `markwaiting` stops the AP on every station rescan (2.2) | absorbed in the wrapper by the `iv_nstate` test, `SCANWAIT` cleared; 15.1 re-read on the board before step 4; the public `releng/15.0` mirror compared in summary only, no difference found ([multi-vap-driver.md](multi-vap-driver.md), section 5) **[U]** |
 | firmware refuses `interface_create` (version, memory on the 43430) | B1 per chip; fallback `bsscfg:ssid` (bsscfg 2) |
 | `DOWN` anywhere kills both links | removed from the join and the bsscfg-1 stop; `ic_parent` sends `DOWN` only when no vap runs **[R]** |
 | station joins on another channel | the driver stops and restarts the AP (3.3); B7 shows whether the firmware would have coped |

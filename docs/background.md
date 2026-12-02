@@ -4,7 +4,7 @@ Why this driver exists, which kernel route it takes, and what has been run on wh
 
 ## Why
 
-On FreeBSD 15.0-RELEASE the Raspberry Pi 4 exposes only its Ethernet port (`genet0`). The Wi-Fi chip is on the board, but nothing attaches to it. FreeBSD 15.1 and 15.2 do not ship a driver for it either.
+FreeBSD 15.1-RELEASE ships no driver for the Wi-Fi chip on Raspberry Pi boards: the Raspberry Pi 4 exposes only its Ethernet port (`genet0`) and nothing attaches to the chip. 15.2 has none either (read in source). A stock 15.0 board showed the same.
 
 - The stock boot configuration disables the Wi-Fi SDIO node (`dtoverlay=mmc`). The module switches the controller pins and the chip's power line itself.
 - GENERIC uses the classic MMC stack. FreeBSD's SDIO bus exists only under `options MMCCAM`, which needs a rebuilt kernel ([docs/findings.md](findings.md)).
@@ -22,7 +22,7 @@ The Pi 4 Model B Rev 1.4, the Pi Zero 2 W Rev 1.0 and the Pi 5 Model B run the m
 
 ## Notes on the first minutes
 
-The first `up scan` can come back empty. net80211 starts its own scan when the interface comes up, and the explicit one ends with it. A second `scan` a few seconds later shows the cache. The module loads `wlan_ccmp` and `wlan_tkip` itself, because net80211 in 15.0 does not load them on demand.
+The first `up scan` can come back empty. net80211 starts its own scan when the interface comes up, and the explicit one ends with it. A second `scan` a few seconds later shows the cache. The module loads `wlan_ccmp` and `wlan_tkip` itself, because net80211 does not load them on demand (read in the 15.0 sources).
 
 On a Pi Zero 2 W the stock `config.txt` (`dtoverlay=mmc`) puts the SD card on the only controller that reaches the Wi-Fi chip, and the module refuses to load its hardware part. Remove that line from `config.txt` on the boot partition and reboot; the card then runs on the SDHOST controller, whose driver is in GENERIC ([docs/boards.md](boards.md#raspberry-pi-zero-2-w)). The chip there is 2.4 GHz only. On this board the SD card is then on another controller type with its own interrupt line, so the warning above does not describe it: with `hw.cywfm.irq_fix=0` a synchronous writer on the card lost no write (the filter stays on by default and hid nothing there).
 

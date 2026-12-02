@@ -3,7 +3,7 @@
 <p align="center"><b>cywfm</b>: on-board Wi-Fi for Raspberry Pi under FreeBSD.</p>
 
 <p align="center">
-  <img alt="FreeBSD 15.0 and 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.0%20%C2%B7%2015.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
+  <img alt="FreeBSD 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
   <img alt="Raspberry Pi 4 Model B, 5 Model B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-4%20B%20%C2%B7%205%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
   <img alt="Wi-Fi: WPA2-PSK" src="https://img.shields.io/badge/Wi--Fi-WPA2--PSK-0A7EA4?style=flat-square&labelColor=1f2328">
   <img alt="Version 0.22.11-t88" src="https://img.shields.io/badge/version-0.22.11--t88-3D7EBB?style=flat-square&labelColor=1f2328">
@@ -38,14 +38,9 @@ Every board runs the stock GENERIC kernel; the Pi 5 starts through UEFI firmware
 
 ## FreeBSD versions
 
-| FreeBSD | Pi 4 Model B | Pi Zero 2 W | Pi 5 Model B |
-| --- | --- | --- | --- |
-| 15.0-RELEASE | ✓ tested | ✓ tested | ✓ tested |
-| 15.1-RELEASE | ✓ tested | ✓ tested | not tried yet |
-| 15.2 | not tried yet | not tried yet | not tried yet |
-| 16-CURRENT | not tried yet | not tried yet | not tried yet |
+Current work and testing are on FreeBSD 15.1-RELEASE, on all three boards. The driver was also tested on 15.0 earlier. 15.2 and 16-CURRENT are not tried yet.
 
-The module in [release/](release/README.md) was built on 15.0. On other versions build it on the board. Every feature against every board and version: [docs/test-matrix.md](docs/test-matrix.md).
+The module in [release/](release/README.md) was built on 15.0; releases from the next one on are built on 15.1. On other versions build it on the board. Every feature against every board: [docs/test-matrix.md](docs/test-matrix.md).
 
 ## Install
 
