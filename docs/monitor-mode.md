@@ -532,7 +532,7 @@ Run on the current module (`0.22.9-t86`, Zero 2 W, `hw.cywfm.monitor` 1, channel
 
 ### 8.11 The CYW43455: a receive status header (format RXSTS)
 
-Written after run mon3 on the Pi 4 (`0.22.1-t77`) and measured in run mon4 (commit `419733a`, version string unchanged, `cywfm.ko` SHA-256 `fa2c79bc...fab7b`).
+Written after run mon3 on the Pi 4 (`0.22.1-t77`) and measured in run mon4 (the `0.22.2-t78` monitor code, version string unchanged, `cywfm.ko` SHA-256 `fa2c79bc...fab7b`).
 
 #### Run mon3 (measured)
 

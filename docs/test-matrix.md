@@ -219,7 +219,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | b12 | P4 15.1 | `0.21.19-t72` (boot module) | passive scans while `ap_hide_live` switched the Zero's BSS |
 | b13 | P4 15.1 | `0.22.0-t76` (`mmcbr`) | access point without a client: 5 GHz, mixed, hidden SSID, `ap_hide_live` ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81)) |
 | b14 | P4 15.1 | `0.22.1-t77` (`mmcbr`) | monitor: default refusal, 5 GHz channels, cycles, mode 3, hold ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81)) |
-| b15 | P4 15.1 | commit 419733a (monitor code of `0.22.2-t78`) | monitor: channel 11 and 36 captures decoded ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81)) |
+| b15 | P4 15.1 | monitor code of `0.22.2-t78` | monitor: channel 11 and 36 captures decoded ([boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81)) |
 | b16 | P4 15.1 | `0.22.3-t79` (`mmcbr`) | [boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81): country claim, channel table, vap cycles, `hostapd` starts with `ap_up_retry` 0 and 1, monitor channel 6, widths and channel switching; no client |
 | b17 | P4 15.1 | `0.22.4-t81` (`mmcbr`) | [boards.md](boards.md#pi-4-country-access-point-and-monitor-0224-t81): `hostapd` starts with `ap_up_retry` 1, station joins with `join_ie_rejoin` 1, 15 minute holds; no client |
 | b18 | P4 15.1 | `0.22.5-t82` (`mmcbr`) | [boards.md](boards.md#pi-4-first-join-and-join_wait_ms-0225-t82): first join on 5 GHz channel 36 with the defaults and `join_wait_ms` 1000, 10 loads each, ping |
@@ -242,9 +242,9 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | d14 | Z 15.1 | `0.21.20-t73` | access point retest: station removal, leave, mixed, hidden SSID, vap destroy and create, roles swapped |
 | d15 | Z 15.1 | `0.21.21-t74` | `unload_reset` with `keep_power=1`, bus clock, firmware counters, card interrupt, monitor probe |
 | d16 | Z 15.1 | `0.21.22-t75` | `hostapd` starts, kicks, `ap_hide_live`, `fw_get=counters/x` |
-| d17 | Z 15.1 | commit 13d4bd7 on the `0.21.22-t75` sources | access point with TKIP only, WEP-40 open, mixed TKIP |
-| d18 | Z 15.1 | `0.22.0-t76` (commit eae88ca) | monitor: [boards.md](boards.md#zero-2-w-monitor-interface-0229-t86) (default refusal, mode 1, channels, cycles, mode 3, CPU) |
-| d19 | Z 15.1 | commit 6d3a834 (reports `0.22.0-t76`) | monitor: [boards.md](boards.md#zero-2-w-monitor-interface-0229-t86) (signal in dBm, FCS check of the captures) |
+| d17 | Z 15.1 | scan fix on the `0.21.22-t75` sources | access point with TKIP only, WEP-40 open, mixed TKIP |
+| d18 | Z 15.1 | `0.22.0-t76` | monitor: [boards.md](boards.md#zero-2-w-monitor-interface-0229-t86) (default refusal, mode 1, channels, cycles, mode 3, CPU) |
+| d19 | Z 15.1 | build that reports `0.22.0-t76` | monitor: [boards.md](boards.md#zero-2-w-monitor-interface-0229-t86) (signal in dBm, FCS check of the captures) |
 | d20 | Z 15.1 | `0.22.1-t77` | [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-0224-t81): start gate, WPA2 join and kicks, mixed TKIP, WEP, key tests, `ap_hide_live` 0; 2.4 GHz |
 | d21 | Z 15.1 | `0.22.2-t78` | the same pair: first WPA2 join, TKIP then WEP, WEP-104 shared key, AP join lines; monitor without FCS ([boards.md](boards.md#zero-2-w-monitor-interface-0229-t86)) |
 | d22 | Z 15.1 | `0.22.3-t79`, `0.22.4-t81` | [boards.md](boards.md#zero-2-w-as-access-point-pi-5-as-station-0224-t81): country claim, `ap_up_retry` 0 and 1, first WPA2 join with the Pi 5 as station; monitor first channel and `tcpdump -y` ([boards.md](boards.md#zero-2-w-monitor-interface-0229-t86)) |
@@ -258,7 +258,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | e6 | P5 15.0 | `0.21.18-t71` | board report and self-test without a device tree, `card_intr` message, ND offload, `glom_rx` |
 | e7 | P5 15.0 | `0.21.19-t72` | client side of d13 |
 | e8 | P5 15.0 | `0.21.20-t73` (and `0.20.1-t45`) | client side of d14; the Pi 5 as access point |
-| e10 | P5 15.0 | commit 13d4bd7 on the `0.21.22-t75` sources | observer: TKIP, WEP and mixed networks listed, joins to TKIP and WEP-40 |
+| e10 | P5 15.0 | scan fix on the `0.21.22-t75` sources | observer: TKIP, WEP and mixed networks listed, joins to TKIP and WEP-40 |
 | e11 | P5 15.0 | `0.22.1-t77` | station side of d20: scans from a fresh vap, WPA2 joins, mixed TKIP, WEP joins, key test pings |
 | e12 | P5 15.0 | `0.22.2-t78` | station side of d21; monitor interface, first run ([boards.md](boards.md#raspberry-pi-5)) |
 | e13 | P5 15.0 | `0.22.3-t79`, `0.22.4-t81` | station side of d22: country claim, first WPA2 join and `join_ie_rejoin` 1; monitor first channel ([boards.md](boards.md#raspberry-pi-5)) |
