@@ -564,6 +564,41 @@ Run on the Pi 4, the Pi 5 and the Zero 2 W.
 The firmware of the CYW43455 has no ND offload: it answers
 .Dq unsupported ,
 the module says so once and sends no more.
+.It Va join_seq_burst
+Probe burst before the first join after a load.
+Default 0.
+Read at load, and writable later.
+With 1, the driver runs its own active scan of the join's channel just before
+the first join since attach, with a random number of probe requests, 1 to 16,
+20 ms of active time for each.
+It waits for the end of that scan, at most the active time plus 500 ms
+(820 ms at most, not counting the commands), then sends the join.
+The join is sent after every outcome: scan ended, timed out, interface gone,
+scan refused.
+No burst runs when another scan holds the firmware or when the join names no
+channel.
+.Pp
+The purpose: on the CYW43455 (Pi 4, Pi 5) the firmware's 802.11 sequence
+counter starts again at each load, and an access point can drop the first
+authentication as a duplicate of the one it saw after the load before.
+The burst is meant to move the counter.
+Whether it does is not measured.
+Compiled and host-tested, never run on a board.
+.Pp
+The first join after a load is used up even with 0.
+Writing 1 with
+.Xr sysctl 8
+after that join changes nothing until the next load.
+Set it before the first join: with
+.Xr kenv 1
+before
+.Xr kldload 8 ,
+or in
+.Xr loader.conf 5 .
+A restart by
+.Va recover
+sets up the join state again, so the next join is a first one
+(read in the source).
 .It Va ap_wide
 Access point on 40 and 80 MHz channels at 5 GHz.
 A monitor interface uses the same channels:
@@ -907,6 +942,19 @@ Associations that
 1 left and joined again, at most one per join request.
 Each one is logged.
 Measured on the Pi 5: once in 10 of 10 loads.
+.It Va hw.cywfm.join_seq_bursts
+Probe bursts of
+.Va hw.cywfm.join_seq_burst
+that the firmware accepted since attach.
+Counted when the scan request is accepted, before the wait, so a burst that
+timed out is counted too.
+Not counted: switch 0, a join that is not the first, a scan already running,
+no channel, a request the firmware refused.
+Compiled, never run on a board.
+.It Va hw.cywfm.join_seq_burst_probes
+Probe requests the last of those bursts asked for, 1 to 16; 0 before the
+first.
+Compiled, never run on a board.
 .It Va hw.cywfm.country_claim
 Where the regdomain of
 .Xr wlan 4
