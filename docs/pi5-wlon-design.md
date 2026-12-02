@@ -2,7 +2,7 @@
 
 A review on paper of plan 1 in [pi5.md](pi5.md#what-it-would-take): on the Pi 5 Model B the module would switch the Wi-Fi chip's power line, `WL_ON` (GIO pin 28), itself, so that a chip lost after a reset or a stuck firmware comes back without a restart of the board. The review itself (sections 1-3 and 5) was written without building or running anything, and no register was read or written for it.
 
-**Status: built, compiled, not run.** The owner decided the open questions ([Decisions](#decisions)), and section 4 is now the specification as built: `driver/cywfm_gio.c` (mapping and writes, bus `mmcbr` only) and `driver/cywfm_wlonrule.c` (the decisions, host-tested in `tests/test_wlonrule.c`). The module was compiled on the Pi 5 for both buses with no warning. It was not loaded, and no GIO register has been read or written yet. The first run is the [test plan](#test-plan-a-later-session-with-the-owner-at-the-board).
+**Status: built, compiled, not run.** The owner decided the open questions ([Decisions](#decisions)), and section 4 is the specification as built: `driver/cywfm_gio.c` (mapping and writes, bus `mmcbr` only) and `driver/cywfm_wlonrule.c` (the decisions, host-tested in `tests/test_wlonrule.c`). The module was compiled on the Pi 5 for both buses with no warning. It was not loaded, and no GIO register has been read or written yet. The first run is the [test plan](#test-plan-a-later-session-with-the-owner-at-the-board).
 
 ## Decisions
 
@@ -27,7 +27,7 @@ Sources used:
 - the CYW43455 data sheet, document 002-15051 Rev. \*O, revised 2019-03-22, 121 pages (a third-party copy, SHA-256 `9f340afc…814b6c`; the vendor's own download was not reached, and whether a later revision exists was not checked);
 - Raspberry Pi Linux `rpi-6.12.y` at `8f5f2e15`;
 - the UEFI firmware's platform tree at the v0.3 pointer `8e1779b5`;
-- FreeBSD 15.0-RELEASE `sys/`;
+- FreeBSD 15.0-RELEASE `sys/`, the tree on the board (not rechecked against 15.1);
 - this repository;
 - `rp1fan` at `82bd4a1`.
 
@@ -151,7 +151,7 @@ Guards 0-4 are pure functions in `driver/cywfm_wlonrule.c`, host-tested in `test
 6. Wait `CYWFM_WL_ON_SETTLE_MS` (250 ms; above the 110 ms POR maximum, the data sheet's 150 ms and the dts's 150 ms).
 7. Log `WL_ON cycled: low 100 ms, settle 250 ms, data 0x%08x`; release the range and delete the child.
 
-The two timings are the same constants the Pi 4 and Zero 2 W path uses (`cywfm_pins.c`), now defined once in `cywfm_wlonrule.h`.
+The two timings are the same constants the Pi 4 and Zero 2 W path uses (`cywfm_pins.c`), defined once in `cywfm_wlonrule.h`.
 
 **The checked write.** Inside `spinlock_enter()`/`spinlock_exit()` (interrupts off on this CPU): read DATA, store it with only bit 28 changed, read DATA back. Outside the section two checks:
 
@@ -162,7 +162,7 @@ IODIR is never written; ODEN, EC, EI, MASK, LEVEL and STAT are never read or wri
 
 **`powered` onwards**, only after a completed cycle, as on a cold chip: `sc->warmChip = false`. That drops:
 
-- the I/O-abort reset before CMD5 (`cywfm_mmcbr.c`, now under `if (sc->warmChip)`);
+- the I/O-abort reset before CMD5 (`cywfm_mmcbr.c`, under `if (sc->warmChip)`);
 - the chip-state log at load (`cywfm.c`, `sc->bus->warm || sc->warmChip`);
 - the first-interrupt wait (`cywfmFwReadyWait`, `cywfm_download.c`).
 

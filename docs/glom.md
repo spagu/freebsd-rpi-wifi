@@ -209,7 +209,7 @@ The tunables follow `glom_rx`: read at load (`CTLFLAG_RDTUN`), off by default; w
 
 ### 4.7 Written: block mode on function 2
 
-Written for `mmcbr` on FreeBSD 15.1 and run on all three boards (section 6). It is the bus part alone: no `bus:rxglom`, no extension header, no chains.
+Written for `mmcbr` on FreeBSD 15.1 and run on all three boards (section 6; the Pi 5 runs were made on 15.0 and have not been repeated on 15.1). It is the bus part alone: no `bus:rxglom`, no extension header, no chains.
 
 **Step 1: block mode on function 2** (`driver/cywfm_ioblock.c`, `cywfmCmd53Next()` in `driver/cywfm_sdio.c`). Off by default: with `hw.cywfm.f2_block` at its default -1 (the board profile; no profile turns it on) or at 0 (`CTLFLAG_RDTUN`) every CMD53 is a byte-mode transfer of at most 512 bytes, as before; the only difference of a default load is 32 KB more module memory (the block buffer in the softc) and the read-only counters `f2_block_max` and `f2_block_cmds`, both 0. With 1:
 

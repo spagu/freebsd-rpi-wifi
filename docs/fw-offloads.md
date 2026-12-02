@@ -1,6 +1,6 @@
 # Firmware offloads: packet filter, ARP and ND, keep-alive, PNO, wake-up
 
-What the chip's firmware can do on its own while the host sleeps or is busy, what FreeBSD offers to drive each of these, and what `cywfm` does about it. The code of sections 2 to 4 has run on the Zero 2 W, the Pi 4 and the Pi 5 (section 7). The hand-over beside an access point is compiled for `mmcbr` and was never loaded. Order of the sections: first what helps a running board in power save (`hw.cywfm.pm`), then preferred network scans, then wake-up.
+What the chip's firmware can do on its own while the host sleeps or is busy, what FreeBSD offers to drive each of these, and what `cywfm` does about it. The code of sections 2 to 4 has run on the Zero 2 W, the Pi 4 and the Pi 5 (section 7); the Pi 5 runs were made on FreeBSD 15.0 and have not been repeated on 15.1. The hand-over beside an access point is compiled for `mmcbr` and was never loaded. Order of the sections: first what helps a running board in power save (`hw.cywfm.pm`), then preferred network scans, then wake-up.
 
 ## Sources and marks
 
