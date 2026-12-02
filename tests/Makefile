@@ -77,6 +77,9 @@
 #   test_fcstall driver/cywfm_fcstall.c (flow control stall guard: when
 #              hw.cywfm.fc_stall_ms fires, and when it gives up after its
 #              own re-join)
+#   test_state driver/cywfm_state.c (text of hw.cywfm.chip_state: a field
+#              added to the line, the size probe's placeholder, the
+#              longest line against CYWFM_STATE_LEN)
 #   test_fault driver/cywfm_fault.c (fault classes of the poll thread,
 #              their action and text); the trap record parser is in
 #              test_fw
@@ -123,6 +126,7 @@ START_SRCS =	$(DRIVER)/cywfm_start.c
 WLONRULE_SRCS =	$(DRIVER)/cywfm_wlonrule.c
 FCSTALL_SRCS =	$(DRIVER)/cywfm_fcstall.c
 FAULT_SRCS =	$(DRIVER)/cywfm_fault.c
+STATE_SRCS =	$(DRIVER)/cywfm_state.c
 WLCC_SRCS =	$(DRIVER)/cywfm_wlcc.c
 WLIF_SRCS =	$(DRIVER)/cywfm_wlif.c $(DRIVER)/cywfm_wlifmap.c $(BCDC_SRCS)
 WLAP_HDRS =	$(DRIVER)/cywfm_wlap.h $(DRIVER)/cywfm_wlkey.h \
@@ -238,13 +242,16 @@ test_hs: test_hs.c $(HS_SRCS) $(DRIVER)/cywfm_hs.h $(DRIVER)/cywfm_sdio.h
 test_sleep: test_sleep.c $(SLEEP_SRCS) $(DRIVER)/cywfm_sleep.h $(DRIVER)/cywfm_chip.h
 	$(CC) $(TESTFLAGS) -o test_sleep test_sleep.c $(SLEEP_SRCS)
 
+test_state: test_state.c $(STATE_SRCS) $(DRIVER)/cywfm_state.h
+	$(CC) $(TESTFLAGS) -o test_state test_state.c $(STATE_SRCS)
+
 test_wlif: test_wlif.c $(WLIF_SRCS) $(DRIVER)/cywfm_wlif.h $(DRIVER)/cywfm_bcdc.h
 	$(CC) $(TESTFLAGS) -o test_wlif test_wlif.c $(WLIF_SRCS)
 
 test: test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc \
     test_event test_data test_wlscan test_wlkey test_wlreqie test_wllink test_wlcc test_wlchan test_wldfs \
     test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl \
-    test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe
+    test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state
 	./test_sdio
 	./test_chip
 	./test_irq
@@ -280,6 +287,7 @@ test: test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_s
 	./test_fault
 	./test_wlaplive
 	./test_monframe
+	./test_state
 
 # Line and branch coverage of the driver sources, per file.
 coverage: test
@@ -371,8 +379,10 @@ coverage: test
 	    grep -A3 "cywfm_monrtap.c'"
 	gcov -b -o . test_monframe-cywfm_monhdr.gcda 2>/dev/null | \
 	    grep -A3 "cywfm_monhdr.c'"
+	gcov -b -o . test_state-cywfm_state.gcda 2>/dev/null | \
+	    grep -A3 "cywfm_state.c'"
 
 clean:
-	rm -f test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc test_event test_data test_wlscan test_wlkey test_wlreqie test_wllink test_wlcc test_wlchan test_wldfs test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe wlapcfg_golden *.gcda *.gcno *.gcov
+	rm -f test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc test_event test_data test_wlscan test_wlkey test_wlreqie test_wllink test_wlcc test_wlchan test_wldfs test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state wlapcfg_golden *.gcda *.gcno *.gcov
 
 .PHONY: all test coverage clean wlapcfg-golden

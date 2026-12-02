@@ -75,7 +75,7 @@
 #include "cywfm_start.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_VERSION		"0.22.11-t88"
+#define	CYWFM_VERSION		"0.22.12-t90"
 #define	CYWFM_STAGE_LEN		32
 
 MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");
