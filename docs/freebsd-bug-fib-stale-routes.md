@@ -1,6 +1,6 @@
-# Draft: FreeBSD bug report, interface routes stay behind in the old FIB
+# FreeBSD bug report, interface routes stay behind in the old FIB
 
-Status: **draft, not filed.** To be filed by the owner. Not driver-related: no Wi-Fi driver or third-party module takes part in the reproducer.
+Status: **posted as a comment on PR 250552.** Not driver-related: no Wi-Fi driver or third-party module takes part in the reproducer.
 
 What was and was not verified:
 
