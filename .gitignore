@@ -91,3 +91,4 @@ freebsd-reports/
 wpa-reports/
 
 # Local notes on the test boards and their consoles, kept outside the repository
+__pycache__/
