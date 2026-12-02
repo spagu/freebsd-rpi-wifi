@@ -15,6 +15,8 @@
   <img alt="Four-panel comic: a red daemon tests a Pi 4, a Pi 5 and a Pi Zero 2 W over UART, chases an interrupt conflict and a kernel panic, and ends with wlan0 associated on all three boards" src="docs/images/three-boards-comic.jpg" width="820">
 </p>
 
+<p align="center"><sub>AI-assisted driver, tested on real devices, with human checks and verification.</sub></p>
+
 FreeBSD ships no driver for the Wi-Fi chip on Raspberry Pi boards. `cywfm` is one: a kernel module for the GENERIC kernel that gives you a `wlan0` for `ifconfig(8)`, `wpa_supplicant(8)` and `rc.conf(5)`. A board with no Ethernet cable joins your network at boot, and you log in over ssh.
 
 ## Boards
