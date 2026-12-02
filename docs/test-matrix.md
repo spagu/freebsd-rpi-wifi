@@ -64,6 +64,9 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | DHCP | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
 | Traffic: ping flood and TCP | ◐ | ✓ | ✓ | ✓ | ✓ | · | · |
 | TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | · | · | · | · | · | · | · |
+| Unload against concurrent reads, errno counted (`tools/unload-gate-test.sh`, `tools/sysctl-read.c`) | · | · | · | · | · | · | · |
+| `btc_mode` read, command count, listing, non-root, no poll thread (`tools/btc-mode-test.sh`) | · | · | · | · | · | · | · |
+| First join at a fixed delay after `wlan0` is created (`tools/first-join-delay.sh`) | · | · | · | · | · | · | · |
 | Reassociation after an access point restart | ✓ | · | ✓ | · | · | · | · |
 | Regulatory country | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
 | Firmware country claimed at attach (`country_claim`) | · | ✓ | · | ◐ | ✓ | · | · |
