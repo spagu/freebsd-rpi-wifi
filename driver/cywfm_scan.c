@@ -29,6 +29,22 @@
  *
  * sc->scanBusy is 1 from the request to the first of: end event, abort,
  * timeout; whoever moves it to 0 (atomically) does the cleanup.
+ *
+ * The probe burst (hw.cywfm.join_seq_burst, cywfm_wlburst.h) is a scan
+ * of the driver's own, not net80211's: cywfmScanBurst(), called by the
+ * first join after a load in net80211's task before its "join" command,
+ * sends one escan on the join's channel with a random probe count and
+ * waits for its end, polling, no lock held across the pause.  Its scan
+ * number (cywfmScanBurstId, the marker) tells its events apart: its
+ * results go nowhere (net80211 hears of no scan), its end only sets
+ * cywfmScanBurstEnded for the waiting join.  net80211 cannot start a
+ * scan meanwhile: its scan and state tasks share one taskqueue thread,
+ * which the waiting join holds; the scan timeout and ic_scan_end leave
+ * a burst alone.  A wait that ends without the end event (bound, or the
+ * interface gone) moves scanBusy to 0 itself and stops the firmware
+ * scan; the join then goes out as with the switch off.  Down, destroy
+ * and unload are queued behind the join in that taskqueue, or close the
+ * event queue (unload), which ends the wait at the next poll.
  */
 
 #include <sys/param.h>
@@ -41,6 +57,7 @@
 #include <sys/socket.h>
 #include <sys/sysctl.h>
 #include <sys/taskqueue.h>
+#include <sys/time.h>
 #include <machine/atomic.h>
 
 #include <net/if.h>
@@ -54,11 +71,22 @@
 #include "cywfm_bcdc.h"
 #include "cywfm_event.h"
 #include "cywfm_var.h"
+#include "cywfm_wlburst.h"
 #include "cywfm_wlscan.h"
 
 #define	CYWFM_SCAN_TIMEOUT_MS	10000
 
 static struct timeout_task cywfmScanTimeout;
+/*
+ * The marker: the scan number (sc->scanSyncId) of the last burst, 0:
+ * none since attach.  Written by the burst before its escan goes out,
+ * read by the event task and the scan timeout.
+ */
+static volatile u_int cywfmScanBurstId;
+static volatile u_int cywfmScanBurstEnded;	/* its end event came */
+/* Written only by the burst, in net80211's task. */
+static u_int cywfmScanBursts;
+static u_int cywfmScanBurstProbes;
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scans, CTLFLAG_RD, &cywfmSc.scanSyncId, 0,
@@ -69,6 +97,20 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_refused, CTLFLAG_RD,
     &cywfmSc.scanRefused, 0, "Scan results refused by the checks");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_stale, CTLFLAG_RD, &cywfmSc.scanStale,
     0, "Scan results of an earlier scan");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_seq_bursts, CTLFLAG_RD,
+    &cywfmScanBursts, 0,
+    "Probe bursts sent before a first join since attach (join_seq_burst)");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_seq_burst_probes, CTLFLAG_RD,
+    &cywfmScanBurstProbes, 0, "Probe requests the last burst asked for");
+
+/* The current scan is the probe burst's. */
+static bool
+cywfmScanIsBurst(struct cywfmSoftc *sc)
+{
+
+	return (atomic_load_acq_int(&cywfmScanBurstId) == sc->scanSyncId &&
+	    sc->scanSyncId != 0);
+}
 
 static void
 cywfmScanAbort(struct cywfmSoftc *sc)
@@ -103,7 +145,9 @@ cywfmScanTimedOut(void *arg, int pending __unused)
 {
 	struct cywfmSoftc *sc = arg;
 
-	if (atomic_cmpset_int(&sc->scanBusy, 1, 0) == 0)
+	/* A late timeout of an earlier scan: the burst ends itself. */
+	if (cywfmScanIsBurst(sc) ||
+	    atomic_cmpset_int(&sc->scanBusy, 1, 0) == 0)
 		return;
 	printf("cywfm: scan %u: no end after %d ms, stopped\n",
 	    sc->scanSyncId, CYWFM_SCAN_TIMEOUT_MS);
@@ -123,22 +167,23 @@ cywfmScanCurchan(struct ieee80211_scan_state *ss,
 {
 	struct cywfmSoftc *sc = ss->ss_ic->ic_softc;
 	uint8_t params[CYWFM_ESCAN_PARAMS_LEN];
-	const uint8_t *ssid = NULL;
-	size_t len, ssidLen = 0;
+	struct cywfmEventScanReq req;
+	size_t len;
 	int error;
 
 	if (atomic_cmpset_int(&sc->scanBusy, 0, 1) == 0)
 		return;			/* this scan was sent already */
+	memset(&req, 0, sizeof(req));
 	if (ss->ss_nssid > 0) {
-		ssid = ss->ss_ssid[0].ssid;
-		ssidLen = (size_t)ss->ss_ssid[0].len;
+		req.ssid = ss->ss_ssid[0].ssid;
+		req.ssidLen = (size_t)ss->ss_ssid[0].len;
 	}
+	req.passive = (ss->ss_flags & IEEE80211_SCAN_ACTIVE) == 0;
 	sc->scanSyncId++;
 	sc->scanResults = 0;
 	error = cywfmEventEscanParams(params, sizeof(params),
-	    (uint16_t)sc->scanSyncId, ssid, ssidLen,
-	    (ss->ss_flags & IEEE80211_SCAN_ACTIVE) == 0, &len) ==
-	    CYWFM_EVENT_OK ? 0 : EINVAL;
+	    (uint16_t)sc->scanSyncId, &req, &len) == CYWFM_EVENT_OK ? 0 :
+	    EINVAL;
 	if (error == 0)
 		error = cywfmCmdSetInt(sc, CYWFM_BCDC_CMD_UP, 1);
 	if (error == 0)
@@ -154,7 +199,7 @@ cywfmScanCurchan(struct ieee80211_scan_state *ss,
 	    MAX(1, CYWFM_SCAN_TIMEOUT_MS * hz / 1000));
 	if (cywfmDebug)
 		printf("cywfm: scan %u started%s\n", sc->scanSyncId,
-		    ssidLen > 0 ? " for one SSID" : "");
+		    req.ssidLen > 0 ? " for one SSID" : "");
 }
 
 static void
@@ -169,7 +214,9 @@ cywfmScanEnd(struct ieee80211com *ic)
 {
 	struct cywfmSoftc *sc = ic->ic_softc;
 
-	if (atomic_cmpset_int(&sc->scanBusy, 1, 0) == 0)
+	/* The burst is not net80211's to stop. */
+	if (cywfmScanIsBurst(sc) ||
+	    atomic_cmpset_int(&sc->scanBusy, 1, 0) == 0)
 		return;
 	(void)taskqueue_cancel_timeout(taskqueue_thread, &cywfmScanTimeout,
 	    NULL);
@@ -268,13 +315,19 @@ cywfmScanEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev,
 		sc->scanStale++;
 		return;
 	} else if (ev->status == CYWFM_E_STATUS_PARTIAL) {
-		if (count == 1)
+		/* The burst's results are not net80211's. */
+		if (count == 1 && !cywfmScanIsBurst(sc))
 			cywfmScanAdd(sc, data, &bss);
 		return;
 	}
 	/* The end of the scan, whatever the reason. */
 	if (atomic_cmpset_int(&sc->scanBusy, 1, 0) == 0)
 		return;			/* aborted or timed out already */
+	if (cywfmScanIsBurst(sc)) {
+		/* No round for net80211: the waiting join goes on. */
+		atomic_store_rel_int(&cywfmScanBurstEnded, 1);
+		return;
+	}
 	(void)taskqueue_cancel_timeout(taskqueue_thread, &cywfmScanTimeout,
 	    NULL);
 	if (cywfmDebug || ev->status != CYWFM_E_STATUS_SUCCESS)
@@ -282,6 +335,115 @@ cywfmScanEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev,
 		    sc->scanSyncId, ev->status,
 		    cywfmEventStatusName(ev->status), sc->scanResults);
 	cywfmScanFinish(sc);
+}
+
+/*
+ * While a burst waits: the module unloads (the event queue is closed,
+ * no end event can come), the station vap is gone (destroy) or its
+ * interface is down.  Takes sc->evMtx, then cywfmWlSx, one at a time.
+ */
+static bool
+cywfmScanBurstGone(struct cywfmSoftc *sc)
+{
+	struct ieee80211vap *vap;
+	bool gone;
+
+	mtx_lock(&sc->evMtx);
+	gone = !sc->evOpen;
+	mtx_unlock(&sc->evMtx);
+	vap = cywfmWlVapHold(sc);
+	gone = gone || vap == NULL || (if_getflags(vap->iv_ifp) & IFF_UP) == 0;
+	cywfmWlVapRelease(sc);
+	return (gone);
+}
+
+/* Send the burst of plan on the join's channel; its wait's last step. */
+static enum cywfmWlBurst
+cywfmScanBurstRun(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
+    const struct cywfmWlBurstPlan *plan)
+{
+	uint8_t params[CYWFM_ESCAN_PARAMS_MAX];
+	struct cywfmEventScanReq req;
+	enum cywfmWlBurst step;
+	sbintime_t start;
+	size_t len;
+	int error;
+
+	if (atomic_cmpset_int(&sc->scanBusy, 0, 1) == 0)
+		return (CYWFM_WL_BURST_SCAN_BUSY);
+	memset(&req, 0, sizeof(req));
+	req.ssid = join->ssid;
+	req.ssidLen = join->ssidLen;
+	req.chanspec = cywfmWlChanspec(join->chan, join->band);
+	req.nprobes = plan->probes;
+	req.activeMs = plan->activeMs;
+	sc->scanSyncId++;
+	atomic_store_rel_int(&cywfmScanBurstEnded, 0);
+	atomic_store_rel_int(&cywfmScanBurstId, sc->scanSyncId);
+	error = cywfmEventEscanParams(params, sizeof(params),
+	    (uint16_t)sc->scanSyncId, &req, &len) == CYWFM_EVENT_OK ? 0 :
+	    EINVAL;
+	if (error == 0)
+		error = cywfmCmdSetInt(sc, CYWFM_BCDC_CMD_UP, 1);
+	if (error == 0)
+		error = cywfmVarSet(sc, "escan", params, len);
+	if (error != 0) {
+		atomic_store_rel_int(&sc->scanBusy, 0);
+		return (CYWFM_WL_BURST_START_FAILED);
+	}
+	cywfmScanBursts++;
+	cywfmScanBurstProbes = plan->probes;
+	start = getsbinuptime();
+	for (;;) {
+		step = cywfmWlBurstStep(
+		    atomic_load_acq_int(&cywfmScanBurstEnded) != 0,
+		    cywfmScanBurstGone(sc),
+		    (uint32_t)sbttoms(getsbinuptime() - start), plan->waitMs);
+		if (step != CYWFM_WL_BURST_WAIT)
+			break;
+		pause_sbt("cywfmsb", SBT_1MS * CYWFM_WL_BURST_POLL_MS, 0, 0);
+	}
+	/* Whoever moves scanBusy to 0 cleans up: here, an abort. */
+	if (cywfmWlBurstAbort(step)) {
+		if (atomic_cmpset_int(&sc->scanBusy, 1, 0) != 0)
+			cywfmScanAbort(sc);
+		else
+			step = CYWFM_WL_BURST_ENDED;	/* its end came first */
+	}
+	return (step);
+}
+
+/*
+ * hw.cywfm.join_seq_burst (cywfm_wlburst.h): before the "join" of join,
+ * the first since attach when first, a single-channel scan with a
+ * random probe count, ended before this returns; at most
+ * CYWFM_WL_BURST_WAIT_MAX_MS plus the commands.  The join goes on after
+ * every outcome.  net80211's task, no lock held; sleeps.
+ */
+void
+cywfmScanBurst(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
+    bool on, bool first)
+{
+	struct cywfmWlBurstPlan plan;
+	struct cywfmWlBurstIn in;
+	enum cywfmWlBurst outcome;
+	sbintime_t start;
+
+	memset(&in, 0, sizeof(in));
+	in.on = on;
+	in.first = first;
+	in.scanBusy = atomic_load_acq_int(&sc->scanBusy) != 0;
+	in.chan = join->chan;
+	in.rnd = arc4random();
+	start = getsbinuptime();
+	outcome = cywfmWlBurstWant(&in, &plan);
+	if (outcome == CYWFM_WL_BURST_GO)
+		outcome = cywfmScanBurstRun(sc, join, &plan);
+	if (cywfmDebug && cywfmWlBurstLogged(outcome))
+		printf("cywfm: join: probe burst %u: %u probes on channel %u, "
+		    "%s after %ju ms\n", cywfmScanBursts, plan.probes,
+		    join->chan, cywfmWlBurstName(outcome),
+		    (uintmax_t)sbttoms(getsbinuptime() - start));
 }
 
 void
@@ -292,6 +454,10 @@ cywfmScanAttach(struct ieee80211com *ic)
 	TIMEOUT_TASK_INIT(taskqueue_thread, &cywfmScanTimeout, 0,
 	    cywfmScanTimedOut, sc);
 	sc->scanBusy = 0;
+	atomic_store_rel_int(&cywfmScanBurstId, 0);
+	atomic_store_rel_int(&cywfmScanBurstEnded, 0);
+	cywfmScanBursts = 0;
+	cywfmScanBurstProbes = 0;
 	ic->ic_scan_start = cywfmScanStart;
 	ic->ic_scan_curchan = cywfmScanCurchan;
 	ic->ic_scan_mindwell = cywfmScanMindwell;

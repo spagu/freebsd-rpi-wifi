@@ -216,17 +216,22 @@ checkScanBody(const uint8_t *p, size_t ssidLen, uint8_t scanType)
 static void
 testEscanParams(void)
 {
-	uint8_t buf[CYWFM_ESCAN_PARAMS_LEN + 4];
+	uint8_t buf[CYWFM_ESCAN_PARAMS_MAX + 4];
 	const uint8_t ssid[CYWFM_SSID_MAX + 1] = "home-net";
+	struct cywfmEventScanReq req;
 	size_t len, i;
 
-	CHECK(cywfmEventEscanParams(buf, CYWFM_ESCAN_PARAMS_LEN - 1, 1, NULL,
-	    0, false, &len) == CYWFM_EVENT_NO_ROOM);
-	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 1, ssid,
-	    CYWFM_SSID_MAX + 1, false, &len) == CYWFM_EVENT_BAD_LEN);
+	memset(&req, 0, sizeof(req));
+	CHECK(cywfmEventEscanParams(buf, CYWFM_ESCAN_PARAMS_LEN - 1, 1, &req,
+	    &len) == CYWFM_EVENT_NO_ROOM);
+	req.ssid = ssid;
+	req.ssidLen = CYWFM_SSID_MAX + 1;
+	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 1, &req, &len) ==
+	    CYWFM_EVENT_BAD_LEN);
+	memset(&req, 0, sizeof(req));
 	memset(buf, 0x55, sizeof(buf));
-	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 0x1234, NULL, 0, false,
-	    &len) == CYWFM_EVENT_OK);
+	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 0x1234, &req, &len) ==
+	    CYWFM_EVENT_OK);
 	CHECK(len == CYWFM_ESCAN_PARAMS_LEN);
 	CHECK(buf[0] == 1 && buf[1] == 0 && buf[2] == 0 && buf[3] == 0);
 	CHECK(buf[4] == 1 && buf[5] == 0);
@@ -236,13 +241,69 @@ testEscanParams(void)
 		CHECK(buf[i] == 0);
 	CHECK(buf[72] == 0x55);		/* nothing written past the end */
 
-	/* One network by name, passive. */
-	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 2, ssid, 8, true,
+	/* One network by name, passive; every channel fits 72 bytes. */
+	req.ssid = ssid;
+	req.ssidLen = 8;
+	req.passive = true;
+	CHECK(cywfmEventEscanParams(buf, CYWFM_ESCAN_PARAMS_LEN, 2, &req,
 	    &len) == CYWFM_EVENT_OK);
 	CHECK(memcmp(buf + 12, "home-net", 8) == 0);
 	checkScanBody(buf + 8, 8, 1);
-	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 3, ssid, CYWFM_SSID_MAX,
-	    false, &len) == CYWFM_EVENT_OK);
+	req.ssidLen = CYWFM_SSID_MAX;
+	req.passive = false;
+	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 3, &req, &len) ==
+	    CYWFM_EVENT_OK);
+}
+
+/*
+ * The probe burst of hw.cywfm.join_seq_burst: one channel, a probe
+ * count and an active time; the chanspec follows the 64 bytes.
+ */
+static void
+testEscanOneChannel(void)
+{
+	uint8_t buf[CYWFM_ESCAN_PARAMS_MAX + 4];
+	const uint8_t ssid[] = "home-net";
+	struct cywfmEventScanReq req;
+	size_t len, i;
+
+	memset(&req, 0, sizeof(req));
+	req.ssid = ssid;
+	req.ssidLen = 8;
+	req.chanspec = 0x100b;		/* 2.4 GHz, 20 MHz, channel 11 */
+	req.nprobes = 7;
+	req.activeMs = 140;
+	CHECK(cywfmEventEscanParams(buf, CYWFM_ESCAN_PARAMS_MAX - 1, 4, &req,
+	    &len) == CYWFM_EVENT_NO_ROOM);
+	memset(buf, 0x55, sizeof(buf));
+	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 5, &req, &len) ==
+	    CYWFM_EVENT_OK);
+	CHECK(len == CYWFM_ESCAN_PARAMS_MAX);
+	CHECK(buf[6] == 5 && buf[7] == 0);
+	CHECK(memcmp(buf + 12, "home-net", 8) == 0);
+	CHECK(buf[8 + 43] == 0);			/* active */
+	CHECK(buf[8 + 44] == 7 && buf[8 + 45] == 0 && buf[8 + 46] == 0 &&
+	    buf[8 + 47] == 0);				/* probes */
+	CHECK(buf[8 + 48] == 140 && buf[8 + 49] == 0 && buf[8 + 50] == 0 &&
+	    buf[8 + 51] == 0);				/* active ms */
+	for (i = 52; i < 60; i++)			/* passive, home */
+		CHECK(buf[8 + i] == 0xff);
+	CHECK(buf[8 + 60] == 1 && buf[8 + 61] == 0 && buf[8 + 62] == 0 &&
+	    buf[8 + 63] == 0);			/* one channel, no SSID list */
+	CHECK(buf[72] == 0x0b && buf[73] == 0x10);
+	CHECK(buf[74] == 0x55);
+
+	/* A probe count alone keeps the firmware's active time. */
+	req.activeMs = 0;
+	req.chanspec = 0;
+	CHECK(cywfmEventEscanParams(buf, sizeof(buf), 6, &req, &len) ==
+	    CYWFM_EVENT_OK);
+	CHECK(len == CYWFM_ESCAN_PARAMS_LEN);
+	CHECK(buf[8 + 44] == 7);
+	for (i = 48; i < 52; i++)
+		CHECK(buf[8 + i] == 0xff);
+	for (i = 60; i < 64; i++)
+		CHECK(buf[8 + i] == 0);
 }
 
 static void
@@ -458,6 +519,7 @@ main(void)
 	testParseBad();
 	testCaptured();
 	testEscanParams();
+	testEscanOneChannel();
 	testAbortParams();
 	testMask();
 	testMaskAp();
