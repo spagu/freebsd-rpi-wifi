@@ -87,8 +87,16 @@ sed 1d $f > $f.n; mv $f.n $f
 set -- $l
 echo "[  5]   0.00-10.00  sec  50 MBytes  $1 Mbits/sec    0   sender"
 echo "[  5]   0.00-10.04  sec  50 MBytes  $2 Mbits/sec        receiver"'
+# After the boot module is loaded (the restore at the end of a run) the
+# address shows only from the call number ADDRAT on: 0 or unset is at once,
+# a large number is never.
 stub ifconfig 'case "$*" in
-"wlan0") echo "	inet 192.0.2.2 netmask 0xffffff00" ;;
+"wlan0")
+	if [ -e $S/armed ]; then
+		n=$(cat $S/ifn 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/ifn
+		[ "$n" -gt "${ADDRAT:-0}" ] || exit 0
+	fi
+	echo "	inet 192.0.2.2 netmask 0xffffff00" ;;
 esac
 exit 0'
 stub route 'echo "   gateway: 192.0.2.1"'
@@ -119,7 +127,7 @@ done
 
 reset() {
 	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/failat "$S"/iperf "$S"/tx "$S"/rx \
-	    "$S"/order "$S"/tmpnames "$S"/sigsent
+	    "$S"/order "$S"/tmpnames "$S"/sigsent "$S"/armed "$S"/ifn
 	: > "$S/kenv"; : > "$S/calls"; : > "$S/tx"; : > "$S/rx"; : > "$S/env"
 	: > "$S/order"; : > "$S/tmpnames"
 }
@@ -572,6 +580,7 @@ stub kldload 'echo kldload >> $S/order
 n=$(cat $S/loads 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/loads
 echo "kldload $*" >> $S/calls
 [ "$n" = "$(cat $S/failat 2>/dev/null)" ] && exit 1
+[ "$1" = /boot/modules/cywfm.ko ] && : > $S/armed
 : > $S/modloaded
 [ -z "${MUTATE:-}" ] || { grep -v "^hw.cywfm.irq_fix=" $S/env > $S/env.n; mv $S/env.n $S/env
     echo hw.cywfm.irq_fix=1 >> $S/env; echo hw.cywfm.futurevar=gone >> $S/env; }
@@ -671,6 +680,55 @@ reset2
 presetAll
 CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
 same "CYWFM_NET=1 alone: ends as before, no boot module load" "$(count "$S/calls" "$BOOT")" 0
+
+# --- no address after the restore: wait, then error, reboot only on request ---
+# The sleep stub returns at once, so a wait of 120 s is 60 loops of the script.
+netRun() {	# netRun [VAR=value ...]: a one-cycle CYWFM_NET=1 run, boot module restore
+	env CYWFM_RESTORE_BOOT=1 CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 \
+	    "$@" sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+}
+reset2
+presetAll
+netRun ADDRAT=100000
+same "no address, reboot option off: exit status 1" "$?" 1
+same "no address, reboot option off: shutdown not called" "$(count "$S/calls" shutdown)" 0
+has "no address, reboot option off: the log says what was waited for" "$LOG" 'no address on wlan0 after 120 s (CYWFM_NET_WAIT=120)'
+has "no address, reboot option off: the log says it did not restart" "$LOG" 'not restarting'
+reset2
+presetAll
+netRun ADDRAT=100000 CYWFM_NET_REBOOT=0
+same "no address, CYWFM_NET_REBOOT=0: shutdown not called" "$(count "$S/calls" shutdown)" 0
+reset2
+presetAll
+netRun ADDRAT=100000 CYWFM_NET_WAIT=10
+has "no address, CYWFM_NET_WAIT=10: waited 10 s" "$LOG" 'no address on wlan0 after 10 s (CYWFM_NET_WAIT=10)'
+reset2
+presetAll
+netRun ADDRAT=100000 CYWFM_NET_REBOOT=1
+same "no address, CYWFM_NET_REBOOT=1: shutdown called once" "$(count "$S/calls" shutdown)" 1
+has "no address, CYWFM_NET_REBOOT=1: the log says it restarts" "$LOG" 'restart (CYWFM_NET_REBOOT=1)'
+reset2
+presetAll
+netRun ADDRAT=70
+same "address only after the wait is over: exit status 1" "$?" 1
+reset2
+presetAll
+netRun ADDRAT=30
+same "address late but within the wait: exit status 0" "$?" 0
+same "address late but within the wait: shutdown not called" "$(count "$S/calls" shutdown)" 0
+has "address late but within the wait: network again" "$LOG" 'network again after'
+reset2
+presetAll
+netRun ADDRAT=30 CYWFM_NET_WAIT=20
+same "address later than a short wait: exit status 1" "$?" 1
+reset2
+presetAll
+netRun CYWFM_NET_WAIT=abc
+same "CYWFM_NET_WAIT not a number: exit 2" "$?" 2
+has "CYWFM_NET_WAIT not a number: says why" "$OUT" 'CYWFM_NET_WAIT must be a number'
+same "CYWFM_NET_WAIT not a number: nothing loaded" "$(wc -c < "$S/calls" | tr -d ' ')" 0
+has "header documents CYWFM_NET_REBOOT" "$RT" 'CYWFM_NET_REBOOT=1'
+has "header documents CYWFM_NET_WAIT" "$RT" 'CYWFM_NET_WAIT seconds (default 120'
 
 # --- the debug line ----------------------------------------------------------
 reset2
