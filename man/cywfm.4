@@ -152,26 +152,27 @@ Tested:
 .Bl -tag -width "Raspberry Pi Zero 2 W" -compact
 .It Raspberry Pi 4 Model B
 Revision 1.4, CYW43455, 2.4 and 5 GHz.
-.Fx 15.0
-and 15.1, arm64,
+.Fx 15.1 ,
+arm64,
 .Sy GENERIC .
 .It Raspberry Pi Zero 2 W
 Revision 1.0, chip number 0xa9a6 at revision 1, the 43436s files,
 2.4 GHz only.
-.Fx 15.0
-and 15.1, arm64,
+.Fx 15.1 ,
+arm64,
 .Sy GENERIC .
 .It Raspberry Pi 5 Model B
 CYW43455, 2.4 and 5 GHz.
-.Fx 15.0 ,
+.Fx 15.1 ,
+arm64,
 .Sy GENERIC ,
 started through UEFI firmware, so the kernel has no device tree and the
 board is found by its SMBIOS product name.
 Boot from
 .Xr rc.conf 5 ,
-WPA2-PSK on both bands, DHCP and reloads without a restart have run.
-.Fx 15.1
-has not been tried on it.
+WPA2-PSK on both bands, DHCP and reloads without a restart have run on
+.Fx 15.0
+(measured there).
 .El
 .Pp
 Not tested:
@@ -197,8 +198,10 @@ any other board with these chips.
 .Pp
 The release of
 .Fx
-matters as well: 15.0-RELEASE has run on all three tested boards, 15.1-RELEASE
-on the Pi 4 and the Zero 2 W only, and 15.2 and 16-CURRENT on none.
+matters as well: the driver targets 15.1-RELEASE, which all three tested
+boards run.
+Earlier versions of the module were tested on 15.0-RELEASE.
+15.2 and 16-CURRENT have not been tried.
 A kernel with
 .Li options MMCCAM
 needs a module built with
@@ -464,11 +467,21 @@ Open and WEP joins never.
 Needs
 .Va assoc_info
 1.
-Default 0.
+Default 1.
 Live.
-Measured on the Pi 5 as station against an access point without WMM, 30
-loads: a median of 4.9 s to connected (19 of 20 loads within 8 s), against
-15.6 s with the variable at 0.
+Setting 0 with
+.Xr sysctl 8
+or in
+.Xr loader.conf 5
+restores the behaviour of the earlier default.
+Measured on the Pi 5 as station against an access point without WMM: a
+median of 4.9 s to connected with 1 (20 loads) against 15.6 s with 0 (10
+loads).
+Measured on the Pi 5 against a consumer router: 24 loads,
+.Va join_ie_differs
+0 in 24 of 24, so the rejoin never acted; 24 of 24 loads joined and 240 of
+240 pings were answered.
+Not measured with the default 1: the Zero 2 W and the Pi 4 as stations.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -783,8 +796,42 @@ A number reads the firmware get command of that number, from a fixed list of
 read-only commands; any other number is refused with
 .Er EPERM .
 .It Va hw.cywfm.chip_state
-Log one line of chip registers.
 Read by name only.
+A read returns one line of chip registers, collected by the poll thread
+(read in the source:
+.Pa driver/cywfm_warm.c ,
+.Fn cywfmSysctlChipState ) .
+The longest line is 457 characters in a 512 byte buffer
+.Pq Pa driver/cywfm_state.h .
+The kernel log gets the
+.Dq chip state now
+line only with
+.Va hw.cywfm.debug .
+The lines at load and at unload are logged as before.
+Before this version the reply was empty: the size probe reported a 15 byte
+placeholder and the line of 400 to 500 bytes did not fit the buffer sized
+from it (read in the source, not run on a board).
+.It Va hw.cywfm.btc_mode
+The Bluetooth coexistence mode the firmware holds.
+Read only, and only for root
+.Pq Fn priv_check PRIV_DRIVER .
+It is not listed by
+.Nm sysctl Va hw.cywfm
+or
+.Nm sysctl Fl a :
+name it to read it.
+Each read sends one command to the firmware, so the value is the current
+one and not the one at load.
+It is -1 when the firmware did not answer or no poll thread runs, and the
+read fails with
+.Er ENXIO
+when the module is not up.
+The module writes no coexistence setting.
+One load on the Pi 4 showed this variable at 0 while the firmware variable
+read 1, which is why it is read at each call.
+Read in the source
+.Pq Pa driver/cywfm_btc.c ,
+compiled, not run on a board.
 .It Va hw.cywfm.pi5_wl_on_state
 What
 .Va pi5_wl_on
@@ -921,7 +968,23 @@ and reading
 .Va hw.cywfm.chip_state ,
 fail with
 .Er ENXIO
-while no chip is attached and from the start of an unload or detach.
+while no chip is attached and from the start of an unload or detach
+(read in the source:
+.Pa driver/cywfm_warm.c ,
+.Fn cywfmSysctlChipState ,
+and
+.Fn cywfmLifeEnter
+in
+.Pa driver/cywfm.c ) .
+A measurement on the Pi 4 with
+.Xr sysctl 8
+found 0 of 382 reads in the unload window answered with
+.Er ENXIO .
+.Xr sysctl 8
+prints nothing for a failed read, so that run cannot show the error either
+way; a reader that prints
+.Va errno
+is the open measurement.
 .Pp
 Variables of features that are off by default or never ran on a board (second
 interface, access point on wide and DFS channels, hidden SSID without a
