@@ -1,6 +1,6 @@
 # sysctl reference
 
-Everything the module exposes under `hw.cywfm`. `make status` prints it all.
+Everything the module exposes under `hw.cywfm`. `make status` prints it all. The module is built and tested on FreeBSD 15.1.
 
 ## Bring-up stages
 
@@ -335,7 +335,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `chip_state`: The line holds the sleep (`sleepcsr`) and clock (`clkcsr`) registers of function 1, the bytes left of a receive frame (`rfbc_lo`, `rfbc_hi`), the SDIO core's control, raw interrupt status, interrupt mask and both mailbox data words, I/O and reset control of the CPU, 802.11 and SDIO cores' wrappers, the chip common clock status (`cc_clkst`), PMU status, resources up and pending, and the module's flow control mask, send sequence, credit window and trap flag. `?` stands for a register that did not answer.
 
-  A read returns the line in the sysctl reply (read in source: `driver/cywfm_warm.c`, `cywfmSysctlChipState()`; not run on a board). Before, the reply was empty: the size probe reported a 15 byte placeholder, and the line of 400 to 500 bytes did not fit the buffer sized from it. The worst-case line is 457 characters in a 512 byte buffer (`driver/cywfm_state.h`). The kernel log gets the `cywfm: chip state now:` line only with `hw.cywfm.debug`. The lines at load and at unload are logged as before.
+  A read returns the line in the sysctl reply (read in source: `driver/cywfm_warm.c`, `cywfmSysctlChipState()`; not run on a board). Earlier versions returned an empty reply: the size probe reported a 15 byte placeholder, and the line of 400 to 500 bytes did not fit the buffer sized from it. The worst-case line is 457 characters in a 512 byte buffer (`driver/cywfm_state.h`). The kernel log gets the `cywfm: chip state now:` line only with `hw.cywfm.debug`. The lines at load and at unload are logged as before.
 
   Read by name only: `sysctl hw.cywfm` skips it. Without a poll thread it answers `no poll thread`. Before the attach (`sdiob`: module loaded, no card), after the unload or detach, and from the start of the unload it fails with `ENXIO` and touches nothing. By source the handler takes the lifetime gate first, so a read fails with `ENXIO` from the start of an unload, as a `fw_get` write does (`driver/cywfm_warm.c`, `cywfmSysctlChipState()`; `driver/cywfm.c`, `cywfmLifeEnter()`). A measurement on the Pi 4 with `sysctl(8)` reads in a loop across 20 unloads found `ENXIO` in none of 382 reads inside the unload window, which is 0.05 to 0.12 s long. `sysctl(8)` prints nothing for a failed read, so that measurement cannot show the error either way; a reader that prints `errno` is the open measurement.
 
@@ -475,7 +475,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Chip: `cores` gives ID, name, revision, register and wrapper base per core. `erom` prints with `sysctl -x` in the form of the test fixture.
 
-- Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked. With `debug` 1 these times no longer include a console line per command. Measured with `debug` 1, before and after: the Zero 2 W wrote the image in 35683 ms and now takes 237 ms, the Pi 5 49736 ms and now 215 ms, and the Pi 4 took 273 ms; the same load ran from 75.0 s to 4.2 s on the Zero 2 W and from 103.2 s to 4.3 s on the Pi 5. With `debug` 0 the time did not change (234 and 216 ms).
+- Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked. With `debug` 1 these times no longer include a console line per command. Measured with `debug` 1, before and after the console lines were left out: the Zero 2 W wrote the image in 35683 ms before and 237 ms after, the Pi 5 49736 ms before and 215 ms after, and the Pi 4 took 273 ms; the same load ran from 75.0 s to 4.2 s on the Zero 2 W and from 103.2 s to 4.3 s on the Pi 5. With `debug` 0 the time did not change (234 and 216 ms).
 
 - Poll and frames: `rx_glom` counts aggregated frames and dropped ones.
 
@@ -519,7 +519,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   While a TKIP-only or a WEP access point was up, every record of such a network was refused at the stage `no channel` on the Pi 5 (measured).
 
-  Such a BSS has no HT elements, and Linux brcmfmac reads the chanspec when the control channel byte (offset 88) of a record is 0 (Linux brcmfmac `cfg80211.c` line 3412, `brcmf_inform_single_bss()`, read in source). The module now takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
+  Such a BSS has no HT elements, and Linux brcmfmac reads the chanspec when the control channel byte (offset 88) of a record is 0 (Linux brcmfmac `cfg80211.c` line 3412, `brcmf_inform_single_bss()`, read in source). The module takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
 
   Measured on a build of that change: TKIP only, WEP-40 open and mixed TKIP were listed 3 of 3 each, `scan_refused` +0. The first release with that change was loaded on no board.
 

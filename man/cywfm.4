@@ -148,31 +148,20 @@ The driver handles the Wi-Fi chips of these boards.
 Only the boards marked as tested have been run.
 The chips and bands of the others come from public descriptions.
 .Pp
-Tested:
+Tested, all on
+.Fx 15.1
+(arm64,
+.Sy GENERIC ) :
 .Bl -tag -width "Raspberry Pi Zero 2 W" -compact
 .It Raspberry Pi 4 Model B
 Revision 1.4, CYW43455, 2.4 and 5 GHz.
-.Fx 15.1 ,
-arm64,
-.Sy GENERIC .
 .It Raspberry Pi Zero 2 W
 Revision 1.0, chip number 0xa9a6 at revision 1, the 43436s files,
 2.4 GHz only.
-.Fx 15.1 ,
-arm64,
-.Sy GENERIC .
 .It Raspberry Pi 5 Model B
 CYW43455, 2.4 and 5 GHz.
-.Fx 15.1 ,
-arm64,
-.Sy GENERIC ,
-started through UEFI firmware, so the kernel has no device tree and the
+Started through UEFI firmware, so the kernel has no device tree and the
 board is found by its SMBIOS product name.
-Boot from
-.Xr rc.conf 5 ,
-WPA2-PSK on both bands, DHCP and reloads without a restart have run on
-.Fx 15.0
-(measured there).
 .El
 .Pp
 Not tested:
@@ -196,18 +185,17 @@ Compute Module 5 and Pi 500, which need a kernel with
 any other board with these chips.
 .El
 .Pp
-The release of
-.Fx
-matters as well: the driver targets 15.1-RELEASE, which all three tested
-boards run.
-Earlier versions of the module were tested on 15.0-RELEASE.
-15.2 and 16-CURRENT have not been tried.
+The driver is built and tested on 15.1-RELEASE.
+The module is built against the kernel sources of the release it runs on,
+and a module built for one release is not loaded on another.
+Earlier versions of the module were also tested on 15.0-RELEASE, which
+covered more of the Pi 5 than has run on 15.1.
 A kernel with
 .Li options MMCCAM
 needs a module built with
 .Li CYWFM_BUS=sdiob .
 That build compiles, attaches and reads the chip ID on the Pi 5, and does not
-start the firmware yet.
+start the firmware.
 .Pp
 The 5 GHz band is not available on the Zero 2 W: its chip has no 5 GHz radio.
 .Sh LOADER TUNABLES
@@ -508,7 +496,7 @@ High-speed bus, 50 MHz on the Zero 2 W and at most 41.67 MHz on the Pi 4.
 Default \-1: the board profile decides.
 0 is off, any other value is on.
 No profile turns it on, so \-1 is off on every board.
-An explicit \-1 used to mean on and now means
+An explicit \-1 meant on in earlier versions and means
 .Dq by the profile .
 Run on the Zero 2 W (14 loads and TCP in both directions at 50 MHz without a
 bus error), on the Pi 4 (41.67 MHz, 34 loads, TCP on both bands) and, in part,
@@ -518,13 +506,13 @@ TCP runs do not separate the settings).
 Aggregated receive frames.
 Default 0.
 Run on the Pi 4, the Zero 2 W and the Pi 5; two loads on the Pi 4 with the
-current frame order tracker counted no lost or repeated number.
+frame order tracker counted no lost or repeated number.
 .It Va f2_block
 Block-mode CMD53 for function 2, on the classic MMC stack only.
 Default \-1: the board profile decides.
 0 is off, any other value is on.
 No profile turns it on, so \-1 is off on every board.
-An explicit \-1 used to mean on and now means
+An explicit \-1 meant on in earlier versions and means
 .Dq by the profile .
 .It Va card_intr
 Wake the poll thread by the chip's interrupt.
@@ -548,7 +536,7 @@ On the Pi 4 with
 .Va irq_fix
 at 0 nothing changes: polling is refused before the card interrupt is
 considered.
-An explicit \-1 used to mean on and now means
+An explicit \-1 meant on in earlier versions and means
 .Dq by the profile .
 Classic MMC stack with
 .Va irq_fix
@@ -808,7 +796,7 @@ The kernel log gets the
 line only with
 .Va hw.cywfm.debug .
 The lines at load and at unload are logged as before.
-Before this version the reply was empty: the size probe reported a 15 byte
+Earlier versions returned an empty reply: the size probe reported a 15 byte
 placeholder and the line of 400 to 500 bytes did not fit the buffer sized
 from it (read in the source, not run on a board).
 .It Va hw.cywfm.btc_mode
