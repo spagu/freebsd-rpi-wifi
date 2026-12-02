@@ -13,9 +13,9 @@ Every statement carries one of these marks:
 
 The flow control stall and its guard are described in [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard); this document refers to that section and does not repeat it.
 
-## 1. Where the module notices a failure today
+## 1. Where the module notices a failure
 
-| Failure | Where it is seen | What happens now | Mark |
+| Failure | Where it is seen | What happens | Mark |
 | --- | --- | --- | --- |
 | Bus access fails in a poll round (status read, interrupt acknowledge, mailbox, control or data transmit) | `cywfmPollOnce()`, `cywfm_poll.c:164-187` | the round counts as failed; 10 failed rounds in a row (`CYWFM_POLL_MAX_ERRORS`, `cywfm_poll.c:74`) end the poll thread with `polling stopped after 10 failed polls` (`cywfm_poll.c:218-233`); a good round resets the count | read |
 | A frame cannot be read, or its header is refused | `cywfmRxDrain()`, `cywfm_frame.c:212-220`; `cywfmRxFrame()`, `cywfm_frame.c:177-187` | `rx_errors` grows and the drain ends for this round; the round itself does not count as failed. A refused header logs up to 8 lines per load (all of them with `hw.cywfm.debug`) and drops the rest of the frame (`RF_TERM`); the mailbox word, a refused event frame and a dropped control frame are limited the same way | read |
@@ -39,12 +39,12 @@ Guards that already exist and stay as they are:
 
 Counters that matter here: `ctl_calls`, `ctl_timeouts`, `ctl_fw_errors`, `ctl_dropped` (`cywfm_ctl.c:58-71`), `rx_errors`, `polls`, `polling`, `mailbox` (`cywfm_poll.c:91-126`), `fc_stalls` (`cywfm_fcguard.c:59`), `bus_wake_timeouts`, `bus_sleep_fails` (`cywfm_sleepbus.c:58-61`). Read.
 
-## 2. What blocks a stop followed by a start today
+## 2. What blocks a stop followed by a start
 
 A chip reset with a firmware reload has to be `cywfmStop()` followed by `cywfmStart()`, so both have to work one after the other without a module reload in between. Three things stand in the way (read):
 
 1. `cywfmStop()` ends with the locks destroyed and the lifetime state `NONE` (`cywfm.c:406-410`). A second `cywfmStop()` from that state would destroy them again. `cywfmInit()` brings the module back to "loaded, nothing started", a state `cywfmStop()` handles (`cywfm.c:367-369`; `cywfm_sdiob.c:477` uses it the same way).
-2. The softc is not cleared between a stop and the next start. On `mmcbr` a module reload clears it, because the softc is static; on `sdiob` a detach and attach by `devctl` already reuses it today. `fwHalted` stays true, and the rest of the per-load state stays as the last load left it.
+2. The softc is not cleared between a stop and the next start. On `mmcbr` a module reload clears it, because the softc is static; on `sdiob` a detach and attach by `devctl` already reuses it. `fwHalted` stays true, and the rest of the per-load state stays as the last load left it.
 3. Some per-load state lives in file statics, for example `cywfmRxLogged` and `cywfmRxRefused` (`cywfm_frame.c:65-66`), `cywfmMboxLogged` (`cywfm_poll.c:79`), `cywfmEvBadLogged` (`cywfm_events.c:42`) and `cywfmCtlDropLogged` (`cywfm_ctl.c:53`), commented "zero again at each load", which holds only because of the module reload. The stall guard's state is a file static too (`cywfm_fcguard.c:53`), but `cywfmFcGuardStart()` clears it at every start (`cywfm_fcguard.c:80-87`).
 
 ## 3. Failure classes and their defined behaviour
@@ -53,13 +53,13 @@ The default is the same for every class: the interface goes down with one log li
 
 | Class | Detected by | Threshold | Default | With `recover` > 0 |
 | --- | --- | --- | --- | --- |
-| `bus` | a poll round fails (now also a frame read that fails on the bus) | 10 rounds in a row, as today | down | restart only where the start power-cycles the chip (section 5); otherwise down |
+| `bus` | a poll round fails (also a frame read that fails on the bus) | 10 rounds in a row, unchanged | down | restart only where the start power-cycles the chip (section 5); otherwise down |
 | `frames` | frames refused, none taken | 10 rounds in a row with a refused frame and no valid one | down | as `bus` |
 | `trap` | mailbox word with `HMB_DATA_FWHALT` | the first one | down | restart |
 | `silent` | commands without an answer, and no frame of any kind from the chip since the first of them | 3 timeouts | down | restart |
 | `stall` | the flow control stall guard fires again after its own re-join, and no data frame was received since the re-join opened the port | the second firing | down | restart, as `trap` |
-| `stuck` | a request still in the controller (`mmcbr`) | at once, as today | down as far as possible; the module cannot be unloaded; the message says to restart the board | the same: never restarted |
-| flow control stall | the existing guard | `fc_stall_ms` | re-join in place, as today; the next firing with no frame received in between is `stall` | the same |
+| `stuck` | a request still in the controller (`mmcbr`) | at once, unchanged | down as far as possible; the module cannot be unloaded; the message says to restart the board | the same: never restarted |
+| flow control stall | the existing guard | `fc_stall_ms` | re-join in place, unchanged; the next firing with no frame received in between is `stall` | the same |
 
 Why these thresholds (design):
 
@@ -133,7 +133,7 @@ Everything in sections 3 to 10 is common code, and both layers build the same fi
 
 | | `mmcbr` | `sdiob` |
 | --- | --- | --- |
-| `stuck` | `cywfmHostRequestStuck()` | none (`cywfm_sdiob.c:350`, read): a CAM command that never returns hangs the poll thread and the unload, as today. Not fixed here, since no module code runs while that call has not returned |
+| `stuck` | `cywfmHostRequestStuck()` | none (`cywfm_sdiob.c:350`, read): a CAM command that never returns hangs the poll thread and the unload, unchanged. Not fixed here, since no module code runs while that call has not returned |
 | Power cycle at start | yes on the Pi 4 and the Zero 2 W with `manage_pins` 1 (`cywfm_mmcbr.c:113-128`, read); on the Pi 5 only with `pi5_wl_on` 2 (compiled, not run) | never: the route has no power line (`cywfm_sdiob.c:15-17`, read) |
 | Trap record read | `cywfmBpMemRw()` through the controller; each command bounded at 5 s, and after a stuck request every later one fails at once (section 1) | the same function through `sdio_if`; a read that never returns hangs as in the `stuck` row |
 | Who waits for the recovery thread | `MOD_UNLOAD` | detach, together with the start thread |
@@ -157,10 +157,10 @@ Who runs what (design):
 
 | Context | What it does |
 | --- | --- |
-| Poll thread, once per round, no lock held | the guard (`cywfmFcGuardPoll()`), which now also reads `portOpen` and `rx_packets` whenever the mask holds the data or a re-join waits for its first frame; then the decision (`cywfmFaultStep()`), whose state belongs to the poll thread like the stall guard's (`cywfm_fcguard.c:53`). It reads `ctlTimeouts` and `fwHalted` with `sc->pollMtx` held, where it already holds it for `cywfmChipStateServe()` (`cywfm_poll.c:228-229`). No log line here |
+| Poll thread, once per round, no lock held | the guard (`cywfmFcGuardPoll()`), which also reads `portOpen` and `rx_packets` whenever the mask holds the data or a re-join waits for its first frame; then the decision (`cywfmFaultStep()`), whose state belongs to the poll thread like the stall guard's (`cywfm_fcguard.c:53`). It reads `ctlTimeouts` and `fwHalted` with `sc->pollMtx` held, where it already holds it for `cywfmChipStateServe()` (`cywfm_poll.c:228-229`). No log line here |
 | Poll thread, at a fault, no lock held, before `pollTd` is cleared | after `cywfmBusSleepExit()`: for a real `trap`, `cywfmTrapRead()`, which owns the bus as every command of this thread does (lock order step 1). Then `cywfmRecoverRequest()`: under `cywfmRecMtx` it decides the action and writes the text; after unlocking it logs the one line, sends the notification and starts the recovery thread. Because this happens before `pollTd` goes `NULL`, every `cywfmStop()` still waits for the poll thread, and no module code runs after `cywfmPollStop()` has returned (its one-tick pause, `cywfm_poll.c:317-318`, stays enough) |
 | Recovery thread (`cywfm rec`) | `cywfmStop()`, and on `EBUSY` it ends. Otherwise `cywfmInit()`, and for a restart `cywfmStart()`. At its end, under `cywfmRecMtx`, it clears `running` and, if `again` is set, decides once more |
-| Event task | the guard's re-join, as today (`cywfm_fcguard.c:62-77`); after a `stall` none is queued |
+| Event task | the guard's re-join, unchanged (`cywfm_fcguard.c:62-77`); after a `stall` none is queued |
 | Unload, detach | `cywfmRecoverCancel()`: sets `cancel` and `cywfmStageCancel(true)`, then waits for the thread with `cywfmDetachNext()` and the `sdiob` limits (60 s, 5 s in the file read); `EBUSY` on either limit, so the code the thread runs stays loaded. An unload that comes while the poll thread reads the trap record waits for it in `cywfmPollStop()`, as for any round |
 | sysctl handlers | `fault`, `restarts` and `fault_inject` use only module-image state under `cywfmRecMtx` or atomics, so they need no lifetime gate (rule in [development.md](development.md#locks)) |
 
@@ -168,7 +168,7 @@ A request is ignored when `cancel` is set or the poll thread was asked to stop (
 
 ## 7. Firmware
 
-No new command or variable. The trap is the existing mailbox bit, `silent` uses the existing command timeout, and `stall` the existing guard. A command the firmware refuses (an error status, `ctl_fw_errors`) is an answer, not a fault, and is handled as today. Design.
+No new command or variable. The trap is the existing mailbox bit, `silent` uses the existing command timeout, and `stall` the existing guard. A command the firmware refuses (an error status, `ctl_fw_errors`) is an answer, not a fault, and is handled unchanged. Design.
 
 The trap record. Facts from Linux `brcmfmac`, `drivers/net/wireless/broadcom/brcm80211/brcmfmac/sdio.c` (read; Linux compiles all of it only with `DEBUG`):
 
@@ -190,7 +190,7 @@ That is at most 5 bus commands and 108 bytes (2 words, 20 bytes, and 80 bytes in
 
 A failed or implausible read changes nothing in the flow. The fault stays `trap`, its action stays what `cywfmFaultDecide()` chose, and the line is printed without the record. With `hw.cywfm.debug` one more line gives the reason (`trap record: no pointer`, `outside RAM`, `version 4`, `none flagged`, or `error N`). The only exception comes from the bus: if the read left a request in the controller, the poll thread's last `cywfmRequestStuck()` check reports `stuck` (section 4). The record's values are printed as read; the module does not interpret `type`. Design.
 
-Time limits (design): `ctl_timeout_ms` as today (1 to 10000 ms); `silent` after 3 timeouts; `stall` after two `fc_stall_ms` periods plus the re-join in between; the trap record read as long as 5 bus commands, at most 5 s on `mmcbr` because a stuck request ends the later commands at once (section 1), unbounded on `sdiob` (section 5); the stop as long as an unload; the restart's start as long as a load, and any `stop_after` set at that moment applies to it.
+Time limits (design): `ctl_timeout_ms` unchanged (1 to 10000 ms); `silent` after 3 timeouts; `stall` after two `fc_stall_ms` periods plus the re-join in between; the trap record read as long as 5 bus commands, at most 5 s on `mmcbr` because a stuck request ends the later commands at once (section 1), unbounded on `sdiob` (section 5); the stop as long as an unload; the restart's start as long as a load, and any `stop_after` set at that moment applies to it.
 
 ## 8. net80211 and userland
 
@@ -301,7 +301,7 @@ Rules added to the header comment (design):
 - When the hold ends, only `armed`, `fired` and `sinceMs` are cleared. The re-join memory survives the station leaving `RUN`, which is what the re-join itself does. `cywfmFcStallReset()` clears everything and is called only at the start.
 - At a firing: with `rejoined` set the answer is `GIVE_UP`; otherwise it is `REJOIN`, and `rejoined` is set with `marked` cleared.
 
-The kernel side (`cywfm_fcguard.c`) reads `staRun`, `queued` and `portOpen` under `sc->txMtx` when the mask holds the data bit, as today, and also while `rejoined` is set, so that the mark is taken even while the data flows. Design.
+The kernel side (`cywfm_fcguard.c`) reads `staRun`, `queued` and `portOpen` under `sc->txMtx` when the mask holds the data bit, as before, and also while `rejoined` is set, so that the mark is taken even while the data flows. Design.
 
 `driver/cywfm_fw.h`, extended (design):
 
@@ -394,8 +394,8 @@ The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is
 | Trap record: a bus read fails | the same; what was read before the failure (for example the assert line) is kept | design |
 | Trap record: the read leaves a request in the controller (`mmcbr`) | the last `cywfmRequestStuck()` check turns the fault into `stuck`, with the `stuck` behaviour below | design |
 | `stall` | no second re-join; the poll thread ends, `down` (or a restart with `recover` > 0); `fc_stalls` counts only the first re-join | design |
-| The re-join never reaches `RUN` again | the guard does not fire again (it needs `RUN`, `cywfm_fcstall.h:22-24`), so there is no `stall`; the station stays with `wpa_supplicant`, as today | read; design |
-| `stuck` | the thread's `cywfmStop()` detaches net80211 and returns `EBUSY`; the thread ends without `cywfmInit()`; `kldunload` keeps answering `EBUSY` until the controller gives the request back, as today | read (`cywfm.c:391-402`); design |
+| The re-join never reaches `RUN` again | the guard does not fire again (it needs `RUN`, `cywfm_fcstall.h:22-24`), so there is no `stall`; the station stays with `wpa_supplicant`, unchanged | read; design |
+| `stuck` | the thread's `cywfmStop()` detaches net80211 and returns `EBUSY`; the thread ends without `cywfmInit()`; `kldunload` keeps answering `EBUSY` until the controller gives the request back, unchanged | read (`cywfm.c:391-402`); design |
 | `kthread_add()` fails | one line `no recovery thread (error N)`; the poll thread has ended and net80211 is not detached; `fault` says so; a reload brings it back | design |
 | Fault in a start that fails at its own stage | not armed: only the text; the start fails through its own path, unchanged | design |
 
