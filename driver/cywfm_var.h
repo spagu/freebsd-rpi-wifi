@@ -421,7 +421,7 @@ struct cywfmSoftc {
 	u_int		evHandled;
 
 	/* Iteration 9b: scans (cywfm_scan.c), counters of the event task. */
-	volatile u_int	scanBusy;	/* 1 while the firmware scans */
+	volatile u_int	scanBusy;	/* scan number of the owner, 0 free */
 	u_int		scanSyncId;	/* scans sent; low 16 bits on the air */
 	u_int		scanResults;	/* networks added by the last scan */
 	u_int		scanRefused;	/* results that failed the checks */

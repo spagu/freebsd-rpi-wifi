@@ -77,6 +77,29 @@ cywfmWlBurstLogged(enum cywfmWlBurst outcome)
 	    outcome != CYWFM_WL_BURST_NOT_FIRST);
 }
 
+/*
+ * Whether an end event ends the scan owner holds the flag for: the flag
+ * is taken, and the event's scan number (sync, low 16 bits; unknown for
+ * an event that could not be read, which ends the scan that runs) is the
+ * owner's.
+ */
+bool
+cywfmWlScanOwns(uint32_t owner, bool syncKnown, uint16_t sync)
+{
+
+	if (owner == 0)
+		return (false);
+	return (!syncKnown || (uint16_t)owner == sync);
+}
+
+/* Whether the timeout armed for scan armed ends the scan owner holds. */
+bool
+cywfmWlScanTimeoutOwns(uint32_t owner, uint32_t armed)
+{
+
+	return (owner != 0 && owner == armed);
+}
+
 const char *
 cywfmWlBurstName(enum cywfmWlBurst outcome)
 {

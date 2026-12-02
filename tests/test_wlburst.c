@@ -187,6 +187,24 @@ testNames(void)
 	CHECK(cywfmWlBurstLogged(CYWFM_WL_BURST_START_FAILED));
 }
 
+/* Which scan an end event or a timeout may end. */
+static void
+testOwner(void)
+{
+
+	CHECK(!cywfmWlScanOwns(0, true, 0));
+	CHECK(!cywfmWlScanOwns(0, false, 0));
+	CHECK(cywfmWlScanOwns(7, true, 7));
+	CHECK(!cywfmWlScanOwns(7, true, 6));
+	CHECK(cywfmWlScanOwns(0x10007, true, 7));	/* low 16 bits */
+	CHECK(!cywfmWlScanOwns(0x10007, true, 0x1));
+	CHECK(cywfmWlScanOwns(7, false, 0));	/* unreadable: the running one */
+	CHECK(!cywfmWlScanTimeoutOwns(0, 0));
+	CHECK(!cywfmWlScanTimeoutOwns(0, 5));
+	CHECK(cywfmWlScanTimeoutOwns(5, 5));
+	CHECK(!cywfmWlScanTimeoutOwns(6, 5));	/* a burst took the flag */
+}
+
 /*
  * A load played through: the first join bursts, the join after it
  * does not, whatever the first one's outcome.
@@ -226,6 +244,7 @@ main(void)
 	testStep();
 	testAbort();
 	testNames();
+	testOwner();
 	testLoad();
 	if (failures != 0) {
 		printf("test_wlburst: %d failures\n", failures);

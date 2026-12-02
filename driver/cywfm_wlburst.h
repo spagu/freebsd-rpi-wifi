@@ -36,6 +36,12 @@
  * unloading), then the time.  A wait that did not see the end stops the
  * firmware scan (cywfmWlBurstAbort()).  The join goes out after every
  * outcome, exactly as with the switch off.
+ *
+ * Who ends a scan: the busy flag of the firmware scan holds the scan
+ * number of its owner (0: free), taken in one step with the flag, so an
+ * event, a timeout or an abort of another scan finds a number that is not
+ * its own and leaves the flag alone (cywfmWlScanOwns(),
+ * cywfmWlScanTimeoutOwns()).
  */
 
 #ifndef _CYWFM_WLBURST_H_
@@ -92,6 +98,8 @@ enum cywfmWlBurst cywfmWlBurstStep(bool ended, bool gone, uint32_t elapsedMs,
 	    uint32_t waitMs);
 bool	cywfmWlBurstAbort(enum cywfmWlBurst step);
 bool	cywfmWlBurstLogged(enum cywfmWlBurst outcome);
+bool	cywfmWlScanOwns(uint32_t owner, bool syncKnown, uint16_t sync);
+bool	cywfmWlScanTimeoutOwns(uint32_t owner, uint32_t armed);
 const char *cywfmWlBurstName(enum cywfmWlBurst outcome);
 
 #endif /* _CYWFM_WLBURST_H_ */
