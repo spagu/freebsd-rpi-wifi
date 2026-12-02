@@ -4,15 +4,17 @@ A built `cywfm.ko` for cards prepared without a compiler on the board ([docs/ins
 
 | Directory | Module | Built on | SHA-256 |
 | --- | --- | --- | --- |
-| `freebsd-15.0-arm64/` | `0.22.11-t88` | FreeBSD 15.0-RELEASE, GENERIC arm64 (`kern.osreldate` 1500068), on a Raspberry Pi 5 | `c7ee81e5d25c1e008597a0ef645661f5f8eb0f5a99d14abd5339fd741c96d9d0` |
+| `freebsd-15.1-arm64/` | `0.22.11-t88` | FreeBSD 15.1-RELEASE-p7, GENERIC arm64 (`kern.osreldate` 1501000), on a Zero 2 W | `6396ecbc6aa9a24c28c78478cbf24e4338a09e22c9bc03192d45e929d68d471b` |
 
-This directory holds the module released so far, built on 15.0; releases from the next one on are built for 15.1. The file was copied from `/boot/modules` of that board and its SHA-256 compared on both sides (measured). The board was up on its Wi-Fi with `hw.cywfm.version` `0.22.11-t88` when the copy was made. This file was not loaded on a Pi 4 or a Zero 2 W, and not on FreeBSD 15.1. Check a copy with the `SHA256` file beside it. The two prepare-card scripts read the module from this directory.
+The file is the module built from the sources of the `v0.22.11` tag. The build on the Pi 4 and the build on the Zero 2 W gave the same bytes (measured), and that file is the `/boot/modules` module of all three boards, each of which boots from `rc.conf` onto Wi-Fi with it (measured). Check a copy with the `SHA256` file beside it. The two prepare-card scripts read the module from this directory.
 
-The release archives are on the GitHub releases page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases), one archive per FreeBSD release. In pre-release `0.22.11` the 15.0 archive holds the file above (kept for the record; current work is on 15.1). The 15.1 archive holds a module built on 15.1-RELEASE-p7 (SHA-256 `6396ecbc6aa9a24c28c78478cbf24e4338a09e22c9bc03192d45e929d68d471b`): the build on the Pi 4 and the build on the Zero 2 W gave the same bytes, and that file is in `/boot/modules` of both boards and was loaded on both (measured).
+FreeBSD 15.0 was supported earlier: its build of this version (SHA-256 `c7ee81e5d25c1e008597a0ef645661f5f8eb0f5a99d14abd5339fd741c96d9d0`) is no longer shipped here, but stays in the git history at the `v0.22.11` tag and as an asset of pre-release `0.22.11`.
+
+The release archives are on the GitHub releases page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases), one archive per FreeBSD release.
 
 ## Which kernels a module loads on
 
-- A kernel older than the one the module was built on refuses it: a module records the kernel version it was built on as its minimum (`kern.osreldate` 1500068 for the file in this tree, read from the build).
+- A kernel older than the one the module was built on refuses it: a module records the kernel version it was built on as its minimum (`kern.osreldate` 1501000 for the file in this tree, read from the build).
 - Build on the release you run; the archive name carries the release.
 - A kernel with `options MMCCAM`: no, see [docs/kernel-stacks.md](../docs/kernel-stacks.md).
 
@@ -61,4 +63,4 @@ make install-firmware   # the firmware files, a separate step
 make uninstall          # module and manual page out again; the firmware files stay
 ```
 
-`make install-module MODULE=release/freebsd-15.0-arm64/cywfm.ko` installs a module that is already built. `MODDIR` (default `/boot/modules`), `MANDIR` (default `/usr/local/share/man/man4`) and `DESTDIR` move the targets; with `DESTDIR` set nothing runs `kldxref`.
+`make install-module MODULE=release/freebsd-15.1-arm64/cywfm.ko` installs a module that is already built. `MODDIR` (default `/boot/modules`), `MANDIR` (default `/usr/local/share/man/man4`) and `DESTDIR` move the targets; with `DESTDIR` set nothing runs `kldxref`.

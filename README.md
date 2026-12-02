@@ -40,7 +40,7 @@ Every board runs the stock GENERIC kernel; the Pi 5 starts through UEFI firmware
 
 Current work and testing are on FreeBSD 15.1-RELEASE, on all three boards. The driver was also tested on 15.0 earlier. 15.2 and 16-CURRENT are not tried yet.
 
-The module in [release/](release/README.md) was built on 15.0; releases from the next one on are built on 15.1. On other versions build it on the board. Every feature against every board: [docs/test-matrix.md](docs/test-matrix.md).
+The module in [release/](release/README.md) is built on 15.1. On other versions build it on the board. Every feature against every board: [docs/test-matrix.md](docs/test-matrix.md).
 
 ## Install
 
