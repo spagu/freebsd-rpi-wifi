@@ -119,32 +119,49 @@ testTable(void)
 		CHECK(notedOn(&t, s, DAT, CYWFM_SDPCM_SEQ_OK, 0));
 	CHECK(t.next == 21 && !t.earlySet);
 
-	/* Full: a control frame ahead of a full table is an overflow, not a
-	   loss; the held numbers before it are given up, the others of
-	   its window come late and are ok. */
+	/*
+	 * Full: a control frame ahead of a full table is an overflow, not
+	 * a loss; the held numbers before it are given up, the others
+	 * between come late and are counted back one by one.
+	 */
 	t.next = 0;
 	for (s = 2; s <= 2 * (CYWFM_SDPCM_SEQ_MORE + 1); s += 2)
 		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));
 	CHECK(t.moreCount == CYWFM_SDPCM_SEQ_MORE);
 	CHECK(notedOn(&t, 40, CTL, CYWFM_SDPCM_SEQ_OVERFLOW, 0));
 	CHECK(t.next == 41 && !t.earlySet && t.moreCount == 0);
-	CHECK(t.lateLo == 0 && t.lateSpan == 40 && t.lateLeft == 40 - 16);
-	CHECK(notedOn(&t, 1, DAT, CYWFM_SDPCM_SEQ_OK, 0));
-	CHECK(t.lateLeft == 40 - 17 && t.next == 41);
+	for (s = 1; s < 40; s += 2)
+		CHECK(notedOn(&t, s, DAT, CYWFM_SDPCM_SEQ_BACK, 0));
 	CHECK(notedOn(&t, 41, DAT, CYWFM_SDPCM_SEQ_OK, 0));
 	CHECK(notedOn(&t, 45, DAT, CYWFM_SDPCM_SEQ_EARLY, 0));
+
+	/* A second overflow after the first. */
+	memset(&t, 0, sizeof(t));
+	t.next = 41;
+	for (s = 42; s <= 42 + 2 * CYWFM_SDPCM_SEQ_MORE; s += 2)
+		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));
+	CHECK(notedOn(&t, 80, CTL, CYWFM_SDPCM_SEQ_OVERFLOW, 0));
+	for (s = 42; s <= 42 + 2 * CYWFM_SDPCM_SEQ_MORE; s += 2)
+		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_BACK, 0));
+	CHECK(notedOn(&t, 81, DAT, CYWFM_SDPCM_SEQ_OK, 0));
+	for (s = 90; s <= 90 + 2 * CYWFM_SDPCM_SEQ_MORE; s += 2)
+		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));
+	CHECK(notedOn(&t, 140, CTL, CYWFM_SDPCM_SEQ_OVERFLOW, 0));
+	CHECK(t.next == 141 && !t.earlySet);
 
 	/* A data frame ahead of a full table is still a loss. */
 	memset(&t, 0, sizeof(t));
 	for (s = 2; s <= 2 * (CYWFM_SDPCM_SEQ_MORE + 1); s += 2)
 		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));
 	CHECK(notedOn(&t, 40, DAT, CYWFM_SDPCM_SEQ_LOST, 40 - 16));
-	CHECK(t.next == 41 && t.lateLeft == 0);
+	CHECK(t.next == 41);
 	CHECK(notedOn(&t, 3, DAT, CYWFM_SDPCM_SEQ_BACK, 0));
 }
 
-/* The measured pattern: five control answers pass one aggregate whose
-   descriptor and subframes took the numbers between them. */
+/*
+ * The measured pattern: five control answers pass one aggregate whose
+ * descriptor and subframes took the numbers between them.
+ */
 static void
 testPassing(void)
 {
@@ -166,41 +183,33 @@ testPassing(void)
 	for (i = 1; i < sizeof(rest); i++)
 		CHECK(notedOn(&t, rest[i], DAT, CYWFM_SDPCM_SEQ_OK, 0));
 	CHECK(t.next == 240 && !t.earlySet && t.moreCount == 0);
-	CHECK(t.lateLeft == 0);
 }
 
-/* The same across the wrap from 255 to 0, and with an overflow. */
+/* The same across the wrap from 255 to 0, with 16 numbers held. */
 static void
 testWrap(void)
 {
 	struct cywfmSdpcmSeq t;
-	uint8_t s;
+	uint8_t s, end = (uint8_t)(252 + 2 * (CYWFM_SDPCM_SEQ_MORE + 1));
 
 	memset(&t, 0, sizeof(t));
 	t.next = 250;
-	for (s = 252; s != (uint8_t)(252 + 2 * (CYWFM_SDPCM_SEQ_MORE + 1)); s += 2)
+	for (s = 252; s != end; s += 2)
 		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));
 	CHECK(t.moreCount == CYWFM_SDPCM_SEQ_MORE);
 	for (s = 250; s < 252; s++)
 		CHECK(notedOn(&t, s, DAT, CYWFM_SDPCM_SEQ_OK, 0));
 	CHECK(t.next == 253 && t.moreCount == CYWFM_SDPCM_SEQ_MORE - 1);
 
+	/* The same, but one more control frame ahead: overflow. */
 	memset(&t, 0, sizeof(t));
 	t.next = 250;
-	for (s = 252; s != (uint8_t)(252 + 2 * (CYWFM_SDPCM_SEQ_MORE + 1)); s += 2)
+	for (s = 252; s != end; s += 2)
 		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));
 	CHECK(notedOn(&t, 30, CTL, CYWFM_SDPCM_SEQ_OVERFLOW, 0));
-	CHECK(t.next == 31 && t.lateLo == 250 && t.lateSpan == 36 && t.lateLeft == 36 - 16);
-	/* 251, 253 and 5 are before 30 and were not held: late. */
-	CHECK(notedOn(&t, 251, DAT, CYWFM_SDPCM_SEQ_OK, 0));
-	CHECK(notedOn(&t, 253, DAT, CYWFM_SDPCM_SEQ_OK, 0));
-	CHECK(notedOn(&t, 5, DAT, CYWFM_SDPCM_SEQ_OK, 0));
-	CHECK(t.lateLeft == 36 - 16 - 3);
-	CHECK(notedOn(&t, 31, DAT, CYWFM_SDPCM_SEQ_OK, 0));
-	/* The window is dropped once the position has moved far past it. */
-	t.next = (uint8_t)(t.lateLo + CYWFM_SDPCM_SEQ_LATE_AGE);
+	CHECK(t.next == 31 && !t.earlySet);
 	CHECK(notedOn(&t, 251, DAT, CYWFM_SDPCM_SEQ_BACK, 0));
-	CHECK(t.lateLeft == 0);
+	CHECK(notedOn(&t, 31, DAT, CYWFM_SDPCM_SEQ_OK, 0));
 }
 
 /* A number that never comes is still lost, and a repeat is still back. */
@@ -208,7 +217,6 @@ static void
 testRealLoss(void)
 {
 	struct cywfmSdpcmSeq t;
-	uint8_t s;
 
 	memset(&t, 0, sizeof(t));
 	t.next = 10;
@@ -217,15 +225,6 @@ testRealLoss(void)
 	CHECK(notedOn(&t, 13, DAT, CYWFM_SDPCM_SEQ_LOST, 1));
 	CHECK(notedOn(&t, 13, DAT, CYWFM_SDPCM_SEQ_BACK, 0));
 	CHECK(notedOn(&t, 14, DAT, CYWFM_SDPCM_SEQ_OK, 0));
-	/* A frame outside the window of an overflow is still back. */
-	memset(&t, 0, sizeof(t));
-	t.next = 100;
-	for (s = 102; s <= 102 + 2 * CYWFM_SDPCM_SEQ_MORE; s += 2)
-		CHECK(notedOn(&t, s, CTL, CYWFM_SDPCM_SEQ_EARLY, 0));
-	CHECK(notedOn(&t, 140, CTL, CYWFM_SDPCM_SEQ_OVERFLOW, 0));
-	CHECK(notedOn(&t, 99, DAT, CYWFM_SDPCM_SEQ_BACK, 0));
-	CHECK(notedOn(&t, 100, DAT, CYWFM_SDPCM_SEQ_OK, 0));
-	CHECK(notedOn(&t, 100, DAT, CYWFM_SDPCM_SEQ_OK, 0));
 }
 
 int

@@ -125,18 +125,12 @@ seqStep(struct cywfmSdpcmSeq *t)
 	}
 }
 
-/*
- * A control frame ahead and the table full: take it as the position and
- * remember the numbers before it that are not held as late ones.
- */
+/* A control frame ahead and the table full: take it as the position. */
 static void
-seqOverflow(struct cywfmSdpcmSeq *t, uint8_t seq, int gap)
+seqOverflow(struct cywfmSdpcmSeq *t, uint8_t seq)
 {
-	unsigned dropped = seqDropBefore(t, seq);
 
-	t->lateLo = t->next;
-	t->lateSpan = (uint8_t)gap;
-	t->lateLeft = (uint8_t)((unsigned)gap - dropped);
+	(void)seqDropBefore(t, seq);
 	t->next = (uint8_t)(seq + 1);
 	seqStep(t);
 }
@@ -154,7 +148,7 @@ seqOverflow(struct cywfmSdpcmSeq *t, uint8_t seq, int gap)
  * missing before it, counted in *lost.
  *
  * The words of the result:
- *   ok       the number expected, or a late number of an overflow;
+ *   ok       the number expected;
  *   early    ahead of its turn and held, the numbers before it follow;
  *   lost     numbers before it never came (*lost of them) and it is not
  *            a control frame that could be held;
@@ -162,14 +156,11 @@ seqOverflow(struct cywfmSdpcmSeq *t, uint8_t seq, int gap)
  *   shared   the number of the early control frame, on another channel;
  *   overflow a control frame ahead while the table is full.  Nothing is
  *            declared lost: the frame is taken as the position (next
- *            follows it), the held numbers before it are given up, and
- *            the numbers between the old position and it that were not
- *            held are remembered as a window of late numbers.  Each
- *            frame that falls in the window is ok and uses one up, so
- *            the late numbers are not counted back.  The window cannot
- *            tell a held number repeated from a late one; it is gone
- *            when used up, replaced by the next overflow, or when the
- *            position has moved half the number space past it.
+ *            follows it) and the held numbers before it are given up.
+ *            The numbers between the old position and it that never
+ *            were held come later and are then counted back, one by
+ *            one: a run of back right after an overflow is explained
+ *            by the overflow count.
  *
  * With aggregated receive the firmware lets control frames pass an
  * aggregate it is still filling; the subframes and the descriptor then
@@ -196,20 +187,12 @@ cywfmSdpcmSeqNote(struct cywfmSdpcmSeq *track, uint8_t seq, uint8_t chan,
 	bool passed = track->passedCtl;
 
 	*lost = 0;
-	if (track->lateLeft != 0 &&
-	    (uint8_t)(track->next - track->lateLo) >= CYWFM_SDPCM_SEQ_LATE_AGE)
-		track->lateLeft = 0;
 	track->earlyPassed = track->passedCtl = false;
 	if (passed && seq == track->passedCtlSeq &&
 	    chan != CYWFM_SDPCM_CHAN_CONTROL) {
 		track->next++;
 		seqStep(track);
 		return (CYWFM_SDPCM_SEQ_SHARED);
-	}
-	if (gap < 0 && track->lateLeft != 0 &&
-	    (uint8_t)(seq - track->lateLo) < track->lateSpan) {
-		track->lateLeft--;
-		return (CYWFM_SDPCM_SEQ_OK);
 	}
 	if (gap < 0 || seqHeld(track, seq))
 		return (CYWFM_SDPCM_SEQ_BACK);
@@ -219,7 +202,7 @@ cywfmSdpcmSeqNote(struct cywfmSdpcmSeq *track, uint8_t seq, uint8_t chan,
 		return (CYWFM_SDPCM_SEQ_EARLY);
 	}
 	if (gap > 0 && chan == CYWFM_SDPCM_CHAN_CONTROL) {
-		seqOverflow(track, seq, gap);
+		seqOverflow(track, seq);
 		return (CYWFM_SDPCM_SEQ_OVERFLOW);
 	}
 	if (gap > 0)

@@ -24,16 +24,11 @@
  */
 #define	CYWFM_SDPCM_SEQ_MORE	15
 
-/* Numbers the position may move past a late window before it is dropped. */
-#define	CYWFM_SDPCM_SEQ_LATE_AGE	128
-
 /*
  * Receive order: the number expected next; the nearest number that came
  * early and its channel; further early numbers of control frames, in no
  * order; if earlyPassed, the last number the frame before stepped over,
- * and if passedCtl, the first control frame's number among them; after an
- * overflow, the window of numbers that may still come late: lateSpan
- * numbers from lateLo, of which lateLeft are still to come.
+ * and if passedCtl, the first control frame's number among them.
  */
 struct cywfmSdpcmSeq {
 	uint8_t		next;
@@ -45,9 +40,6 @@ struct cywfmSdpcmSeq {
 	uint8_t		passed;
 	uint8_t		passedChan;
 	uint8_t		passedCtlSeq;
-	uint8_t		lateLo;
-	uint8_t		lateSpan;
-	uint8_t		lateLeft;
 	uint8_t		moreCount;
 	uint8_t		more[CYWFM_SDPCM_SEQ_MORE];
 	uint8_t		moreChan[CYWFM_SDPCM_SEQ_MORE];
