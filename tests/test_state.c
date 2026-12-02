@@ -72,11 +72,17 @@ testWorstCase(void)
 		"res_pending", "fc_mask", "tx_seq", "tx_window", "fw_halted",
 	};
 	char buf[CYWFM_STATE_LEN];
-	size_t i, n = sizeof(names) / sizeof(names[0]);
+	size_t i, n;
 
+	/* The list below is the one of cywfmChipStateRead(). */
+	n = sizeof(names) / sizeof(names[0]);
+	CHECK(n == CYWFM_STATE_FIELDS);
 	buf[0] = '\0';
 	for (i = 0; i < n; i++)
-		cywfmStateAdd(buf, sizeof(buf), names[i], 0, 0xffffffff);
+		cywfmStateAdd(buf, sizeof(buf), names[i], 0,
+		    i < CYWFM_STATE_F1_FIELDS ? 0xff : 0xffffffff);
+	/* 457: 4 function 1 fields of 8 bit, 19 of 32 bit. */
+	CHECK(strlen(buf) == 457);
 	CHECK(strlen(buf) < sizeof(buf) - 1);
 	CHECK(strstr(buf, " fw_halted=0xffffffff") != NULL);
 }
