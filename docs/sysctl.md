@@ -66,7 +66,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `leave_disassoc` | 1 | 1: `DISASSOC` to the firmware when the network is left; 0: none (diagnostic; the link down comes about 2 s after the leave, so `join_ie_rejoin` stops waiting for it after 1000 ms and its join then fails, measured); *live* |
 | `leave_wait_ms` | 0 | wait after that `DISASSOC` before the next command, 0 to 2000 ms; diagnostic; *live* |
 | `join_wait_ms` | 0 | wait after a join's `UP` before the join is sent, 0 to 2000 ms; diagnostic; the join of the `join_ie_rejoin` rejoin waits at least 1000 ms, the larger of the two; no help for the first join on the Pi 4 (measured, 20 loads); *live* |
-| `join_ie_rejoin` | 0 | 1: a WPA or WPA2 association whose request carried another RSN or WPA element than `wpa_supplicant`'s is not reported; the station leaves, waits for the link down of the association left (at most 1000 ms) and 500 ms more, and sends the same join once more, at least 1000 ms after the join's `UP`; the second association is reported whatever its request holds, and no second rejoin comes before an association is reported; never for open or WEP; needs `assoc_info` 1; *live*; measured on the Pi 5 against the Zero 2 W's access point: the first join takes about 5 s in 8 of 10 loads, against about 16 s with 0 |
+| `join_ie_rejoin` | 0 | 1: a WPA or WPA2 association whose request carried another RSN or WPA element than `wpa_supplicant`'s is not reported; the station leaves, waits for the link down of the association left (at most 1000 ms) and 500 ms more, and sends the same join once more, at least 1000 ms after the join's `UP`; the second association is reported whatever its request holds, and no second rejoin comes before an association is reported; never for open or WEP; needs `assoc_info` 1; *live*; measured on the Pi 5 against the Zero 2 W's access point over 30 loads: a median of 4.9 s to connected (19 of 20 loads within 8 s), against 15.6 s with 0 |
 | `join_counters` | 0 | 1: log the firmware's frame counters that changed during each join; diagnostic; *live* |
 | `init_set` | 0 | diagnostic: a mask of settings other drivers send at start; read at load |
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
@@ -81,7 +81,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `iface_create_ver` | 0 | second interface: the `interface_create` version sent; *live*; never run |
 | `ap_scb_authorize` | 0 | access point, WPA2: 1 sends `SET_SCB_AUTHORIZE` or `SET_SCB_DEAUTHORIZE` to the firmware; *live*; never run |
 | `ap_wide` | 0 | 1 offers 40 and 80 MHz channels at 5 GHz; the monitor interface took them on the Pi 4, the access point never ran; loader tunable only |
-| `ap_hide_live` | 0 | access point: 1 applies `hidessid` to a running BSS without restarting it; *live*; run once on the Zero 2 W |
+| `ap_hide_live` | 0 | access point: 1 applies `hidessid` to a running BSS without restarting it; *live*; run on the Zero 2 W with a connected client |
 | `ap_up_retry` | 1 | access point: 1 starts again an interface-up that net80211 dropped, or a vap left in RUN with no BSS; 0 switches it off; run on the Pi 4 and the Zero 2 W; loader tunable only |
 | `ap_cac_max` | 660 | access point on a radar channel (never run): seconds a start may wait for the channel to be in service, 0 no limit; *live* |
 | `ap2_absorb` | 1 | second interface (never run): 1 absorbs net80211's parking of a vap; *live* |
@@ -207,15 +207,15 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `ap_up_retry`: 1 starts again an interface-up that net80211 dropped because the vap was not yet back in INIT. A first check after each move of the access point vap to INIT only arms a second one 100 ms later, and the second starts the vap only if it still sees the up lost; each start is one line `is up but net80211 dropped its start` and one count in `ap_up_retries`. A give-up task that leaves the vap alone queues the first check too. A vap left in RUN with no BSS and not running is started the same way when the interface is up, else moved to INIT with the line `is down, in RUN with no BSS: to INIT`. 0: nothing is queued (default 1). Read at load. Measured with 1: first and repeat starts 40 of 40 on the Pi 4 and 60 of 60 on the Zero 2 W, each count of `ap_up_retries` followed by exactly one BSS start ([hostap-net80211.md](hostap-net80211.md), section 1.6).
 
-- `ap_hide_live`: Host-tested in `tests/test_wlaplive.c`; run once with the setting at 1 on the Zero 2 W (measured).
+- `ap_hide_live`: Host-tested in `tests/test_wlaplive.c`; run with the setting at 1 and at 0 on the Zero 2 W, the Pi 5 connected (measured).
 
   1 makes `ifconfig wlan0 hidessid` and `-hidessid` on a running BSS send the firmware's `closednet` at once, through the vap's own `iv_reset` method, and the BSS does not restart. Only a vap in `RUN` whose BSS runs is handled. Every other request, and a switch at 0, gets net80211's answer.
 
   If the firmware refuses the variable, the module logs it and counts `ap_hide_live_failed`; the next BSS start sends `closednet` from the flag.
 
-  0: net80211 restarts the BSS and the stations are gone for several seconds. Measured on the Zero 2 W: 4 s and 3.5 s with the setting at 0 (`ap_gen` 1 to 3).
+  0: net80211 restarts the BSS and the stations are gone for several seconds. Measured on the Zero 2 W: with the setting at 0 the client disconnected in 8 of 8 transitions, for 2.7 to 5.0 s at a hide and 0.3 s at an unhide.
 
-  Measured with 1: the firmware applied `closednet` to the running BSS (`ap_hide_live_sent` rose, `ap_hide_live_failed` stayed 0, `ap_gen` unchanged) and the client stayed joined. A Pi 4 scan saw the name, then an SSID of 4 NUL bytes, then the name; the firmware sends a hidden SSID as NUL bytes of its length, not zero length. Beacon and probe response were not told apart. The setting at 0 restarts the BSS (above).
+  Measured with 1: the firmware applied `closednet` to the running BSS (`ap_hide_live_sent` rose, `ap_hide_live_failed` stayed 0, `ap_gen` unchanged) and the client stayed joined. In 8 of 8 hides and unhides the client had no disconnect. On the air a hidden BSS beacons an SSID element of the name's length filled with zero bytes (1033 beacons, none of length 0), answers a directed probe with the name and answers no broadcast probe. The setting at 0 restarts the BSS (above).
 
   The counters are `ap_hide_live_sent` and `ap_hide_live_failed` ([below](#notes-on-read-only-values)).
 
@@ -231,7 +231,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `ap2_mpc_stop`: 1 sends `mpc` 1 as Linux does. 0 leaves the `mpc` 0 of the start.
 
-- `bus_hs`: Run on the Zero 2 W at 50 MHz, on the Pi 4 at 41.67 MHz and on the Pi 5 at 50 MHz, where no 5 GHz join was possible. The stage `speed` follows `chipid` and checks the switch with chip ID reads on the data lines; a failed check goes back to the clock of `bus_clock` and is counted. -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source), which turns it on for no board, and on `sdiob` it is always off; an explicit -1 used to mean on. 0, and -1 where the profile has it off, read and write nothing and add no stage. [bus-high-speed.md](bus-high-speed.md).
+- `bus_hs`: Run on the Zero 2 W at 50 MHz, on the Pi 4 at 41.67 MHz and on the Pi 5 at 50 MHz, where at 5 GHz TCP towards the board rose by about half and TCP from the board did not change. The stage `speed` follows `chipid` and checks the switch with chip ID reads on the data lines; a failed check goes back to the clock of `bus_clock` and is counted. -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source), which turns it on for no board, and on `sdiob` it is always off; an explicit -1 used to mean on. 0, and -1 where the profile has it off, read and write nothing and add no stage. [bus-high-speed.md](bus-high-speed.md).
 
 - `glom_rx`: Run on the Pi 4, the Zero 2 W and the Pi 5; no lost or repeated number in 2 loads on the Pi 4. 1 sets `bus:txglom` to 1. 0 keeps `bus:txglom` 0 and drops frames on the aggregate channel. [glom.md](glom.md).
 
@@ -281,7 +281,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 ### Notes on commands
 
-- `fw_get=<name>`: Every write form of `fw_get` fails with `ENXIO` before the attach, after the unload and from the start of the unload, and the summary stays as it was. A text that does not parse gets its `EINVAL` or `EPERM` first.
+- `fw_get=<name>`: Every write form of `fw_get` fails with `ENXIO` before the attach, after the unload and from the start of the unload, and the summary stays as it was. Measured on the Pi 4 with `fw_get=ver` read in a loop across 20 unloads: `ENXIO` 306 times inside the unload window, then "unknown oid" once the sysctl is gone, and no panic. A text that does not parse gets its `EINVAL` or `EPERM` first.
 
   Reading `hw.cywfm.fw_get` then shows length, first word and text, or the errno (`45`, `EOPNOTSUPP`, for a name the firmware does not know).
 
@@ -335,7 +335,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `chip_state`: The line holds the sleep (`sleepcsr`) and clock (`clkcsr`) registers of function 1, the bytes left of a receive frame (`rfbc_lo`, `rfbc_hi`), the SDIO core's control, raw interrupt status, interrupt mask and both mailbox data words, I/O and reset control of the CPU, 802.11 and SDIO cores' wrappers, the chip common clock status (`cc_clkst`), PMU status, resources up and pending, and the module's flow control mask, send sequence, credit window and trap flag. `?` stands for a register that did not answer.
 
-  Read by name only: `sysctl hw.cywfm` skips it. Without a poll thread it answers `no poll thread`. Before the attach (`sdiob`: module loaded, no card), after the unload or detach, and from the start of the unload it fails with `ENXIO` and touches nothing.
+  Read by name only: `sysctl hw.cywfm` skips it. Without a poll thread it answers `no poll thread`. Before the attach (`sdiob`: module loaded, no card), after the unload or detach, and from the start of the unload it fails with `ENXIO` and touches nothing. Measured on the Pi 4 with reads in a loop across 20 unloads: a normal answer or "unknown oid", and `ENXIO` in none of 382 reads inside the unload window, which is 0.05 to 0.12 s long.
 
   On a chip that keeps its power the same line is logged at load (after the core scan) and at unload (after the CPU halt).
 
@@ -628,9 +628,9 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
   };
   ```
 
-  The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W, the Pi 4 and the Pi 5 (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart); the devctl notifications were not captured on the Pi 5. The decision and the text are host-tested. A real trap and its trap record have run on the Pi 4, not on the Pi 5; the real `bus`, `frames` and `stall` faults have been seen on no board. Design: [error-recovery.md](error-recovery.md).
+  The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W, the Pi 4 and the Pi 5 (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart); the devctl notifications were captured on the Pi 5 for two injected faults (`RESTARTED` with `class=trap`, `DOWN` with `class=bus`). The decision and the text are host-tested. A real trap and its trap record have run on the Pi 4, not on the Pi 5; the real `bus`, `frames` and `stall` faults have been seen on no board. Design: [error-recovery.md](error-recovery.md).
 
-- Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode read at load, -1 when not read. The module never writes it ([bt-coex.md](bt-coex.md)).
+- Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode read at load, -1 when not read. The module never writes it ([bt-coex.md](bt-coex.md)). Measured once on the Pi 4: `btc_mode` read 0 while `fw_get=btc_mode/x` answered 1 later in the same load; the cause is not established.
 
 ## Logging
 

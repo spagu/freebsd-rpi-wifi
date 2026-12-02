@@ -598,11 +598,18 @@ Pi 4, FreeBSD 15.1 GENERIC `mmcbr`, mode 1, no station during the monitor phases
 
 #### The Pi 5 (measured)
 
-Pi 5, FreeBSD 15.0 GENERIC, `0.22.2-t78`, first run: the 64-byte header format as on the Pi 4. Channel 11: 938 frames; channel 36: 729 frames; the FCS is right on all 1667, and signal and rate are present.
+Pi 5, FreeBSD 15.0 GENERIC, `0.22.11-t88`, mode 1, no station: `mon.format` reads the 64-byte receive status header, as on the Pi 4, and `mon_status` reports `SET_MONITOR` taken. 800 frames requested from `tcpdump` on each channel:
+
+| Capture | Frames | Beacons | ACK / CTS / RTS length | Radiotap frequency | Signal | FCS |
+| --- | --- | --- | --- | --- | --- | --- |
+| channel 11, 12 s | 800 of 800 | 117 | 14 bytes in 119 of 119 / 14 in 147 of 147 / 20 in 151 of 151 | 2462 MHz on 800 | 800 (−77 to −16 dBm) | flag on 800, right on 800 |
+| channel 36, 14 s | 800 of 800 | 91 | 14 in 116 of 116 / 14 in 104 of 104 / 20 in 97 of 97 | 5180 MHz on 800 | 800 (−93 to −29 dBm) | flag on 800, right on 800 |
+
+The frames keep their 4-byte FCS (ACK and CTS 14 bytes), unlike the bare format of the Zero 2 W (10 bytes, 8.2). Counters after both: `mon.delivered` 2426 (management 561, control 1528, data 337), `mon.signal` 2426, `mon.ctl14` 727, `mon.ctl10` 0, `mon.chan_sets` 3, `mon.chan_errors` 0, `mon.chan_other` 0, every `mon.hdr_*` counter 0. After the destroy a station interface joined, ping 10 of 10. One create and destroy cycle; mode 3 was not run.
 
 #### Channel 6 right after create (measured)
 
-`ifconfig wlan0 channel 6 up` right after the create lands on channel 6 in 20 of 20 loads without a country and in 20 of 20 with `country GB` (Pi 4, `0.22.3-t79`), `chan_errors` 0, on the Zero 2 W 10 of 10 and on the Pi 5 10 of 10. The create waits for the country task, so the channel is set against the final table ([hostap-net80211.md](hostap-net80211.md), section 1.2).
+`ifconfig wlan0 channel 6 up` right after the create lands on channel 6 in 20 of 20 loads without a country and in 20 of 20 with `country GB` (Pi 4, `0.22.3-t79`), `chan_errors` 0, on the Zero 2 W 10 of 10 and on the Pi 5 10 of 10. On `0.22.11-t88` the Pi 4 repeated it in 20 of 20 loads with `country GB`: chanspec `0x1006`, `chan_table_writes` 1 and `chan_table_moves` 1 each time, `mon.chan_errors` 0. Channel 6 is nearly empty at that place (40 frames in 20 captures of 6 s, no beacon), so the run shows the channel and the counters and little about reception. The create waits for the country task, so the channel is set against the final table ([hostap-net80211.md](hostap-net80211.md), section 1.2).
 
 #### Still open
 

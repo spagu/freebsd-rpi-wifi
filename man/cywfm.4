@@ -466,9 +466,9 @@ Needs
 1.
 Default 0.
 Live.
-Measured on the Pi 5 as station against an access point without WMM: the
-first join takes about 5 s in 8 of 10 loads, against about 16 s with the
-variable at 0.
+Measured on the Pi 5 as station against an access point without WMM, 30
+loads: a median of 4.9 s to connected (19 of 20 loads within 8 s), against
+15.6 s with the variable at 0.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -573,7 +573,7 @@ sets that width; with 0 it stays at 20 MHz.
 Default 0.
 Read at load only.
 .It Va ap_hide_live
-Access point (run once on the Zero 2 W).
+Access point (run on the Zero 2 W with a connected client).
 With 1,
 .Li ifconfig wlan0 hidessid
 and
@@ -581,14 +581,17 @@ and
 on a running BSS send the firmware's
 .Li closednet
 at once and the BSS does not restart.
-With 0 net80211 restarts the BSS and the stations are gone for about
-10 seconds.
+With 0 net80211 restarts the BSS and the stations are gone for several
+seconds (measured: 2.7 to 5.0 s at a hide, 0.3 s at an unhide, 8 of 8).
 The firmware applied
 .Li closednet
 to the running BSS: the client stayed joined, and a scan on another board
 showed the name, then an SSID of NUL bytes of its length, then the name again,
 3 of 3 each.
-Beacon and probe response were not told apart.
+With 1 a connected client had no disconnect in 8 of 8 hides and unhides.
+A hidden BSS beacons an SSID element of the name's length filled with zero
+bytes, answers a directed probe and answers no broadcast probe (measured on
+the air).
 Default 0.
 Live.
 .It Va ap_up_retry
@@ -1351,7 +1354,7 @@ went down with the chip not power-cycled, 10 of 10, and
 and
 .Li stall
 restarted, 15 of 15.
-The devctl notifications were not captured on the Pi 5.
+The devctl notifications were captured on the Pi 5 for two injected faults.
 The decision and the text are host-tested.
 A real trap has run on the Pi 4, not on the Pi 5.
 The real
