@@ -70,7 +70,7 @@ status:
 
 # The module as released for cards prepared without a build on the board
 # (docs/install-card.md).  Run on the FreeBSD release the directory names.
-RELEASEDIR = release/freebsd-15.0-arm64
+RELEASEDIR = release/freebsd-15.1-arm64
 
 release: module
 	mkdir -p $(RELEASEDIR)

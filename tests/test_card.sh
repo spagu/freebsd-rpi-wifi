@@ -63,7 +63,7 @@ export CYWFM_PSK='pass "phrase" $1'
 card pi4
 check "pi4: runs" "$PREPARE" -b pi4 -m "$WORK/pi4" -s 'My Net' -c GB -f "$fw"
 s=$WORK/pi4/cywfm
-check "pi4: module is the released one" cmp "$s/cywfm.ko" "$REPO/release/freebsd-15.0-arm64/cywfm.ko"
+check "pi4: module is the released one" cmp "$s/cywfm.ko" "$REPO/release/freebsd-15.1-arm64/cywfm.ko"
 check "pi4: three firmware files" test "$(ls "$s/firmware" | wc -l)" -eq 3
 check "pi4: install.sh staged" cmp "$s/install.sh" "$REPO/tools/card-install.sh"
 check "pi4: sums match" sumsMatch "$s"

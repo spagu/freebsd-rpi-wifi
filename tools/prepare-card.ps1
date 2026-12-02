@@ -43,7 +43,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $tools = $PSScriptRoot
 $repo = Split-Path -Parent $tools
-$release = Join-Path $repo 'release\freebsd-15.0-arm64'
+$release = Join-Path $repo 'release\freebsd-15.1-arm64'
 $chip = @{ pi4 = '43455'; zero2w = '43436s' }[$Board]
 $utf8 = New-Object System.Text.UTF8Encoding($false)   # no byte order mark
 if ($Country -cnotmatch '^([A-Z][A-Z])?$') { throw 'country must be two capital letters, as in GB' }
