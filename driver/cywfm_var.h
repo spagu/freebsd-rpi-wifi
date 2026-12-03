@@ -70,7 +70,8 @@
  * cywfm_chip.[ch], cywfm_sleep.[ch] and cywfm_srcap.c (bus sleep),
  * cywfm_erom.[ch], cywfm_fw.[ch], cywfm_irq.[ch],
  * cywfm_sdpcm.[ch], cywfm_bcdc.[ch], cywfm_event.[ch],
- * cywfm_data.[ch], cywfm_wlscan.[ch], cywfm_wlkey.[ch] and the access
+ * cywfm_data.[ch], cywfm_wlscan.[ch], cywfm_wlkey.[ch], cywfm_wlgate.[ch]
+ * (ioctl gate of the vaps) and the access
  * point files cywfm_wlap.[ch], cywfm_wlapsta.c, cywfm_wlapsec.c,
  * cywfm_wlapcfg.[ch], tested on the host in tests/.
  */
@@ -427,6 +428,12 @@ struct cywfmSoftc {
 	u_int		scanRefused;	/* results that failed the checks */
 	u_int		scanStale;	/* results of an earlier scan */
 	u_int		rawDropped;	/* 802.11 frames from net80211 */
+	/* The ioctl gate (cywfm_wlgate.h), under cywfmWlIoMtx. */
+	u_int		ioctlRefused;	/* ioctls refused while the vap went */
+	u_int		vapDeleteWaits;	/* deletes that found an ioctl inside */
+	u_int		vapDeleteWaitMs; /* the longest such wait */
+	/* Scans cancelled for a firmware join (cywfm_scan.c); task thread. */
+	u_int		scanJoinCancels;
 
 	/*
 	 * Iteration 8: data path (cywfm_ifnet.c, cywfm_datapath.c).  Under
@@ -732,6 +739,8 @@ void	cywfmWlVapRelease(struct cywfmSoftc *sc);
 void	cywfmWlChannels(struct cywfmSoftc *sc);
 bool	cywfmWlChan5Listed(void);
 void	cywfmWlChannelsApply(void);
+int	cywfmWlIoEnter(struct ifnet *ifp);
+void	cywfmWlIoExit(int slot);
 
 /* cywfm_link.c */
 void	cywfmLinkAttach(struct ieee80211com *ic);
@@ -760,11 +769,13 @@ void	cywfmScanEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev,
 	    const uint8_t *data, size_t len);
 void	cywfmScanBurst(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
 	    bool on, bool first);	/* hw.cywfm.join_seq_burst */
+void	cywfmScanJoinStart(struct ieee80211vap *vap);
 
 /* cywfm_assoc.c */
 void	cywfmAssocAttach(struct cywfmSoftc *sc);
 void	cywfmAssocDetach(struct cywfmSoftc *sc);
 void	cywfmAssocNewState(struct ieee80211vap *vap, int nstate);
+bool	cywfmAssocJoinRuns(void);	/* a firmware join is under way */
 void	cywfmAssocEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev);
 void	cywfmAssocInfraReset(void);
 

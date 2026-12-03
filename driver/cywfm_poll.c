@@ -51,7 +51,15 @@
  * cywfmStart() or a notification, and it lives as long as the module image,
  * like cywfmLifeSx.  The poll thread takes it only inside
  * cywfmRecoverRequest(), with no other lock held, after the last round and
- * before it clears sc->pollTd. Above all of them, the sysctl handlers hold the
+ * before it clears sc->pollTd. cywfmWlIoMtx (cywfm_wlan.c) is a leaf lock too:
+ * it guards the ioctl gate of the vaps (cywfm_wlgate.c), which counts the
+ * ioctls inside the wrapper of cywfm_keys.c.  The wrapper takes it, with no
+ * lock held, only to enter and to leave; cywfmWlVapDelete() takes it, with no
+ * lock held (cywfmWlSx is released before), to close the gate and to wait for
+ * the calls inside.  It is never held with another lock, and its only sleep
+ * is msleep() on itself.  The poll thread never takes it.  It is created in
+ * cywfmWlAttach() and destroyed in cywfmWlDetach() after ieee80211_ifdetach().
+ * Above all of them, the sysctl handlers hold the
  * lifetime gate (cywfmLifeSx in cywfm.c) shared, so that these locks exist
  * while they use them; this thread never takes the gate.
  *

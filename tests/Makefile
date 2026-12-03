@@ -33,6 +33,8 @@
 #   test_wlburst driver/cywfm_wlburst.c (the probe burst of
 #              hw.cywfm.join_seq_burst before the first join after a
 #              load: when, how many probes, the bounded wait)
+#   test_wlgate driver/cywfm_wlgate.c (the ioctl gate of the vaps: enter,
+#              exit, close and the wait step of a vap destroy)
 #   test_wllink driver/cywfm_wllink.c (country, dBm, rate, power)
 #   test_wlcc  driver/cywfm_wlcc.c (the country claimed in
 #              net80211's regdomain at attach, letters to ISO number)
@@ -110,6 +112,7 @@ WLDFS_SRCS =	$(DRIVER)/cywfm_wldfs.c
 WLKEY_SRCS =	$(DRIVER)/cywfm_wlkey.c $(WLCHAN_SRCS)
 WLREQIE_SRCS =	$(DRIVER)/cywfm_wlreqie.c $(WLKEY_SRCS)
 WLBURST_SRCS =	$(DRIVER)/cywfm_wlburst.c
+WLGATE_SRCS =	$(DRIVER)/cywfm_wlgate.c
 WLLINK_SRCS =	$(DRIVER)/cywfm_wllink.c $(WLCHAN_SRCS)
 WLAP_SRCS =	$(DRIVER)/cywfm_wlap.c $(DRIVER)/cywfm_wlapsta.c $(BCDC_SRCS) \
 		$(WLCHAN_SRCS)
@@ -190,6 +193,9 @@ test_wlreqie: test_wlreqie.c $(WLREQIE_SRCS) $(DRIVER)/cywfm_wlreqie.h $(DRIVER)
 test_wlburst: test_wlburst.c $(WLBURST_SRCS) $(DRIVER)/cywfm_wlburst.h
 	$(CC) $(TESTFLAGS) -o test_wlburst test_wlburst.c $(WLBURST_SRCS)
 
+test_wlgate: test_wlgate.c $(WLGATE_SRCS) $(DRIVER)/cywfm_wlgate.h
+	$(CC) $(TESTFLAGS) -o test_wlgate test_wlgate.c $(WLGATE_SRCS)
+
 test_wllink: test_wllink.c $(WLLINK_SRCS) $(DRIVER)/cywfm_wllink.h $(DRIVER)/cywfm_wlchan.h $(DRIVER)/cywfm_wlscan.h
 	$(CC) $(TESTFLAGS) -o test_wllink test_wllink.c $(WLLINK_SRCS)
 
@@ -257,7 +263,7 @@ test_wlif: test_wlif.c $(WLIF_SRCS) $(DRIVER)/cywfm_wlif.h $(DRIVER)/cywfm_bcdc.
 	$(CC) $(TESTFLAGS) -o test_wlif test_wlif.c $(WLIF_SRCS)
 
 test: test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc \
-    test_event test_data test_wlscan test_wlkey test_wlreqie test_wlburst test_wllink test_wlcc test_wlchan test_wldfs \
+    test_event test_data test_wlscan test_wlkey test_wlreqie test_wlburst test_wlgate test_wllink test_wlcc test_wlchan test_wldfs \
     test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl \
     test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state
 	./test_sdio
@@ -277,6 +283,7 @@ test: test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_s
 	./test_wlkey
 	./test_wlreqie
 	./test_wlburst
+	./test_wlgate
 	./test_wllink
 	./test_wlcc
 	./test_wlchan
@@ -338,6 +345,8 @@ coverage: test
 	    grep -A3 "cywfm_wlreqie.c'"
 	gcov -b -o . test_wlburst-cywfm_wlburst.gcda 2>/dev/null | \
 	    grep -A3 "cywfm_wlburst.c'"
+	gcov -b -o . test_wlgate-cywfm_wlgate.gcda 2>/dev/null | \
+	    grep -A3 "cywfm_wlgate.c'"
 	gcov -b -o . test_wllink-cywfm_wllink.gcda 2>/dev/null | \
 	    grep -A3 "cywfm_wllink.c'"
 	gcov -b -o . test_wlcc-cywfm_wlcc.gcda 2>/dev/null | \
@@ -394,6 +403,6 @@ coverage: test
 	    grep -A3 "cywfm_state.c'"
 
 clean:
-	rm -f test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc test_event test_data test_wlscan test_wlkey test_wlreqie test_wlburst test_wllink test_wlcc test_wlchan test_wldfs test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state wlapcfg_golden *.gcda *.gcno *.gcov
+	rm -f test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc test_event test_data test_wlscan test_wlkey test_wlreqie test_wlburst test_wlgate test_wllink test_wlcc test_wlchan test_wldfs test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state wlapcfg_golden *.gcda *.gcno *.gcov
 
 .PHONY: all test coverage clean wlapcfg-golden

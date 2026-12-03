@@ -46,7 +46,12 @@
  *
  * Lifetime: the event task reaches the vap through cywfmWlVapHold(),
  * which holds cywfmWlSx shared; removing the vap takes it exclusive, so
- * no event handler still uses the vap when it goes.
+ * no event handler still uses the vap when it goes.  An ioctl on wlanN
+ * holds the ifnet, not the vap: the wrapper in cywfm_keys.c counts its
+ * calls in the gate of cywfm_wlgate.c (cywfmWlIoEnter() and
+ * cywfmWlIoExit(), leaf mutex cywfmWlIoMtx), and cywfmWlVapDelete()
+ * closes the gate and waits until no call is inside before it frees
+ * the vap.  The wait has no bound: one line after 5 s.
  */
 
 #include <sys/param.h>
@@ -77,6 +82,7 @@
 #include "cywfm_var.h"
 #include "cywfm_wide.h"
 #include "cywfm_wlchan.h"
+#include "cywfm_wlgate.h"
 #include "cywfm_wlscan.h"
 #include "cywfm_wlvap.h"
 
@@ -86,6 +92,13 @@
 
 static struct ieee80211com cywfmIc;
 static struct sx cywfmWlSx;
+/*
+ * The ioctl gate: leaf mutex, never held with another driver lock; the
+ * only sleep under it is msleep() on itself (cywfmWlGateWait()).
+ */
+static struct mtx cywfmWlIoMtx;
+static struct cywfmWlGate cywfmWlIoGate;
+CTASSERT(CYWFM_WL_GATE_SLOTS == CYWFM_IF_MAX);
 static bool	cywfmWlUp;		/* ifattach done */
 static volatile u_int cywfmWlGoing;	/* detach started: no table changes */
 
@@ -101,6 +114,15 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, chan_table_moves, CTLFLAG_RD,
     &cywfmChanMoves, 0,
     "Of those, rewrites that moved channels: a reader running at the "
     "same time could miss one");
+
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, ioctl_refused, CTLFLAG_RD,
+    &cywfmSc.ioctlRefused, 0,
+    "Ioctls on a wlan interface refused while its vap was being destroyed");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, vap_delete_waits, CTLFLAG_RD,
+    &cywfmSc.vapDeleteWaits, 0,
+    "Vap destroys that found at least one ioctl in progress");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, vap_delete_wait_ms, CTLFLAG_RD,
+    &cywfmSc.vapDeleteWaitMs, 0, "The longest such wait, ms");
 
 static uint8_t	cywfmCh2g[CYWFM_WL_CHAN_MAX];
 static uint8_t	cywfmCh5g[CYWFM_WL_CHAN_MAX];
@@ -322,6 +344,98 @@ cywfmWlVapRelease(struct cywfmSoftc *sc __unused)
 	sx_sunlock(&cywfmWlSx);
 }
 
+/*
+ * The wrapper of every wlanN calls this first: the gate slot of the
+ * interface, or -1 when its vap is being destroyed or is not ours.  Takes
+ * cywfmWlIoMtx with no other lock held; touches no vap.
+ */
+int
+cywfmWlIoEnter(struct ifnet *ifp)
+{
+	int slot;
+
+	mtx_lock(&cywfmWlIoMtx);
+	slot = cywfmWlGateEnter(&cywfmWlIoGate, ifp);
+	if (slot < 0)
+		cywfmSc.ioctlRefused++;
+	mtx_unlock(&cywfmWlIoMtx);
+	return (slot);
+}
+
+/* The wrapper is done with the vap; wakes the destroy that waits. */
+void
+cywfmWlIoExit(int slot)
+{
+
+	mtx_lock(&cywfmWlIoMtx);
+	if (cywfmWlGateExit(&cywfmWlIoGate, slot))
+		wakeup(&cywfmWlIoGate);
+	mtx_unlock(&cywfmWlIoMtx);
+}
+
+/* Before the interface is visible: its ioctls may come from now on. */
+static void
+cywfmWlIoOpen(u_int slot, struct ifnet *ifp)
+{
+	bool ok;
+
+	mtx_lock(&cywfmWlIoMtx);
+	ok = cywfmWlGateOpen(&cywfmWlIoGate, slot, ifp);
+	mtx_unlock(&cywfmWlIoMtx);
+	if (!ok)
+		printf("cywfm: ioctl gate slot %u still in use at create "
+		    "(driver bug)\n", slot);
+}
+
+/*
+ * First step of the destroy, no lock held: refuse new ioctls on the
+ * interface and wait until those in progress have left.  The wait has no
+ * bound, because freeing the vap under an ioctl is the fault it prevents;
+ * after CYWFM_WL_GATE_LOG_MS it prints one line (not hot path).  Every
+ * wait an ioctl can be in ends without the destroy (docs/development.md).
+ */
+static void
+cywfmWlGateWait(struct cywfmSoftc *sc, struct ieee80211vap *vap, u_int slot)
+{
+	char name[IFNAMSIZ];
+	sbintime_t start;
+	u_int calls, waitedMs;
+	bool logged = false;
+
+	strlcpy(name, if_name(vap->iv_ifp), sizeof(name));
+	start = getsbinuptime();
+	waitedMs = 0;
+	mtx_lock(&cywfmWlIoMtx);
+	calls = cywfmWlGateClose(&cywfmWlIoGate, slot);
+	if (calls != 0)
+		sc->vapDeleteWaits++;
+	for (;;) {
+		switch (cywfmWlGateWaitStep(cywfmWlIoGate.ent[slot].calls,
+		    waitedMs, logged)) {
+		case CYWFM_WL_GATE_LOG:
+			logged = true;
+			printf("cywfm: %s destroy waits for %u ioctl(s) in "
+			    "progress\n", name, cywfmWlIoGate.ent[slot].calls);
+			break;
+		case CYWFM_WL_GATE_WAIT:
+			break;
+		case CYWFM_WL_GATE_DONE:
+			goto done;
+		}
+		(void)msleep(&cywfmWlIoGate, &cywfmWlIoMtx, 0, "cywfmio",
+		    MAX(1, hz * CYWFM_WL_GATE_PAUSE_MS / 1000));
+		waitedMs = (u_int)sbttoms(getsbinuptime() - start);
+	}
+done:
+	cywfmWlGateDone(&cywfmWlIoGate, slot);
+	if (calls != 0 && waitedMs > sc->vapDeleteWaitMs)
+		sc->vapDeleteWaitMs = waitedMs;
+	mtx_unlock(&cywfmWlIoMtx);
+	if (logged || (cywfmDebug && waitedMs > 0))
+		printf("cywfm: %s destroy waited %u ms for ioctl(s)\n", name,
+		    waitedMs);
+}
+
 static struct ieee80211vap *
 cywfmWlVapCreate(struct ieee80211com *ic, const char name[IFNAMSIZ],
     int unit, enum ieee80211_opmode opmode, int flags,
@@ -357,6 +471,7 @@ cywfmWlVapCreate(struct ieee80211com *ic, const char name[IFNAMSIZ],
 	cv->newstate = vap->iv_newstate;
 	vap->iv_newstate = cywfmWlNewState;
 	cywfmKeysVap(vap);
+	cywfmWlIoOpen((u_int)slot, vap->iv_ifp);	/* before it is visible */
 	/* The firmware scans all channels at once (cywfm_scan.c). */
 	vap->iv_flags_ext |= IEEE80211_FEXT_SCAN_OFFLOAD;
 	if (opmode == IEEE80211_M_HOSTAP) {
@@ -390,6 +505,7 @@ cywfmWlVapDelete(struct ieee80211vap *vap)
 	struct cywfmSoftc *sc = vap->iv_ic->ic_softc;
 	u_int slot = ((struct cywfmVap *)vap)->slot;
 
+	cywfmWlGateWait(sc, vap, slot);	/* no ioctl in the vap after this */
 	cywfmMonVapSet(vap, false);	/* before the epoch wait */
 	sx_xlock(&cywfmWlSx);
 	cywfmIfSetVap(sc, slot, NULL);
@@ -506,6 +622,8 @@ cywfmWlAttach(struct cywfmSoftc *sc)
 	cywfmCountryInit(sc);
 	cywfmWlChannels(sc);
 	sx_init(&cywfmWlSx, "cywfm vap");
+	mtx_init(&cywfmWlIoMtx, "cywfm vap io", NULL, MTX_DEF);
+	memset(&cywfmWlIoGate, 0, sizeof(cywfmWlIoGate));
 	memset(ic, 0, sizeof(*ic));
 	ic->ic_softc = sc;
 	ic->ic_name = CYWFM_COM_NAME;
@@ -574,6 +692,7 @@ cywfmWlDetach(struct cywfmSoftc *sc)
 	cywfmApDetach(sc);
 	cywfmIfaceDetach(sc);
 	sx_destroy(&cywfmWlSx);
+	mtx_destroy(&cywfmWlIoMtx);	/* every vap is gone since ifdetach */
 	cywfmWlUp = false;
 	printf("cywfm: net80211 device detached, %ju packets sent, %ju "
 	    "received, %u management frames dropped\n",
