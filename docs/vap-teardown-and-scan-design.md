@@ -98,7 +98,7 @@ Not done. A timeout armed after the end event of its own scan fires once, 10 s l
 
 `scan_busy` lives in the softc, which every start clears (`driver/cywfm.c:346-359`). The kits compare it with the log lines of the same start: they take the syslog line count after the load, read `hw.cywfm.restarts` before and after, and report a mismatch only when `restarts` did not move (section 9). [sysctl.md](sysctl.md) gets one sentence saying that the counters of the softc start at 0 with every start, a load or a restart by the recovery.
 
-Text for [boards.md](boards.md), item "Busy answers to scans" (tech-writer), once the joins of section 10 have run: "While a join runs the firmware refuses scan requests with error -16 (busy). net80211's own station scan, not `wpa_supplicant`, asked again after each refusal, about every 28 ms on the Pi 5. The module now cancels that scan when the join starts and sends no scan while a join runs; `scan_join_cancels` counts the cancels." Until then only the first sentence changes: the requests come from net80211's scan restart (read), not from `wpa_supplicant`.
+[boards.md](boards.md) describes the refused scans and where the requests came from: net80211's own station scan restart, not `wpa_supplicant`.
 
 ## 4. Transmit drop classes (FR-9, NFR-4)
 
