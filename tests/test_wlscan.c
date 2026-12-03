@@ -8,7 +8,8 @@
  * Host-side tests for driver/cywfm_wlscan.c: the scan results captured
  * from the chip (fixtures/cyw43455-events.inc), records built field by
  * field with real information elements, malformed records, the signal
- * conversion and the channel list.
+ * conversion, the channel list and the rule for a scan asked for during a
+ * join (cywfmWlScanGo()).
  */
 
 #include <stdio.h>
@@ -613,6 +614,16 @@ testScanBusy(void)
 	CHECK(!cywfmWlScanBusy(NULL, 10, CYWFM_WL_FW_BUSY));
 }
 
+static void
+testScanGo(void)
+{
+	CHECK(cywfmWlScanGo(false, 0) == CYWFM_WL_SCAN_SEND);
+	CHECK(cywfmWlScanGo(false, 7) == CYWFM_WL_SCAN_SENT);
+	CHECK(cywfmWlScanGo(true, 0) == CYWFM_WL_SCAN_CANCEL);
+	/* No such state should exist; the rule still cancels. */
+	CHECK(cywfmWlScanGo(true, 7) == CYWFM_WL_SCAN_CANCEL);
+}
+
 int
 main(void)
 {
@@ -630,6 +641,7 @@ main(void)
 	testChanList();
 	testNames();
 	testScanBusy();
+	testScanGo();
 	if (failures != 0) {
 		printf("test_wlscan: %d failures\n", failures);
 		return (1);

@@ -373,3 +373,17 @@ cywfmWlScanBusy(const uint8_t *req, size_t len, int32_t status)
 		return (false);
 	return (memcmp(req, name, sizeof(name)) == 0);
 }
+
+/*
+ * A join runs: no escan goes out, whatever the flag says (a taken flag
+ * then is a state that should not exist; the scan is cancelled all the
+ * same).  Else a taken flag means this scan went out already.
+ */
+enum cywfmWlScanAct
+cywfmWlScanGo(bool joining, uint32_t busyOwner)
+{
+
+	if (joining)
+		return (CYWFM_WL_SCAN_CANCEL);
+	return (busyOwner != 0 ? CYWFM_WL_SCAN_SENT : CYWFM_WL_SCAN_SEND);
+}

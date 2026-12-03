@@ -129,4 +129,16 @@ const char *cywfmWlResultName(enum cywfmWlResult result);
 bool cywfmWlResultWaits(enum cywfmWlResult result);
 bool	cywfmWlScanBusy(const uint8_t *req, size_t len, int32_t status);
 
+/*
+ * What ic_scan_curchan does with a scan net80211 asks for: send the escan,
+ * the scan was sent already (the flag is taken), or cancel net80211's scan
+ * because a firmware join runs (cywfm_scan.c).
+ */
+enum cywfmWlScanAct {
+	CYWFM_WL_SCAN_SEND = 0,
+	CYWFM_WL_SCAN_SENT,
+	CYWFM_WL_SCAN_CANCEL
+};
+enum cywfmWlScanAct cywfmWlScanGo(bool joining, uint32_t busyOwner);
+
 #endif /* _CYWFM_WLSCAN_H_ */

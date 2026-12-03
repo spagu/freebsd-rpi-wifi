@@ -37,6 +37,16 @@
  * The 32-bit scan number would reach 0 only after 2^32 scans; that wrap
  * is not handled.
  *
+ * Scans during a join: the firmware refuses a scan while a join runs, and
+ * net80211 restarts its scan at once after each refusal.  The join cancels
+ * net80211's scan at its start (cywfmScanJoinStart(), called by
+ * cywfmAssocNewState() before the join's commands) and
+ * cywfmScanCurchan() cancels every scan asked for while the join runs
+ * (cywfmAssocJoinRuns(), rule cywfmWlScanGo() in cywfm_wlscan.c), without
+ * a command or a scan number; hw.cywfm.scan_join_cancels counts both.  A
+ * cancelled scan is not restarted (ieee80211_scan_sw.c).  The counter has
+ * one writer, net80211's task thread.
+ *
  * The probe burst (hw.cywfm.join_seq_burst, cywfm_wlburst.h) is a scan
  * of the driver's own, not net80211's: cywfmScanBurst(), called by the
  * first join after a load in net80211's task before its "join" command,
@@ -99,7 +109,11 @@ static u_int cywfmScanBurstProbes;
 
 SYSCTL_DECL(_hw_cywfm);
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scans, CTLFLAG_RD, &cywfmSc.scanSyncId, 0,
-    "Scans sent to the firmware");
+    "Scan numbers taken: escan requests made, refused ones and probe bursts "
+    "included");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_join_cancels, CTLFLAG_RD,
+    &cywfmSc.scanJoinCancels, 0,
+    "net80211 scans cancelled because a firmware join ran");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_results, CTLFLAG_RD,
     &cywfmSc.scanResults, 0, "Networks added by the last scan");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_refused, CTLFLAG_RD,
@@ -189,9 +203,25 @@ cywfmScanCurchan(struct ieee80211_scan_state *ss,
 	u_int id;
 	int error;
 
+	switch (cywfmWlScanGo(cywfmAssocJoinRuns(),
+	    atomic_load_acq_int(&sc->scanBusy))) {
+	case CYWFM_WL_SCAN_CANCEL:
+		/*
+		 * A join runs and the firmware would refuse the escan: no
+		 * command, no scan number, no log.  The com lock is dropped
+		 * here; the scan task ends the scan without a restart.
+		 */
+		sc->scanJoinCancels++;
+		ieee80211_cancel_scan(ss->ss_vap);
+		return;
+	case CYWFM_WL_SCAN_SENT:
+		return;			/* this scan was sent already */
+	case CYWFM_WL_SCAN_SEND:
+		break;
+	}
 	id = sc->scanSyncId + 1;
 	if (atomic_cmpset_int(&sc->scanBusy, 0, id) == 0)
-		return;			/* this scan was sent already */
+		return;			/* taken meanwhile */
 	memset(&req, 0, sizeof(req));
 	if (ss->ss_nssid > 0) {
 		req.ssid = ss->ss_ssid[0].ssid;
@@ -247,6 +277,28 @@ cywfmScanEnd(struct ieee80211com *ic)
 	(void)taskqueue_cancel_timeout(taskqueue_thread, &cywfmScanTimeout,
 	    NULL);
 	cywfmScanAbort(sc);
+}
+
+/*
+ * The join starts (cywfmAssocNewState(), net80211's task, com lock dropped):
+ * end the firmware scan the driver owns, then cancel net80211's, which a
+ * move to AUTH from outside does not end by itself.  A cancelled scan is not
+ * restarted.  A probe burst is left alone (cywfmScanEnd()).
+ */
+void
+cywfmScanJoinStart(struct ieee80211vap *vap)
+{
+	struct ieee80211com *ic = vap->iv_ic;
+	struct cywfmSoftc *sc = ic->ic_softc;
+	bool scanning;
+
+	IEEE80211_LOCK(ic);
+	scanning = (ic->ic_flags & IEEE80211_F_SCAN) != 0;
+	IEEE80211_UNLOCK(ic);
+	cywfmScanEnd(ic);
+	ieee80211_cancel_scan(vap);
+	if (scanning)
+		sc->scanJoinCancels++;
 }
 
 /* The channel of the com a record names, or NULL. */

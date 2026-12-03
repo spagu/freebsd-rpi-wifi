@@ -79,6 +79,15 @@
  * load before.  Every outcome of the burst leads to the join.  Not
  * compiled.
  *
+ * While a join runs the firmware refuses every scan request (busy), and
+ * net80211 asks again after each refusal.  A join starts from outside the
+ * scan (wpa_supplicant's MLME_ASSOC), so net80211 keeps its scan going.
+ * cywfmAssocNewState() therefore keeps cywfmAssocJoining, 1 from the change
+ * to AUTH until the next change to anything else, and cywfmScanJoinStart()
+ * (cywfm_scan.c) cancels net80211's scan before the join's commands;
+ * cywfmScanCurchan() cancels any scan asked for while the flag is 1, and
+ * sends no escan.  Not compiled.
+ *
  * The SSID and the BSSID are logged only with hw.cywfm.debug; keys never.
  */
 
@@ -183,6 +192,13 @@ struct cywfmAssocReq {
 static struct timeout_task cywfmJoinTimeout;
 static sbintime_t cywfmJoinLast;	/* uptime of the last join */
 static volatile u_int cywfmJoinRefused;	/* the firmware said no */
+/*
+ * 1 while a station change to AUTH is the last one (the join runs or is
+ * about to), 0 after any other: RUN, SCAN, INIT.  Written at the top of
+ * cywfmAssocNewState(), before its early return, read by
+ * cywfmAssocJoinRuns(); all of them run in net80211's task thread.
+ */
+static volatile u_int cywfmAssocJoining;
 static bool cywfmInfraSet;		/* DOWN, infra, UP done since attach */
 /*
  * The "wpaie" of the last join, for the check of the request
@@ -511,6 +527,14 @@ cywfmAssocJoined(enum ieee80211_state state)
 	    state == IEEE80211_S_RUN);
 }
 
+/* True while a join runs (the last station change was to AUTH). */
+bool
+cywfmAssocJoinRuns(void)
+{
+
+	return (atomic_load_acq_int(&cywfmAssocJoining) != 0);
+}
+
 /*
  * From iv_newstate, with the com lock held: the firmware side of the
  * change from vap->iv_state to nstate.  Drops the lock while it sends
@@ -527,9 +551,10 @@ cywfmAssocNewState(struct ieee80211vap *vap, int nstate)
 	u_int leftAt;
 	int error;
 
+	join = nstate == IEEE80211_S_AUTH;
+	atomic_store_rel_int(&cywfmAssocJoining, join);
 	leave = cywfmAssocJoined(vap->iv_state) &&
 	    nstate != IEEE80211_S_RUN && nstate != IEEE80211_S_ASSOC;
-	join = nstate == IEEE80211_S_AUTH;
 	if (!leave && !join)
 		return;
 	/* The rejoin of cywfmAssocRejoin(): its "join" not sent yet. */
@@ -547,6 +572,8 @@ cywfmAssocNewState(struct ieee80211vap *vap, int nstate)
 		cywfmAssocRejoinWait(leftAt);
 	}
 	if (join) {
+		/* net80211's scan ends here, before the join's commands. */
+		cywfmScanJoinStart(vap);
 		error = cywfmAssocSend(sc, &req);
 		explicit_bzero(&req, sizeof(req));
 		atomic_store_rel_int(&cywfmJoinRefused, error != 0);
@@ -823,6 +850,7 @@ cywfmAssocAttach(struct cywfmSoftc *sc)
 	cywfmJoinIeLen = 0;
 	cywfmJoinGen = 0;
 	atomic_store_rel_int(&cywfmJoinRefused, 0);
+	atomic_store_rel_int(&cywfmAssocJoining, 0);
 	atomic_store_rel_int(&cywfmRejoinDownAt, 0);
 	cywfmJoinIeDiffers = 0;
 	cywfmJoinIeRejoins = 0;
