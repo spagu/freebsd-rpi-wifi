@@ -11,6 +11,9 @@
 #   stream=1             one log in several files (oldest first): loads and
 #                        boots carry over from file to file
 #
+# The cycle line ends with busy=N, the "cywfm: scan N not started: errno 16"
+# lines of the load: scans the firmware refused as busy.
+#
 # A load starts at "cywfm: version V," and counts when "wlan0 created"
 # follows.  An attempt starts at "join started: ... channel N" and ends
 # with "event join result: status 0" (success) or the first
@@ -69,8 +72,8 @@ function firstWord(res) {
 }
 
 function summary(res, ok) {
-	return sprintf("join-summary: start=%s version=%s first=%s attempts=%d ok_attempt=%s ok_secs=%s", \
-	    stamp, ver, firstWord(res), attempts, ok, since(okSecs))
+	return sprintf("join-summary: start=%s version=%s first=%s attempts=%d ok_attempt=%s ok_secs=%s busy=%d", \
+	    stamp, ver, firstWord(res), attempts, ok, since(okSecs), busy)
 }
 
 function closeLoad(why,    res, ok, row) {
@@ -120,7 +123,7 @@ function closeLoad(why,    res, ok, row) {
 
 function openLoad(v, again) {
 	closeLoad("next")
-	open = 1; created = 0; cut = 0; attempts = 0; res1 = ""; firstOk = 0
+	open = 1; created = 0; cut = 0; attempts = 0; res1 = ""; firstOk = 0; busy = 0
 	okSecs = joinSecs = createSecs = -1; ch1 = ""; chain = ""; pend = 0
 	ver = v; stamp = "-"
 	if (match($0, /^[A-Z][a-z][a-z] +[0-9]+ [0-9:]+/)) {
@@ -161,6 +164,11 @@ FNR == 1 && !stream { closeLoad("eof"); sinceBoot = 0; sinceBootLoads = 0 }
 	created = 1; createSecs = secs($0)
 	next
 }
+/cywfm: scan [0-9]+ not started: errno 16/ {
+	if (open)
+		busy++
+	next
+}
 /cywfm: join started:/ {
 	if (!open)
 		next
@@ -195,7 +203,7 @@ FNR == 1 && !stream { closeLoad("eof"); sinceBoot = 0; sinceBootLoads = 0 }
 }
 END { closeLoad("end")
 	if (mode == "cycle") {
-		print (last != "" ? last : "join-summary: start=- version=- first=none attempts=0 ok_attempt=- ok_secs=-")
+		print (last != "" ? last : "join-summary: start=- version=- first=none attempts=0 ok_attempt=- ok_secs=- busy=0")
 		exit
 	}
 	if (mode != "summary")

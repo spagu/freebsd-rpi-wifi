@@ -45,6 +45,7 @@ test:
 	sh tests/test_unload_gate.sh
 	sh tests/test_btc_mode.sh
 	sh tests/test_first_join_delay.sh
+	sh tests/test_teardown_race.sh
 
 coverage:
 	cd tests && $(MAKE) coverage

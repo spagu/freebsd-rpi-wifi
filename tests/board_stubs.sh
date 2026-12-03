@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Stub commands for the tests of tools/unload-gate-test.sh,
-# tools/btc-mode-test.sh and tools/first-join-delay.sh (and the board-lib.sh
-# they share), sourced by tests/test_unload_gate.sh, test_btc_mode.sh and
-# test_first_join_delay.sh.  They stand for the board: files in the state
+# tools/btc-mode-test.sh, tools/first-join-delay.sh and
+# tools/teardown-race-test.sh (and the board-lib.sh they share), sourced by
+# tests/test_unload_gate.sh, test_btc_mode.sh, test_first_join_delay.sh and
+# test_teardown_race.sh.  They stand for the board: files in the state
 # directory $S hold the module (loaded), wlan0, the address, the kenv
 # environment (env) and the syslog, and record what was asked of them
 # (calls, order, kenv).  The tests add their own stubs for what is specific.
@@ -13,7 +14,11 @@
 # in $S/env as name=value lines; kldload copies it to $S/env.load.N so a test
 # can see what the module was loaded with.  The files $S/failat (load number
 # that fails), $S/unloadrc (status of kldunload), $S/stage (default
-# net80211) and STUB_NOADDR=1 (no address ever) steer them.
+# net80211) and STUB_NOADDR=1 (no address ever) steer them.  fsync, dumpon
+# and savecore log to $S/aux.calls (not to calls); dumpon -l prints the file
+# $S/dumpdev and exits with the number in $S/dumponrc (default 0), savecore exits with the number in $S/savecorerc (default 1).
+# pgrep prints the file $S/dhpids.  pwait writes "pwait ..." to $S/order and
+# waits like the real one until the pids are gone or -t seconds have passed.
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 TOOLS=$REPO/tools
@@ -98,6 +103,20 @@ exit 0'
 stub sleep 'exit 0'
 stub sync 'exit 0'
 stub pkill 'echo "pkill $*" >> $S/calls; exit 0'
+stub fsync 'echo "fsync $*" >> $S/aux.calls; exit 0'
+stub dumpon 'echo "dumpon $*" >> $S/aux.calls
+[ "$1" != -l ] || cat $S/dumpdev 2>/dev/null
+exit $(cat $S/dumponrc 2>/dev/null || echo 0)'
+stub savecore 'echo "savecore $*" >> $S/aux.calls
+exit $(cat $S/savecorerc 2>/dev/null || echo 1)'
+stub pgrep 'cat $S/dhpids 2>/dev/null; exit 0'
+stub pwait 'echo "pwait $*" >> $S/order
+t=10; [ "$1" != -t ] || { t=$2; shift 2; }
+i=0; max=$((t * 20))
+for p in "$@"; do
+	while kill -0 $p 2>/dev/null && [ $i -lt $max ]; do /bin/sleep 0.05; i=$((i + 1)); done
+done
+exit 0'
 stub dmesg 'cat $S/dmesg 2>/dev/null; exit 0'
 
 # sysctl: a value is the file $S/sysctl.<name> (hw.cywfm.stage and version
@@ -120,8 +139,9 @@ stubsReset() {
 	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/unloads "$S"/unloadat "$S"/failat "$S"/unloadrc \
 	    "$S"/order "$S"/loaded "$S"/bootloaded "$S"/addr "$S"/wlan0 \
 	    "$S"/env.load.* "$S"/dmesg "$S"/onload "$S"/onunload "$S"/nocreate \
-	    "$S"/sysctl.* "$S"/sigsent "$S"/onset
-	: > "$S/kenv"; : > "$S/calls"; : > "$S/order"
+	    "$S"/sysctl.* "$S"/sigsent "$S"/onset "$S"/aux.calls "$S"/dumpdev \
+	    "$S"/savecorerc "$S"/dhpids "$S"/dumponrc
+	: > "$S/kenv"; : > "$S/calls"; : > "$S/order"; : > "$S/aux.calls"
 	: > "$S/env"; : > "$CYWFM_SYSLOG"
 	echo net80211 > "$S/stage"
 	unset SENDSIG SIGAT STUB_NOADDR
