@@ -202,6 +202,23 @@ has "busy: restarts moved, no verdict on the numbers" "$LOG" "load 1: refused sc
 has "busy: restarts moved, counted" "$LOG" "restarts moved 1, not comparable 0"
 has "busy: the counters line shows restarts" "$LOG" "restarts=1"
 
+reset
+printf 'ok\n' > "$S/plan"
+echo 3 > "$S/sysctl.hw.cywfm.scan_busy"
+echo 0 > "$S/sysctl.hw.cywfm.restarts"
+echo 1 > "$S/sysctl.hw.cywfm.join_seq_burst"
+run 1 CYWFM_DELAYS=2
+has "busy: burst on, numbers differ: informational" "$LOG" "load 1: refused scan lines 0, scan_busy 3: differs-burst"
+has "busy: burst on, counted apart" "$LOG" "differs 0, restarts moved 0, not comparable 0, differs with burst 1"
+reset
+printf 'ok\n' > "$S/plan"
+echo 3 > "$S/sysctl.hw.cywfm.scan_busy"
+echo 0 > "$S/sysctl.hw.cywfm.restarts"
+echo 0 > "$S/sysctl.hw.cywfm.join_seq_burst"
+run 1 CYWFM_DELAYS=2
+has "busy: burst 0, numbers differ: strict" "$LOG" "load 1: refused scan lines 0, scan_busy 3: differs"
+hasNot "busy: burst 0 is not differs-burst" "$LOG" "differs-burst"
+
 # --- the processes before the destroy -------------------------------------------------------
 reset
 /bin/sleep 30 &

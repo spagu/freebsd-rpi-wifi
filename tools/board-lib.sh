@@ -28,7 +28,8 @@
 #                    the board stops; with no fsync(1), sync(8), which does
 #                    not wait (said once in the log)
 #   blPanicCheck     logs what a panic would leave behind and changes
-#                    nothing: dumpon -l, savecore -C, the newest
+#                    nothing: dumpon -l, savecore -C (no argument; its
+#                    exit status is logged as is, see below), the newest
 #                    $CYWFM_CRASH_DIR/info.N (default /var/crash) with its
 #                    panic string, kern.panic_reboot_wait_time; 0 when a
 #                    dump device is set, 1 when none
@@ -113,8 +114,12 @@ blPanicCheck() {
 	esac
 	if [ "$blHave" = 0 ]; then
 		blStep "panic-check: dump device $blDev"
-		savecore -C "$blCrashDir" >/dev/null 2>&1
-		blStep "panic-check: savecore -C exit status $?"
+		# savecore -C [-v] [device ...]: the arguments are dump devices,
+		# not the crash directory, so none is given.  Exit status 0 =
+		# a dump is waiting, 1 = none: [U], read from savecore(8) of
+		# 15.1 on the board before the first run counts on it.
+		savecore -C >/dev/null 2>&1
+		blStep "panic-check: savecore -C exit status $? (0 = dump present, 1 = none; [U])"
 	else
 		blStep "panic-check: no dump device (dumpon -l shows none)"
 	fi

@@ -18,7 +18,11 @@
 #     scan_busy counter.  They are called same or differs only when
 #     hw.cywfm.restarts did not move between the load and the end of the
 #     join (the counters start at 0 with every start, the syslog does not);
-#     otherwise restarts-moved, and n/a without the counter.
+#     otherwise restarts-moved, and n/a without the counter.  scan_busy also
+#     counts the refusals of a probe burst (hw.cywfm.join_seq_burst), which
+#     leave no "errno 16" line.  With join_seq_burst other than 0 a mismatch
+#     is therefore reported as differs-burst, information and not an error;
+#     with 0 or an unreadable value the comparison is strict (differs).
 # Loads go round the delays (2, 8, 30, 2, 8, 30, ...), so a slow hour hits
 # every delay alike.  The summary gives per delay the counts with their
 # denominators and the median seconds.  It is a measurement: the exit status
@@ -145,14 +149,21 @@ stopJoin() {
 }
 
 # scan_busy against the refused-scan lines of the load: same, differs,
-# restarts-moved or n/a.  Arguments: lines counter restarts-before restarts-after.
+# restarts-moved or n/a; differs-burst when the numbers differ with
+# join_seq_burst on.  Arguments: lines counter restarts-before restarts-after
+# join_seq_burst.
 busyVerdict() {
 	case "$1:$2:$3:$4" in
 	:*|*::*|*:-:*|*:-|*:) echo n/a; return ;;
 	esac
 	if [ "$3" != "$4" ]; then echo restarts-moved
 	elif [ "$1" = "$2" ]; then echo same
-	else echo differs; fi
+	else
+		case "$5" in
+		''|-|0) echo differs ;;
+		*) echo differs-burst ;;
+		esac
+	fi
 }
 
 # Per delay: loads, first attempt joined, joined, address, median seconds.
@@ -179,7 +190,7 @@ summary() {
 finish() {
 	stopJoin
 	summary | while read -r sumLine; do blStep "$sumLine"; done
-	blStep "summary: scan_busy against the log lines: same $(grep -c 'busycheck=same' "$results") of $ran, differs $(grep -c 'busycheck=differs' "$results"), restarts moved $(grep -c 'busycheck=restarts-moved' "$results"), not comparable $(grep -c 'busycheck=n/a' "$results")"
+	blStep "summary: scan_busy against the log lines: same $(grep -c 'busycheck=same' "$results") of $ran, differs $(grep -c 'busycheck=differs$' "$results"), restarts moved $(grep -c 'busycheck=restarts-moved' "$results"), not comparable $(grep -c 'busycheck=n/a' "$results"), differs with burst $(grep -c 'busycheck=differs-burst' "$results")"
 	blStep "summary: loads run $ran of $total"
 	blRestore
 	restoreRc=$?
@@ -224,6 +235,7 @@ while [ "$n" -le "$loadsPer" ]; do
 		addr=-
 		scans0=-
 		busyVal=-
+		burstVal=-
 		restarts0=-
 		restarts1=-
 		if [ "$stage" != net80211 ]; then
@@ -258,6 +270,7 @@ while [ "$n" -le "$loadsPer" ]; do
 				done
 			fi
 			busyVal=$(sysctl -n hw.cywfm.scan_busy 2>/dev/null)
+			burstVal=$(sysctl -n hw.cywfm.join_seq_burst 2>/dev/null)
 			restarts1=$(sysctl -n hw.cywfm.restarts 2>/dev/null)
 			counters=
 			for v in $joinVars; do
@@ -273,7 +286,7 @@ while [ "$n" -le "$loadsPer" ]; do
 		blStep "load $((ran + 1)): $sum"
 		first=$(echo "$sum" | sed -n 's/.*first=\([a-z-]*\).*/\1/p')
 		busyLines=$(echo "$sum" | sed -n 's/.* busy=\([0-9]*\).*/\1/p')
-		verdict=$(busyVerdict "$busyLines" "$busyVal" "$restarts0" "$restarts1")
+		verdict=$(busyVerdict "$busyLines" "$busyVal" "$restarts0" "$restarts1" "$burstVal")
 		blStep "load $((ran + 1)): refused scan lines ${busyLines:--}, scan_busy ${busyVal:--}: $verdict"
 		echo "delay=$dly first=${first:-none} joined=$joined addr=$addr scans0=$scans0 busycheck=$verdict" >> "$results"
 		ran=$((ran + 1))
