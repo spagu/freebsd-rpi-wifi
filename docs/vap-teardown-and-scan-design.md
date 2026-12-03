@@ -63,7 +63,7 @@ The wait has no upper bound. Freeing the vap after a timeout is the bug this gat
 - Unload with an ioctl in progress: net80211's `ieee80211_com_vdetach()` waits first, then the delete's gate wait covers the wrapper's tail.
 - A partial start: if `cywfmWlAttach()` never ran, `cywfmWlDetach()` returns at `cywfmWlUp` and the mutex was never created. A create that fails in `ieee80211_vap_setup()` returns before the entry is opened.
 - Error recovery: the restart runs `cywfmStop()`, so `ieee80211_ifdetach()` and the same delete. Nothing new.
-- Unload while a clone destroy is running: `ieee80211_ifdetach()` may read a vap from `ic_vaps` that the destroy is about to free. That race lies in net80211 and is older than this change (read); it is not part of this design (section 11, B4).
+- Unload while a clone destroy is running: `ieee80211_ifdetach()` may read a vap from `ic_vaps` that the destroy is about to free. That race lies in net80211 and is older than this change (read); it is not part of this design. Holding `ifnet_detach_sxlock` around `ieee80211_ifdetach()` is not a fix: `ieee80211_vap_destroy()` reaches `if_clone_destroyif()`, which takes the same lock again (`net/if_clone.c:480`).
 
 ## 3. Scans during a join (FR-6 to FR-8, NFR-3)
 
@@ -76,7 +76,7 @@ Holding the scan open until the join ends would need a hook at every end of a jo
 ### Change
 
 1. `driver/cywfm_assoc.c`: a flag `cywfmAssocJoining`, written at the top of `cywfmAssocNewState()` for every station change, before the early return: 1 when `nstate` is AUTH, else 0. It stays 1 through AUTH to AUTH (the rejoin) and goes to 0 at RUN, SCAN or INIT. `bool cywfmAssocJoinRuns(void)` reads it. All writers and the reader run in net80211's task thread; the flag is still an atomic, as `cywfmJoinRefused` is.
-2. In the join branch, before `cywfmAssocSend()` and with the com lock dropped, `cywfmScanJoinStart(vap)` in `driver/cywfm_scan.c` runs. It calls `cywfmScanEnd(ic)` (the existing function: skips a probe burst, takes the flag from its owner, cancels the scan timeout, sends the abort) and then `ieee80211_cancel_scan(vap)`. When `IEEE80211_F_SCAN` was set it also counts. The burst comes later inside `cywfmAssocSend()` and is not affected. A late end event for the aborted scan finds the flag at 0 and is ignored (`driver/cywfm_scan.c:351-353`).
+2. In the join branch, before `cywfmAssocSend()` and with the com lock dropped, `cywfmScanJoinStart(vap)` in `driver/cywfm_scan.c` runs. It calls `cywfmScanEnd(ic)` (the existing function: skips a probe burst, takes the flag from its owner, cancels the scan timeout, sends the abort) and then `ieee80211_cancel_scan(vap)`. When `IEEE80211_F_SCAN` was set it also counts. The burst comes later inside `cywfmAssocSend()` and is not affected. A late end event for the aborted scan finds the flag at 0 and is ignored (the owner check in `cywfmScanEvent()`, `driver/cywfm_scan.c`).
 3. `cywfmScanCurchan()` asks a new pure rule in `driver/cywfm_wlscan.c` first: `cywfmWlScanGo(bool joining, u_int busyOwner)` returns `SEND` (no join, flag free), `SENT` (no join, flag taken: the existing early return) or `CANCEL` (a join runs). On `CANCEL` it sends no command, takes no scan number, logs nothing, counts, and calls `ieee80211_cancel_scan(ss->ss_vap)`. The call is safe there: `ic_scan_curchan` runs with the com lock dropped (`ieee80211_scan_sw.c:752, 771`), and on return the scan task sees the cancel and ends the scan without a restart (780-784, 850). This covers scans asked for during the join, `wpa_supplicant`'s included.
 4. The refusal path of an `escan` (`driver/cywfm_scan.c:210-219`) stays as it is for refusals outside a join.
 
@@ -88,7 +88,7 @@ Host test, `tests/test_wlscan.c`: the three outcomes of `cywfmWlScanGo()`, and `
 
 Join commands, their order and timeouts stay as they are. One command is added only when the driver still owns a firmware scan at the join start: the abort, before the join's commands. The firmware ended such a scan by itself at the join (status 4, measured); now the driver's abort ends it a few milliseconds earlier. The target of FR-7 is no `scan N not started: errno 16` line per join on the Pi 4 and the Pi 5, with join times no worse; the kits in section 9 measure both.
 
-No switch: the change only acts while a join runs, and it removes the loop that sent about 29 refused commands per join on the Pi 5. Whether to put it behind a switch that is off by default is an open decision (section 12).
+No switch: the change only acts while a join runs, and it removes the loop that sent about 29 refused commands per join on the Pi 5. It has no switch: it fixes a fault rather than adding a behaviour (section 12).
 
 ### Optional check at the timeout arm (`driver/cywfm_scan.c:221-223`)
 
@@ -190,27 +190,26 @@ Each step goes through `blStep` and `blSync`. A destroy that has not returned af
 | Race, modes R, W, S, 20 loads each | Pi 5 first (the abort was there), then Zero 2 W, Pi 4 | 0 panics, hangs and `Fatal` lines; at least one R or S load with `vap_delete_waits` raised, or the run says the race was not hit |
 | Same on the old module, mode R | Pi 5, only if the owner wants the before/after count | counts only |
 | Joins: `first-join-delay.sh` and `reload-test.sh` with `CYWFM_NET=1` | Pi 4, Pi 5 | `busy=0` on every `join-summary:` line; median join seconds no worse than the last run on record |
-| TCP towards the board, 5 GHz, `-s 1` | Pi 4 and the host | a `tx-class:` line per run; the class decides the backlog row B1 |
+| TCP towards the board, 5 GHz, `-s 1` | Pi 4 and the host | a `tx-class:` line per run; the class decides whether the queue changes (section 11) |
 | `btc-mode-test.sh`, 3 loads | Zero 2 W, Pi 4, Pi 5 | `equalcreate` passes; `btc-step` lines name the step |
 | Gate on every board | all | load, bring-up to `net80211`, the function, unload, in a loop; 0 panics, hangs and restarts |
 
 Each load on the Pi 4 needs the owner's consent in that session. On the Pi 5 the race run starts only with a dump device or the UART capture in place (section 6).
 
-## 11. Backlog after the measurements
+## 11. After the measurements
 
-| Row | Size, model |
-| --- | --- |
-| B1. Transmit queue by the class FR-9 found: credit-bound, look at the credit handling; round-bound, look at the poll thread's rounds under receive load; flow-bound, nothing in the driver. Accept a change only with a throughput or loss gain (NFR-4). | M, Opus |
-| B2. btc_mode: the step that sets 1 into [bt-coex.md](bt-coex.md), and whether the load line should say "before any interface". | S, Sonnet |
-| B3. If mode R or S still aborts with the gate: the stack from the dump against candidates 2 and 3 of the findings (IPv4 timers not traced). | M, Opus |
-| B4. Unload racing a clone destroy (section 2, error paths): only after it shows on a board; one option is to hold `ifnet_detach_sxlock` around `ieee80211_ifdetach()` in `cywfmWlDetach()`. | M, Opus |
-| B5. If join times get worse with the cancel: hold the scan until the join ends instead (section 3). | M, Opus |
-| B6. A FreeBSD report draft: a clone destroy does not wait for ioctls in progress, and `ieee80211_com_vdetach()` waits without a bound (`net80211/ieee80211_freebsd.c:172-180, 399-408`). | S, Opus |
+The runs of section 10 decide the follow-up work; none of it is part of this design.
 
-## 12. Open decisions for the owner
+- Transmit queue: the class found by FR-9 points to the place to look (credit handling, the poll thread's rounds under receive load, or nothing in the driver when the firmware's flow control holds the queue). A change is accepted only with a throughput or loss gain (NFR-4).
+- btc_mode: the step that sets 1 goes into [bt-coex.md](bt-coex.md).
+- If race mode R or S still aborts with the gate, the stack from the dump is read against candidates 2 and 3 of the findings.
+- If join times get worse with the cancel, holding the scan until the join ends (section 3) is the alternative.
+- A clone destroy does not wait for ioctls in progress, and `ieee80211_com_vdetach()` waits without a bound (`net80211/ieee80211_freebsd.c:172-180, 399-408`): material for a FreeBSD report.
 
-1. Version: `0.22.13-t90` is proposed. The board logs of the findings came from `0.22.12-t90`, and a new number keeps runs of the fixed module apart from them. Keeping `0.22.12-t90` also satisfies the rule (above `0.22.11-t88` on `main`).
-2. The scan cancel during a join without a switch (proposed), or behind `hw.cywfm.join_scan_cancel`, off by default, which leaves FR-7 unmet until it is turned on.
-3. Panic capture on the Pi 5: `dumpon` for the session, `dumpdev="AUTO"` in `rc.conf`, or a UART cable. Each one is the owner's change.
-4. The gate wait has no upper bound and logs at 5 s (proposed), or a hard bound after which the vap is leaked instead of freed.
-5. Ioctls refused during a destroy return `ENXIO` (proposed) or `ENETDOWN` (net80211's value for a detached vap).
+## 12. Decisions
+
+1. Version `0.22.13-t90`, so runs of the fixed module stay apart from the `0.22.12-t90` logs the findings came from.
+2. The scan cancel during a join has no switch.
+3. Panic capture on the Pi 5: a dump device set on the board by the tester, with the owner's consent.
+4. The gate wait has no upper bound and logs one line at 5 s.
+5. An ioctl refused during a destroy returns `ENXIO`.
