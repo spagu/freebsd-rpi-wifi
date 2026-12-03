@@ -9,7 +9,12 @@
 # passing and failing (equal, calls, probe, listing, nonroot, stopped), the
 # per-check summary with denominators, the stop_after load, the refusals,
 # the tunables, the restore after the end and after a signal, and the
-# masking.  Not covered: what the firmware or the kernel really answer.
+# masking.  The steps after the checks (create without a country, country, up)
+# change the value through files, as the firmware does: btc.atload (default
+# 1), btc.atcreate, btc.atcountry, btc.atup.  Covered there: equalcreate
+# passing and failing, the btc-step lines, the first step with 1 in the
+# summary, a failed create, the country.  Not covered: what the firmware or
+# the kernel really answer.
 #
 #   sh tests/test_btc_mode.sh
 
@@ -41,10 +46,20 @@ stub su 'echo "$*" >> $S/su.args
 STUB_USER=$2 sh -c "$4"'
 CYWFM_SYSCTL_READ=$bin/sysctl-read
 export CYWFM_SYSCTL_READ
+stub ifconfig 'echo "ifconfig $*" >> $S/calls
+v() { [ ! -f $S/btc.$1 ] || cp $S/btc.$1 $S/btc.value; }
+case "$*" in
+"wlan0") [ -f $S/addr ] && echo "	inet 192.0.2.2 netmask 0xffffff00" ;;
+"wlan0 create "*) [ ! -f $S/nocreate ] || exit 1; : > $S/wlan0; v atcreate ;;
+"wlan0 country "*) v atcountry ;;
+"wlan0 up") v atup ;;
+"wlan0 destroy") rm -f $S/wlan0 ;;
+esac
+exit 0'
 
 reset() {
 	stubsReset
-	rm -f "$S"/reader.args "$S"/su.args "$S"/btc.*
+	rm -f "$S"/reader.args "$S"/su.args "$S"/btc.* "$S"/nocreate
 	echo 100 > "$S/sysctl.hw.cywfm.ctl_calls"
 	: > "$S/sysctl.list"
 	: > "$S/sysctl.all"
@@ -54,9 +69,12 @@ reset() {
 if grep -q '^hw.cywfm.stop_after=' $S/env; then
 	echo -1 > $S/btc.value; echo "${STUB_STOPSTAGE:-firmware}" > $S/stage
 else
-	echo 1 > $S/btc.value
+	cat $S/btc.atload 2>/dev/null > $S/btc.value || echo 1 > $S/btc.value
 	echo net80211 > $S/stage
 fi
+HOOK
+	# A write of fw_get=btc_mode/x reads the value as it is now.
+	cat > "$S/onset" <<'HOOK'
 w=$(cat $S/btc.fw 2>/dev/null || cat $S/btc.value)
 echo "btc_mode: 4 bytes, word 0x$w, text \"\"" > $S/sysctl.hw.cywfm.fw_get
 HOOK
@@ -79,7 +97,7 @@ printf 'hw.cywfm.stop_after=ram\nhw.cywfm.debug=1\n' > "$S/env"
 cp "$S/env" "$S/env.before"
 run 2
 same "plain: exit status 0" "$?" 0
-for c in equal calls probe listing nonroot stopped; do
+for c in equal calls probe listing nonroot equalcreate stopped; do
 	has "plain: $c passed 2 of 2" "$LOG" "summary: $c: passed 2 of 2"
 done
 has "plain: loads run" "$LOG" "summary: loads run 2 of 2"
@@ -89,7 +107,16 @@ has "plain: probes raise nothing" "$LOG" "probe pass: 10 size probes, ctl_calls 
 has "plain: not in the listings" "$LOG" "listing pass"
 has "plain: non-root refused" "$LOG" "nonroot pass: nobody: EPERM, ctl_calls +0"
 has "plain: stop_after reads -1 and logs nothing" "$LOG" "stopped pass: stop_after=firmware: 3 reads gave -1, 0 new cywfm log lines"
-same "plain: fw_get btc_mode/x written once per full load" "$(grep -c '^hw.cywfm.fw_get=btc_mode/x$' "$S/sysctl.set")" 2
+same "plain: fw_get btc_mode/x written four times per full load" "$(grep -c '^hw.cywfm.fw_get=btc_mode/x$' "$S/sysctl.set")" 8
+has "plain: equalcreate shows the values" "$LOG" "equalcreate pass: after create: btc_mode 1, fw_get word 1"
+has "plain: the steps, all 1" "$LOG" "load 1: btc-step: load=1 create=1 country=1 up=1"
+has "plain: the steps of the firmware word" "$LOG" "load 1: btc-step fw: load=1 create=1 country=1 up=1"
+has "plain: the first 1 is at load" "$LOG" "summary: btc_mode first 1 at: load 2, create 0, country 0, up 0, never 0 of 2 loads"
+has "plain: create without a country" "$S/calls" "ifconfig wlan0 create wlandev cywfm0"
+hasNot "plain: no country in the create" "$S/calls" "create wlandev cywfm0 country"
+has "plain: country GB" "$S/calls" "ifconfig wlan0 country GB"
+same "plain: create, country, up in this order" "$(grep -n '^ifconfig wlan0 \(create\|country\|up\)' "$S/calls" | head -3 | sed 's/^[0-9]*:ifconfig wlan0 \([a-z]*\).*/\1/' | tr '\n' ' ')" "create country up "
+same "plain: wlan0 destroyed after each load, at the start and at the restore" "$(grep -c '^ifconfig wlan0 destroy$' "$S/calls")" 4
 has "plain: reads of 4 bytes, no sysctl(8)" "$S/reader.args" "-n 1 -b 4 -v hw.cywfm.btc_mode"
 has "plain: size probes" "$S/reader.args" "-p -n 10 hw.cywfm.btc_mode"
 has "plain: su to the user" "$S/su.args" "-m nobody -c"
@@ -107,6 +134,7 @@ run 2
 same "fw_get differs: exit status 1" "$?" 1
 has "fw_get differs: equal failed 0 of 2" "$LOG" "summary: equal: passed 0 of 2"
 has "fw_get differs: both values shown" "$LOG" "equal fail: btc_mode 1, fw_get word 0, btc_mode again 1"
+has "fw_get differs: equalcreate failed too" "$LOG" "summary: equalcreate: passed 0 of 2"
 has "fw_get differs: the other checks still passed" "$LOG" "summary: calls: passed 2 of 2"
 bootBack "fw_get differs"
 
@@ -178,6 +206,47 @@ reset
 run 1 CYWFM_STAGE=chipid
 has "stage asked for" "$LOG" "equal fail: stage is net80211, not chipid"
 
+# --- the steps after the load ----------------------------------------------------
+reset
+echo 0 > "$S/btc.atload"; echo 1 > "$S/btc.atcreate"
+run 2
+same "0 at load, 1 at create: exit status 0" "$?" 0
+has "0 at load, 1 at create: the step line" "$LOG" "load 1: btc-step: load=0 create=1 country=1 up=1"
+has "0 at load, 1 at create: first 1 at create" "$LOG" "summary: btc_mode first 1 at: load 0, create 2, country 0, up 0, never 0 of 2 loads"
+has "0 at load, 1 at create: equalcreate" "$LOG" "equalcreate pass: after create: btc_mode 1, fw_get word 1"
+reset
+echo 0 > "$S/btc.atload"; echo 0 > "$S/btc.atcreate"; echo 1 > "$S/btc.atcountry"
+run 1
+has "1 at country" "$LOG" "load 1: btc-step: load=0 create=0 country=1 up=1"
+has "1 at country: counted" "$LOG" "create 0, country 1, up 0, never 0 of 1 loads"
+reset
+echo 0 > "$S/btc.atload"; echo 0 > "$S/btc.atcreate"; echo 0 > "$S/btc.atcountry"; echo 1 > "$S/btc.atup"
+run 1
+has "1 at up: counted" "$LOG" "country 0, up 1, never 0 of 1 loads"
+reset
+echo 0 > "$S/btc.atload"
+run 1
+same "0 at every step: exit status 0 (a measurement, not a failure)" "$?" 0
+has "0 at every step: never" "$LOG" "up 0, never 1 of 1 loads"
+has "0 at every step: the step line" "$LOG" "load 1: btc-step: load=0 create=0 country=0 up=0"
+reset
+echo 0 > "$S/btc.atload"; echo 1 > "$S/btc.atcreate"; echo 0 > "$S/btc.fw"
+run 1
+same "fw_get stays 0 after create: exit status 1" "$?" 1
+has "fw_get stays 0 after create: equalcreate failed" "$LOG" "equalcreate fail: after create: btc_mode 1, fw_get word 0"
+has "fw_get stays 0 after create: both lines" "$LOG" "load 1: btc-step fw: load=0 create=0 country=0 up=0"
+reset
+touch "$S/nocreate"
+run 1
+same "create fails: exit status 1" "$?" 1
+has "create fails: named" "$LOG" "equalcreate fail: ifconfig wlan0 create failed"
+has "create fails: no step line" "$LOG" "btc-step: not run, create failed"
+has "create fails: counted as never" "$LOG" "never 1 of 1 loads"
+reset
+run 1 CYWFM_COUNTRY=DE
+has "country DE" "$S/calls" "ifconfig wlan0 country DE"
+hasNot "country DE: not GB" "$S/calls" "country GB"
+
 # --- reads and tunables -------------------------------------------------------------
 reset
 run 1 CYWFM_READS=3 CYWFM_STOP_AFTER=identified CYWFM_TUNE="join_seq_burst=1"
@@ -205,6 +274,7 @@ refuse "reads 0" CYWFM_READS=0
 refuse "reads text" CYWFM_READS=ten
 refuse "bad stop_after" "CYWFM_STOP_AFTER=a b"
 refuse "bad user" "CYWFM_USER=root;id"
+refuse "country in lower case" CYWFM_COUNTRY=gb
 refuse "bad tunable" CYWFM_TUNE=novalue
 reset
 sh "$BTC" 0 "$MODDIR/test-cywfm.ko" "$LOG" > "$OUT" 2>&1

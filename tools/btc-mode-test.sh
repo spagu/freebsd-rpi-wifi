@@ -13,6 +13,19 @@
 #   listing  the OID is not in `sysctl hw.cywfm` and not in `sysctl -a`
 #   nonroot  a read as CYWFM_USER (default nobody) fails with EPERM and
 #            raises ctl_calls by 0
+#   equalcreate  after `ifconfig wlan0 create wlandev cywfm0` (no country)
+#            the OID and fw_get=btc_mode/x give one value (the firmware
+#            changes the value between load and create, so the comparison
+#            is made at each step)
+#
+# After the checks above the load goes on step by step: create, then
+# `ifconfig wlan0 country CYWFM_COUNTRY` (default GB), then `up`, and at
+# each step, and right after the load, the OID and fw_get are read.  The log
+# gets
+#   btc-step: load=A create=B country=C up=D       (the OID at each step)
+#   btc-step fw: load=A create=B country=C up=D    (the fw_get word)
+# and the summary counts, over the loads, the first step at which the OID
+# gave 1, or "never".
 #
 # Then a load with hw.cywfm.stop_after=CYWFM_STOP_AFTER (default firmware,
 # no poll thread):
@@ -34,6 +47,7 @@
 # on a board.
 #
 #   CYWFM_READS (10), CYWFM_USER (nobody), CYWFM_STOP_AFTER (firmware),
+#   CYWFM_COUNTRY (GB),
 #   CYWFM_STAGE (net80211), CYWFM_TUNE ("name=value ..." for each load),
 #   CYWFM_SYSCTL_READ, CYWFM_SYSLOG, CYWFM_LOG
 #
@@ -48,6 +62,7 @@ stopStage=${CYWFM_STOP_AFTER:-firmware}
 want=${CYWFM_STAGE:-net80211}
 tune=${CYWFM_TUNE:-}
 syslog=${CYWFM_SYSLOG:-/var/log/messages}
+country=${CYWFM_COUNTRY:-GB}
 oid=hw.cywfm.btc_mode
 
 for numV in loads reads; do
@@ -66,6 +81,11 @@ esac
 case $user in
 ''|*[!A-Za-z0-9_.-]*)
 	echo "btc-mode-test: CYWFM_USER '$user' is not a user name" >&2
+	exit 2 ;;
+esac
+case $country in
+[A-Z][A-Z]) ;;
+*)	echo "btc-mode-test: CYWFM_COUNTRY must be two capital letters, got '$country'" >&2
 	exit 2 ;;
 esac
 
@@ -92,9 +112,10 @@ cleanup() {
 }
 
 summary() {
-	for sumC in equal calls probe listing nonroot stopped; do
+	for sumC in equal calls probe listing nonroot equalcreate stopped; do
 		blStep "summary: $sumC: passed $(grep -c "^$sumC pass" "$results") of $(grep -c "^$sumC " "$results")"
 	done
+	blStep "summary: btc_mode first 1 at: load $(grep -c '^first load$' "$results"), create $(grep -c '^first create$' "$results"), country $(grep -c '^first country$' "$results"), up $(grep -c '^first up$' "$results"), never $(grep -c '^first never$' "$results") of $(grep -c '^first ' "$results") loads"
 	blStep "summary: loads run $ran of $loads"
 }
 
@@ -167,6 +188,8 @@ fullChecks() {
 	a=$(btcRead)
 	f=$(fwWord)
 	b=$(btcRead)
+	loadA=$a
+	loadF=$f
 	if [ "$a" != none ] && [ "$a" = "$f" ] && [ "$b" = "$f" ]; then
 		check equal pass "btc_mode $a, fw_get word $f, btc_mode again $b"
 	else
@@ -210,6 +233,50 @@ fullChecks() {
 	else
 		check nonroot fail "$user: $(tr '\n' ' ' < "$work/user.out" | cut -c1-120), ctl_calls +$d"
 	fi
+	stepLoad
+}
+
+# The OID and the fw_get word as "A F" at the step named $1; the steps go on
+# in stepLoad: create, country, up (fw_get is read by fwWord).
+stepRead() {
+	stepA=$(btcRead)
+	stepF=$(fwWord)
+	stepVals="$stepVals $1=$stepA"
+	stepFw="$stepFw $1=$stepF"
+	[ "$stepFirst" = never ] || return 0
+	[ "$stepA" != 1 ] || stepFirst=$1
+}
+
+# The load after the checks above: create without a country, country, up.
+stepLoad() {
+	stepVals=
+	stepFw=
+	stepFirst=never
+	stepA=$loadA
+	stepF=$loadF
+	stepVals=" load=$stepA"
+	stepFw=" load=$stepF"
+	[ "$stepA" != 1 ] || stepFirst=load
+	if ! ifconfig wlan0 create wlandev cywfm0 >/dev/null 2>&1; then
+		check equalcreate fail "ifconfig wlan0 create failed"
+		blStep "load $n: btc-step: not run, create failed"
+		echo "first never" >> "$results"
+		return
+	fi
+	stepRead create
+	if [ "$stepA" != none ] && [ "$stepA" = "$stepF" ]; then
+		check equalcreate pass "after create: btc_mode $stepA, fw_get word $stepF"
+	else
+		check equalcreate fail "after create: btc_mode $stepA, fw_get word $stepF"
+	fi
+	ifconfig wlan0 country "$country" >/dev/null 2>&1
+	stepRead country
+	ifconfig wlan0 up >/dev/null 2>&1
+	stepRead up
+	blStep "load $n: btc-step:$stepVals"
+	blStep "load $n: btc-step fw:$stepFw"
+	echo "first $stepFirst" >> "$results"
+	ifconfig wlan0 destroy 2>/dev/null
 }
 
 stoppedChecks() {
@@ -226,7 +293,7 @@ stoppedChecks() {
 }
 
 : > "$log"
-blStep "btc-mode-test: $loads loads, $reads reads per check, user $user, stop_after $stopStage"
+blStep "btc-mode-test: $loads loads, $reads reads per check, user $user, stop_after $stopStage, country $country"
 kenvSaveAll $(blTuneNames "$tune") stop_after
 tunSaved=1
 blTune "$tune"

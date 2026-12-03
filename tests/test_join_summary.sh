@@ -91,42 +91,59 @@ sum() {		# sum file: the summary of the last load in the file
 	start 00:20:02 36; success 00:20:03
 } > "$WORK/a-timeout"
 same "auth timeout, then success" "$(sum "$WORK/a-timeout")" \
-    "join-summary: start=Nov_29_00:20:00 version=0.1.0-a first=auth-timeout attempts=2 ok_attempt=2 ok_secs=3"
+    "join-summary: start=Nov_29_00:20:00 version=0.1.0-a first=auth-timeout attempts=2 ok_attempt=2 ok_secs=3 busy=0"
 
 { load 00:10:00 0.1.0-a; start 00:10:05 11; success 00:10:05; } > "$WORK/a-ok"
 same "first join succeeds" "$(sum "$WORK/a-ok")" \
-    "join-summary: start=Nov_29_00:10:00 version=0.1.0-a first=ok attempts=1 ok_attempt=1 ok_secs=5"
+    "join-summary: start=Nov_29_00:10:00 version=0.1.0-a first=ok attempts=1 ok_attempt=1 ok_secs=5 busy=0"
 
 { load 00:11:00 0.1.0-a; start 00:11:01 36
   k 00:11:01 "join failed: authentication status 5 (no ack), reason 0"
   start 00:11:02 11; success 00:11:02; } > "$WORK/a-noack"
 same "no ack, then success" "$(sum "$WORK/a-noack")" \
-    "join-summary: start=Nov_29_00:11:00 version=0.1.0-a first=auth-noack attempts=2 ok_attempt=2 ok_secs=2"
+    "join-summary: start=Nov_29_00:11:00 version=0.1.0-a first=auth-noack attempts=2 ok_attempt=2 ok_secs=2 busy=0"
 
 { load 00:12:00 0.1.0-a; start 00:12:01 11; assocTimeout 00:12:01
   start 00:12:02 11; assocTimeout 00:12:02; } > "$WORK/a-assoc"
 same "association timeout, never joined" "$(sum "$WORK/a-assoc")" \
-    "join-summary: start=Nov_29_00:12:00 version=0.1.0-a first=assoc-timeout attempts=2 ok_attempt=- ok_secs=-"
+    "join-summary: start=Nov_29_00:12:00 version=0.1.0-a first=assoc-timeout attempts=2 ok_attempt=- ok_secs=- busy=0"
 
 { load 00:13:00 0.1.0-a; start 00:13:01 11; other 00:13:01; } > "$WORK/a-other"
 same "any other failure" "$(sum "$WORK/a-other")" \
-    "join-summary: start=Nov_29_00:13:00 version=0.1.0-a first=other attempts=1 ok_attempt=- ok_secs=-"
+    "join-summary: start=Nov_29_00:13:00 version=0.1.0-a first=other attempts=1 ok_attempt=- ok_secs=- busy=0"
 
 { load 00:14:00 0.1.0-b; } > "$WORK/a-none"
 same "no join seen" "$(sum "$WORK/a-none")" \
-    "join-summary: start=Nov_29_00:14:00 version=0.1.0-b first=none attempts=0 ok_attempt=- ok_secs=-"
+    "join-summary: start=Nov_29_00:14:00 version=0.1.0-b first=none attempts=0 ok_attempt=- ok_secs=- busy=0"
 
 { k 00:15:00 "version 0.1.0-b, bus mmcbr"; k 00:15:00 "stopping after stage ram"; } > "$WORK/a-ram"
 same "load that stopped before net80211" "$(sum "$WORK/a-ram")" \
-    "join-summary: start=Nov_29_00:15:00 version=0.1.0-b first=none attempts=0 ok_attempt=- ok_secs=-"
+    "join-summary: start=Nov_29_00:15:00 version=0.1.0-b first=none attempts=0 ok_attempt=- ok_secs=- busy=0"
 
 { load 00:16:00 0.1.0-b; authTimeout 00:16:01; } > "$WORK/a-cut"
 same "join result with no start in the log" "$(sum "$WORK/a-cut")" \
-    "join-summary: start=Nov_29_00:16:00 version=0.1.0-b first=cut attempts=0 ok_attempt=- ok_secs=-"
+    "join-summary: start=Nov_29_00:16:00 version=0.1.0-b first=cut attempts=0 ok_attempt=- ok_secs=- busy=0"
 
 : > "$WORK/a-empty"
 same "empty input" "$(sum "$WORK/a-empty")" \
-    "join-summary: start=- version=- first=none attempts=0 ok_attempt=- ok_secs=-"
+    "join-summary: start=- version=- first=none attempts=0 ok_attempt=- ok_secs=- busy=0"
+
+# Scans the firmware refused as busy: "scan N not started: errno 16" lines of
+# the load, nothing else (errno 22 is another refusal), and nothing from a
+# line before the first load of the input.
+busyLine() { k "$1" "scan $2 not started: errno ${3:-16}"; }
+{ busyLine 00:29:00 2; load 00:30:00 0.1.0-c; busyLine 00:30:01 3; busyLine 00:30:01 4
+  busyLine 00:30:01 5; busyLine 00:30:01 6 22; start 00:30:02 36; success 00:30:03; } > "$WORK/a-busy"
+same "refused scans counted in the load" "$(sum "$WORK/a-busy")" \
+    "join-summary: start=Nov_29_00:30:00 version=0.1.0-c first=ok attempts=1 ok_attempt=1 ok_secs=3 busy=3"
+{ load 00:32:00 0.1.0-c; busyLine 00:32:01 3; busyLine 00:32:01 4; } > "$WORK/a-busy-none"
+same "refused scans in a load with no join" "$(sum "$WORK/a-busy-none")" \
+    "join-summary: start=Nov_29_00:32:00 version=0.1.0-c first=none attempts=0 ok_attempt=- ok_secs=- busy=2"
+{ cat "$WORK/a-busy" "$WORK/a-ok"; } > "$WORK/a-busy-then-ok"
+same "refused scans of the load before are not counted" "$(sum "$WORK/a-busy-then-ok")" "$(sum "$WORK/a-ok")"
+{ busyLine 00:33:00 2; } > "$WORK/a-busy-only"
+same "refused scan line with no load" "$(sum "$WORK/a-busy-only")" \
+    "join-summary: start=- version=- first=none attempts=0 ok_attempt=- ok_secs=- busy=0"
 
 { cat "$WORK/a-ok" "$WORK/a-timeout"; } > "$WORK/a-two"
 same "two loads in the input: the last one" "$(sum "$WORK/a-two")" "$(sum "$WORK/a-timeout")"

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Sourced by tools/unload-gate-test.sh, tools/btc-mode-test.sh and
-# tools/first-join-delay.sh (not run on its own): the parts that scripts
-# which take wlan0 down have in common.  Copy it to the board with the
-# script, together with tools/kenv-keep.sh, tools/join-summary.sh,
-# tools/join-count.awk and tools/sysctl-read.c.
+# Sourced by tools/unload-gate-test.sh, tools/btc-mode-test.sh,
+# tools/first-join-delay.sh and tools/teardown-race-test.sh (not run on its
+# own): the parts that scripts which take wlan0 down have in common.  Copy
+# it to the board with the script, together with tools/kenv-keep.sh,
+# tools/join-summary.sh, tools/join-count.awk and tools/sysctl-read.c.
 #
 # The script sets before the "." command:
 #   blDir    the directory of the script ($(dirname "$0"))
@@ -24,6 +24,18 @@
 #   blReader         sets $reader to tools/sysctl-read (built into $work with
 #                    cc when only the source is there); 2 if none
 #   blHasAddr, blWait  an inet address on wlan0; wait up to CYWFM_NET_WAIT s
+#   blSync           fsync(1) on the log, so the last step is on the disk when
+#                    the board stops; with no fsync(1), sync(8), which does
+#                    not wait (said once in the log)
+#   blPanicCheck     logs what a panic would leave behind and changes
+#                    nothing: dumpon -l, savecore -C, the newest
+#                    $CYWFM_CRASH_DIR/info.N (default /var/crash) with its
+#                    panic string, kern.panic_reboot_wait_time; 0 when a
+#                    dump device is set, 1 when none
+#   blJoinStop W D   stops the wpa_supplicant of the pid file $blWpaPid and,
+#                    with D=1, the dhclient of wlan0; W=1 then waits for them
+#                    with pwait -t CYWFM_STOP_WAIT (default 10) s and returns
+#                    1 (one log line) when one is still there
 #   blRestore        once: wlan0 destroyed, the test module unloaded, the
 #                    kenv values put back, /boot/modules/cywfm.ko loaded and
 #                    the network of rc.conf started, as the board booted; 1
@@ -41,6 +53,10 @@ blNetWait=${CYWFM_NET_WAIT:-120}
 blDone=0
 blWaited=0
 blBad=0
+blCrashDir=${CYWFM_CRASH_DIR:-/var/crash}
+blStopWait=${CYWFM_STOP_WAIT:-10}
+blWpaPid=
+blSyncSaid=0
 
 blInit() {
 	if [ ! -r "$blDir/kenv-keep.sh" ]; then
@@ -51,6 +67,11 @@ blInit() {
 	case $blNetWait in
 	''|*[!0-9]*)
 		echo "$(basename "$0"): CYWFM_NET_WAIT must be a number of seconds, got '$blNetWait'" >&2
+		exit 2 ;;
+	esac
+	case $blStopWait in
+	''|*[!0-9]*)
+		echo "$(basename "$0"): CYWFM_STOP_WAIT must be a number of seconds, got '$blStopWait'" >&2
 		exit 2 ;;
 	esac
 }
@@ -66,6 +87,70 @@ blMask() {
 
 blStep() {
 	echo "$(date +%H:%M:%S) $*" | blMask | tee -a "$log"
+}
+
+# sync(2) does not wait for the disk; fsync(2) on the log does.
+blSync() {
+	if command -v fsync >/dev/null 2>&1; then
+		fsync "$log" 2>/dev/null
+		return 0
+	fi
+	if [ "$blSyncSaid" = 0 ]; then
+		blSyncSaid=1
+		blStep "sync: no fsync(1) on this system, using sync(8), which does not wait for the disk"
+	fi
+	sync
+}
+
+# What a panic would leave behind.  Changes nothing.
+blPanicCheck() {
+	blDev=$(dumpon -l 2>/dev/null)
+	blDevRc=$?
+	blHave=1
+	case $blDev in
+	''|/dev/null|none) ;;
+	*)	[ "$blDevRc" != 0 ] || blHave=0 ;;
+	esac
+	if [ "$blHave" = 0 ]; then
+		blStep "panic-check: dump device $blDev"
+		savecore -C "$blCrashDir" >/dev/null 2>&1
+		blStep "panic-check: savecore -C exit status $?"
+	else
+		blStep "panic-check: no dump device (dumpon -l shows none)"
+	fi
+	blInfo=$(ls -t "$blCrashDir"/info.[0-9]* 2>/dev/null | head -1)
+	if [ -n "$blInfo" ]; then
+		blStep "panic-check: newest $(basename "$blInfo"): $(sed -n 's/^ *Panic String: *//p' "$blInfo" | head -1)"
+	else
+		blStep "panic-check: no info.N in $blCrashDir"
+	fi
+	blStep "panic-check: kern.panic_reboot_wait_time $(sysctl -n kern.panic_reboot_wait_time 2>/dev/null || echo unknown)"
+	return $blHave
+}
+
+# Stops the join processes; with W=1 waits until they are gone.
+blJoinStop() {
+	blPids=
+	if [ -n "$blWpaPid" ] && [ -r "$blWpaPid" ]; then
+		blPids=$(cat "$blWpaPid")
+		kill $blPids 2>/dev/null
+		rm -f "$blWpaPid"
+	fi
+	if [ "${2:-0}" = 1 ]; then
+		blPids="$blPids $(pgrep -f 'dhclient: wlan0' 2>/dev/null)"
+		pkill -f 'dhclient: wlan0' 2>/dev/null
+	fi
+	[ "${1:-0}" = 1 ] || return 0
+	blPids=$(echo $blPids)
+	[ -n "$blPids" ] || return 0
+	pwait -t "$blStopWait" $blPids 2>/dev/null
+	blAlive=
+	for blP in $blPids; do
+		if kill -0 "$blP" 2>/dev/null; then blAlive="$blAlive $blP"; fi
+	done
+	[ -z "$blAlive" ] && return 0
+	blStep "stop: wpa_supplicant or dhclient still running after $blStopWait s"
+	return 1
 }
 
 blTuneNames() {

@@ -9,6 +9,7 @@
 #
 #   sh tools/tcp-throughput.sh -d to   [-p port] [-b bytes] [-n runs]
 #   sh tools/tcp-throughput.sh -d from [-p port] [-b bytes] [-n runs]
+#   sh tools/tcp-throughput.sh -d to -s 1      (also sample the driver)
 #
 #   to     towards the board: the client sends, the board receives and
 #          counts.  The clock starts at the first byte and stops at the
@@ -23,12 +24,30 @@
 #   summary to: 3 of 3 runs complete, median 99.87 Mbit/s, min 98.10, max 101.20
 #   result to: PASS
 #
+# With -s SECONDS (default off) the script also reads the transmit counters
+# of the module with sysctl -n (reads only) before the run, every SECONDS
+# during it and after it, and writes the samples to the file LOG.samples.
+# After each run one line tells which limit the transmit queue ran into:
+#
+#   tx-class: credit=a flow=b round=c waits_per_poll=w poll_us_max=u
+#
+# credit, flow and round are the rises of hw.cywfm.tx_drop.queue_full_credit,
+# _flow and _round (drops with the credit window shut, with flow control
+# holding the priority, and with the gate open: the poll thread had not come
+# round yet); waits_per_poll is the rise of tx_waits over the rise of polls;
+# poll_us_max the highest poll_us sampled.  A module without the class
+# counters gives "tx-class: not available".  The samples start when the run
+# is listening, so the wait for the client is part of them.  The class with
+# most drops names the bound; waits_per_poll and poll_us_max confirm credit
+# or round.  The file holds counters only, no address.
+#
 # Each run listens on the same port again; the client retries until it
 # connects.  A run that gets fewer bytes than asked, or none, is logged
 # as it is and does not enter the summary.  The script ends with the
 # listener gone, also on INT, TERM and HUP.  It touches no module, no
 # interface and no system configuration, and it prints no address: the
-# log can go into a report as it is.
+# log can go into a report as it is.  Without -s it runs no sysctl; with -s
+# the sysctl runs only read.
 #
 # Settings (an option wins over its variable):
 #   CYWFM_TCP_DIR    to or from                       (-d, no default)
@@ -38,6 +57,7 @@
 #   CYWFM_TCP_WAIT   seconds to wait for the client to connect, default 120
 #   CYWFM_TCP_LIMIT  seconds a connected run may take, default 120
 #   CYWFM_TCP_MIN    least median in Mbit/s for PASS, default 0 (none)
+#   CYWFM_TCP_SAMPLE seconds between samples, default 0 (off)   (-s)
 #   CYWFM_TCP_LOG    log file, default /tmp/cywfm-tcp.log
 #
 # Exit status: 0 every run complete (and the median at least
@@ -49,7 +69,7 @@
 set -u
 
 usage() {
-	echo "usage: $0 -d to|from [-p port] [-b bytes] [-n runs]" >&2
+	echo "usage: $0 -d to|from [-p port] [-b bytes] [-n runs] [-s seconds]" >&2
 	exit 64
 }
 
@@ -68,13 +88,15 @@ waitSecs=${CYWFM_TCP_WAIT:-120}
 limit=${CYWFM_TCP_LIMIT:-120}
 minRate=${CYWFM_TCP_MIN:-0}
 log=${CYWFM_TCP_LOG:-/tmp/cywfm-tcp.log}
+sample=${CYWFM_TCP_SAMPLE:-0}
 
-while getopts "d:p:b:n:" opt; do
+while getopts "d:p:b:n:s:" opt; do
 	case $opt in
 	d) dir=$OPTARG ;;
 	p) port=$OPTARG ;;
 	b) bytes=$OPTARG ;;
 	n) runs=$OPTARG ;;
+	s) sample=$OPTARG ;;
 	*) usage ;;
 	esac
 done
@@ -85,7 +107,7 @@ case $dir in
 to | from) ;;
 *) usage ;;
 esac
-for v in "$port" "$bytes" "$runs" "$waitSecs" "$limit"; do
+for v in "$port" "$bytes" "$runs" "$waitSecs" "$limit" "$sample"; do
 	isNum "$v" || usage
 done
 [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || usage
@@ -95,7 +117,9 @@ case $minRate in
 '' | *[!0-9.]*) usage ;;
 esac
 
-for tool in nc dd sockstat timeout pkill; do
+tools="nc dd sockstat timeout pkill"
+[ "$sample" -eq 0 ] || tools="$tools sysctl date"
+for tool in $tools; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
 		echo "tcp-throughput: $tool not found" >&2
 		exit 2
@@ -105,14 +129,70 @@ done
 blocks=$((bytes / 65536))
 total=$((waitSecs + limit))
 pid=
+samplePid=
+sampleVars="tx_waits polls poll_us tx_queued tx_queue_peak flow_stops fc_mask tx_drop.queue_full tx_drop.queue_full_credit tx_drop.queue_full_flow tx_drop.queue_full_round"
 work=$(mktemp -d "${TMPDIR:-/tmp}/cywfm-tcp.XXXXXX") || exit 1
 
 say() {
 	echo "$*" | tee -a "$log"
 }
 
+# One sample line: the time, then name=value for each counter ("-" when the
+# module has none).
+sampleLine() {
+	sl=$(date +%s)
+	for sv in $sampleVars; do
+		sval=$(sysctl -n "hw.cywfm.$sv" 2>/dev/null) || sval=-
+		sl="$sl $sv=${sval:--}"
+	done
+	echo "$sl"
+}
+
+# The sampler of a run: one line now, then one every $sample seconds.
+sampleStart() {
+	[ "$sample" -gt 0 ] || return 0
+	sampleLine > "$work/samples"
+	( while :; do sleep "$sample"; sampleLine >> "$work/samples"; done ) &
+	samplePid=$!
+}
+
+sampleStop() {
+	if [ -n "$samplePid" ]; then
+		pkill -P "$samplePid" 2>/dev/null
+		kill "$samplePid" 2>/dev/null
+		wait "$samplePid" 2>/dev/null
+		samplePid=
+	fi
+}
+
+# After a run: the last sample, the samples into LOG.samples and the
+# tx-class line from the first and the last of them.
+sampleReport() {
+	[ "$sample" -gt 0 ] || return 0
+	sampleStop
+	sampleLine >> "$work/samples"
+	{ echo "run $1/$runs $dir"; cat "$work/samples"; } >> "$log.samples"
+	say "$(awk -F'[ =]' '
+	    { for (i = 2; i < NF; i += 2) v[NR, $i] = $(i + 1) }
+	    END {
+	        c = "tx_drop.queue_full_credit"; f = "tx_drop.queue_full_flow"; r = "tx_drop.queue_full_round"
+	        if (v[1, c] == "-" || v[1, f] == "-" || v[1, r] == "-" || v[1, c] == "") {
+	            print "tx-class: not available"; exit }
+	        dc = v[NR, c] - v[1, c]; df = v[NR, f] - v[1, f]; dr = v[NR, r] - v[1, r]
+	        if (dc < 0 || df < 0 || dr < 0) {
+	            print "tx-class: not available, the counters went down (the module restarted)"; exit }
+	        dp = v[NR, "polls"] - v[1, "polls"]
+	        w = (dp > 0) ? sprintf("%.2f", (v[NR, "tx_waits"] - v[1, "tx_waits"]) / dp) : "-"
+	        m = "-"
+	        for (k = 1; k <= NR; k++)
+	            if (v[k, "poll_us"] ~ /^[0-9]+$/ && (m == "-" || v[k, "poll_us"] + 0 > m + 0)) m = v[k, "poll_us"]
+	        printf "tx-class: credit=%d flow=%d round=%d waits_per_poll=%s poll_us_max=%s\n", dc, df, dr, w, m
+	    }' "$work/samples")"
+}
+
 # Stop the listener of a run in progress, then the work directory.
 cleanup() {
+	sampleStop
 	if [ -n "$pid" ]; then
 		pkill -P "$pid" 2>/dev/null
 		kill "$pid" 2>/dev/null
@@ -173,12 +253,18 @@ if [ -n "$(sockstat -l -q -P tcp -p "$port" 2>/dev/null)" ]; then
 	exit 1
 fi
 say "tcp-throughput: $dir, port $port, $bytes bytes, $runs runs; start the client now"
+if [ "$sample" -gt 0 ]; then
+	: > "$log.samples"
+	say "tcp-throughput: sampling the transmit counters every $sample s into $log.samples"
+fi
 
 : > "$work/rates"
 good=0
 i=1
 while [ "$i" -le "$runs" ]; do
+	sampleStart
 	oneRun
+	sampleReport "$i"
 	set -- $(ddResult "$work/dd")
 	if [ $# -ne 2 ] || [ "$1" -eq 0 ]; then
 		say "run $i/$runs $dir: FAILED, no connection or no data"

@@ -6,10 +6,13 @@
 # that shows an address after a number of polls, and a sleep that records
 # its argument.  The stub wpa_supplicant writes the module lines of a join
 # into the syslog as the plan file says ("ok", "auth-timeout" or "none" per
-# load), which tools/join-summary.sh then classifies.  Covered: the order
+# load; a ":busyN" after the word writes N refused-scan lines), which
+# tools/join-summary.sh then classifies.  Covered: the order
 # create, delay, join; the round through the delays; the per-delay summary
 # with counts and denominators and medians; a join that never completes; no
-# address; the counters; the tunables and their removal; CYWFM_UP, CYWFM_DHCP
+# address; the counters; the wait for wpa_supplicant and dhclient before the
+# destroy (pwait), also when one stays; scan_busy against the refused-scan
+# lines (same, differs, restarts-moved, n/a); the tunables and their removal; CYWFM_UP, CYWFM_DHCP
 # and the country; the refusals; the masking; a failed create; a failed
 # load; a signal in the middle of a join; and the restore.  Not covered:
 # the real timing of wpa_supplicant and the radio.
@@ -48,10 +51,13 @@ while getopts BP:i:c: o; do case $o in P) pf=$OPTARG ;; esac; done
 echo $! > "$pf"; echo $! > $S/wpa.spawned.pid
 : > $S/wpa.running; : > $S/wpa.polls; rm -f $S/ifn
 p=$(head -1 $S/plan 2>/dev/null); sed 1d $S/plan > $S/plan.n 2>/dev/null; mv $S/plan.n $S/plan 2>/dev/null
+b=0; case $p in *:busy*) b=${p#*:busy}; p=${p%%:*} ;; esac
+[ ! -f $S/restartsbump ] || echo 1 > $S/sysctl.hw.cywfm.restarts
 k() { echo "Dec  1 10:00:0$1 generic kernel: cywfm: $2" >> $CYWFM_SYSLOG; }
 st() { k 1 "join started: WPA2-PSK, ssid HomeNet, authentication 0, channel 11"; }
 ok() { k 2 "join: association status 0 after 79 ms"
        k 2 "event join result: status 0 (success), reason 0, address aa:bb:cc:dd:ee:ff"; }
+i=0; while [ $i -lt $b ]; do i=$((i + 1)); k 1 "scan $i not started: errno 16"; done
 case $p in
 auth-timeout) st; k 1 "join failed: authentication status 2 (timeout), reason 0"; st; ok ;;
 none) ;;
@@ -66,11 +72,14 @@ if [ ! -f $S/never ] && [ "$c" -gt "$(cat $S/completedafter 2>/dev/null || echo 
 	echo "wpa_state=COMPLETED"; echo "ssid=HomeNet"
 else echo "wpa_state=SCANNING"; fi'
 stub dhclient 'echo "dhclient $*" >> $S/calls'
+stub pkill 'echo "pkill $*" >> $S/calls
+[ "$1" != -f ] || for p in $(cat $S/dhpids 2>/dev/null); do kill $p 2>/dev/null; done
+exit 0'
 
 reset() {
 	stubsReset
 	rm -f "$S"/plan "$S"/wpacalls "$S"/never "$S"/noaddr "$S"/addrafter \
-	    "$S"/completedafter "$S"/wpa.* "$S"/ifn "$S"/plan.n
+	    "$S"/completedafter "$S"/wpa.* "$S"/ifn "$S"/plan.n "$S"/restartsbump
 	echo 0 > "$S/sysctl.hw.cywfm.scans"
 	echo 4 > "$S/sysctl.hw.cywfm.scan_results"
 	cat > "$S/onload" <<'HOOK'
@@ -117,6 +126,10 @@ same "plain: kenv as before, the tunable removed" "$(sort "$S/env")" "$(sort "$S
 has "plain: the tunable is removed with kenv -u" "$S/kenv" "-u hw.cywfm.join_seq_burst"
 bootBack "plain"
 hasNot "plain: no dhclient" "$S/calls" "dhclient"
+same "plain: wpa_supplicant waited for before every destroy" "$(grep -A1 '^pwait -t 10 ' "$S/order" | grep -c '^ifconfig wlan0 destroy$')" 6
+has "plain: the default counters include scan_busy, scan_join_cancels and restarts" "$LOG" "scan_busy=- scan_join_cancels=- restarts=-"
+has "plain: no counter, no comparison" "$LOG" "load 1: refused scan lines 0, scan_busy -: n/a"
+has "plain: the comparison is in the summary" "$LOG" "summary: scan_busy against the log lines: same 0 of 6, differs 0, restarts moved 0, not comparable 6"
 hasNot "plain: no pio_mode" "$S/kenv" "pio_mode"
 hasNot "plain: no SSID in the log" "$LOG" "HomeNet"
 hasNot "plain: no SSID on the screen" "$OUT" "HomeNet"
@@ -168,6 +181,48 @@ has "kldload fails: logged" "$LOG" "kldload failed"
 has "kldload fails: summary of the loads so far" "$LOG" "summary: loads run 2 of 4"
 bootBack "kldload fails"
 
+# --- scan_busy against the refused-scan lines (FR-8) -----------------------------------
+reset
+printf 'ok:busy3\nok:busy3\nok\n' > "$S/plan"
+echo 3 > "$S/sysctl.hw.cywfm.scan_busy"
+echo 0 > "$S/sysctl.hw.cywfm.restarts"
+run 1 CYWFM_DELAYS="2 8 30"
+same "busy: exit status 0" "$?" 0
+has "busy: 3 lines, scan_busy 3, same" "$LOG" "load 1: refused scan lines 3, scan_busy 3: same"
+has "busy: the same again" "$LOG" "load 2: refused scan lines 3, scan_busy 3: same"
+has "busy: 0 lines, scan_busy 3, differs" "$LOG" "load 3: refused scan lines 0, scan_busy 3: differs"
+has "busy: summary counts" "$LOG" "summary: scan_busy against the log lines: same 2 of 3, differs 1, restarts moved 0, not comparable 0"
+reset
+printf 'ok:busy2\n' > "$S/plan"
+echo 0 > "$S/sysctl.hw.cywfm.scan_busy"
+echo 0 > "$S/sysctl.hw.cywfm.restarts"
+touch "$S/restartsbump"
+run 1 CYWFM_DELAYS=2
+has "busy: restarts moved, no verdict on the numbers" "$LOG" "load 1: refused scan lines 2, scan_busy 0: restarts-moved"
+has "busy: restarts moved, counted" "$LOG" "restarts moved 1, not comparable 0"
+has "busy: the counters line shows restarts" "$LOG" "restarts=1"
+
+# --- the processes before the destroy -------------------------------------------------------
+reset
+/bin/sleep 30 &
+dhp=$!
+echo "$dhp" > "$S/dhpids"
+run 1 CYWFM_DELAYS=2 CYWFM_DHCP=1
+same "dhclient gone: exit status 0" "$?" 0
+has "dhclient gone: pkill on its process title" "$S/calls" "pkill -f dhclient: wlan0"
+has "dhclient gone: waited for with the wpa_supplicant pid" "$S/order" "pwait -t 10 $(cat "$S/wpa.spawned.pid") $dhp"
+hasNot "dhclient gone: nothing left over" "$LOG" "still running"
+kill "$dhp" 2>/dev/null
+reset
+/bin/sleep 30 &
+dhp=$!
+echo "$dhp" > "$S/dhpids"
+stub pkill 'echo "pkill $*" >> $S/calls; exit 0'
+run 1 CYWFM_DELAYS=2 CYWFM_DHCP=1 CYWFM_STOP_WAIT=1
+same "dhclient stays: the run goes on, exit status 0" "$?" 0
+has "dhclient stays: said so after CYWFM_STOP_WAIT" "$LOG" "stop: wpa_supplicant or dhclient still running after 1 s"
+kill "$dhp" 2>/dev/null
+
 # --- guard and refusals -----------------------------------------------------------------
 reset
 run 1 CYWFM_DELAYS=2 "CYWFM_TUNE=card_guard=0 irq_fix=0"
@@ -190,6 +245,7 @@ refuse "dhcp 2" CYWFM_DHCP=2
 refuse "wait text" CYWFM_WPA_WAIT=soon
 refuse "bad counter name" "CYWFM_JOIN_VARS=scans;id"
 refuse "bad tunable" CYWFM_TUNE=join_seq_burst
+refuse "stop wait text" CYWFM_STOP_WAIT=soon
 reset
 sh "$FJD" 1 "$MODDIR/test-cywfm.ko" "$LOG" > "$OUT" 2>&1
 same "no CYWFM_WPA: exit status 2" "$?" 2

@@ -12,11 +12,22 @@
 #     address on wlan0 (whole seconds, polled every second),
 #   - the driver's counters after the join (CYWFM_JOIN_VARS), and
 #     "scans0", the scan counter when wpa_supplicant started (scans the
-#     module counted before the join began; its own scans come after).
+#     module counted before the join began; its own scans come after),
+#   - the refused scans of the load: the "scan N not started: errno 16"
+#     lines of the syslog (the busy= of the join-summary line) next to the
+#     scan_busy counter.  They are called same or differs only when
+#     hw.cywfm.restarts did not move between the load and the end of the
+#     join (the counters start at 0 with every start, the syslog does not);
+#     otherwise restarts-moved, and n/a without the counter.
 # Loads go round the delays (2, 8, 30, 2, 8, 30, ...), so a slow hour hits
 # every delay alike.  The summary gives per delay the counts with their
 # denominators and the median seconds.  It is a measurement: the exit status
 # is 0 when every load ran and the board is back, 1 otherwise.
+#
+# Before the destroy wpa_supplicant (and dhclient with CYWFM_DHCP=1) are
+# stopped and waited for with pwait -t CYWFM_STOP_WAIT (default 10) s, so the
+# destroy runs alone; the order that aborted a Pi 5 is in
+# tools/teardown-race-test.sh.
 #
 # The run takes wlan0 down: start it detached (nohup sh
 # tools/first-join-delay.sh ... &).  At the end, also after a failed load or
@@ -45,7 +56,9 @@
 #                    system's devd does it, as at boot)
 #   CYWFM_JOIN_VARS  counters read after each load (default "scans
 #                    scan_results join_ie_differs join_ie_rejoins
-#                    join_unsolicited ctl_timeouts ctl_fw_errors")
+#                    join_unsolicited ctl_timeouts ctl_fw_errors scan_busy
+#                    scan_join_cancels restarts"; a module without one
+#                    shows "-")
 #   CYWFM_TUNE       "name=value ..." set as hw.cywfm.<name> for every
 #                    load, for example join_seq_burst=1
 #   CYWFM_SYSLOG, CYWFM_LOG
@@ -64,7 +77,7 @@ upNow=${CYWFM_UP:-1}
 wpaWait=${CYWFM_WPA_WAIT:-60}
 addrWait=${CYWFM_ADDR_WAIT:-30}
 useDhcp=${CYWFM_DHCP:-0}
-joinVars=${CYWFM_JOIN_VARS:-scans scan_results join_ie_differs join_ie_rejoins join_unsolicited ctl_timeouts ctl_fw_errors}
+joinVars=${CYWFM_JOIN_VARS:-scans scan_results join_ie_differs join_ie_rejoins join_unsolicited ctl_timeouts ctl_fw_errors scan_busy scan_join_cancels restarts}
 tune=${CYWFM_TUNE:-}
 
 if [ -z "$wpaConf" ] || [ ! -r "$wpaConf" ]; then
@@ -114,6 +127,7 @@ joinToolsDir=$blDir
 
 results=$work/results
 wpaPid=$work/wpa.pid
+blWpaPid=$wpaPid
 : > "$results"
 tunSaved=0
 ran=0
@@ -125,10 +139,20 @@ cleanup() {
 	rm -rf "$work"
 }
 
+# The join processes, stopped and waited for (tools/board-lib.sh).
 stopJoin() {
-	[ ! -r "$wpaPid" ] || kill "$(cat "$wpaPid")" 2>/dev/null
-	rm -f "$wpaPid"
-	[ "$useDhcp" = 0 ] || pkill -f 'dhclient: wlan0' 2>/dev/null
+	blJoinStop 1 "$useDhcp"
+}
+
+# scan_busy against the refused-scan lines of the load: same, differs,
+# restarts-moved or n/a.  Arguments: lines counter restarts-before restarts-after.
+busyVerdict() {
+	case "$1:$2:$3:$4" in
+	:*|*::*|*:-:*|*:-|*:) echo n/a; return ;;
+	esac
+	if [ "$3" != "$4" ]; then echo restarts-moved
+	elif [ "$1" = "$2" ]; then echo same
+	else echo differs; fi
 }
 
 # Per delay: loads, first attempt joined, joined, address, median seconds.
@@ -155,6 +179,7 @@ summary() {
 finish() {
 	stopJoin
 	summary | while read -r sumLine; do blStep "$sumLine"; done
+	blStep "summary: scan_busy against the log lines: same $(grep -c 'busycheck=same' "$results") of $ran, differs $(grep -c 'busycheck=differs' "$results"), restarts moved $(grep -c 'busycheck=restarts-moved' "$results"), not comparable $(grep -c 'busycheck=n/a' "$results")"
 	blStep "summary: loads run $ran of $total"
 	blRestore
 	restoreRc=$?
@@ -198,6 +223,9 @@ while [ "$n" -le "$loadsPer" ]; do
 		joined=-
 		addr=-
 		scans0=-
+		busyVal=-
+		restarts0=-
+		restarts1=-
 		if [ "$stage" != net80211 ]; then
 			blStep "stage is $stage, not net80211"
 		elif ! ifconfig wlan0 create wlandev cywfm0 country "$country" >/dev/null 2>&1; then
@@ -206,6 +234,7 @@ while [ "$n" -le "$loadsPer" ]; do
 			[ "$upNow" = 0 ] || ifconfig wlan0 up
 			sleep "$dly"
 			scans0=$(sysctl -n hw.cywfm.scans 2>/dev/null)
+			restarts0=$(sysctl -n hw.cywfm.restarts 2>/dev/null)
 			wpa_supplicant -B -P "$wpaPid" -i wlan0 -c "$wpaConf" >/dev/null 2>&1
 			t=0
 			while [ "$t" -lt "$wpaWait" ]; do
@@ -228,6 +257,8 @@ while [ "$n" -le "$loadsPer" ]; do
 					ta=$((ta + 1))
 				done
 			fi
+			busyVal=$(sysctl -n hw.cywfm.scan_busy 2>/dev/null)
+			restarts1=$(sysctl -n hw.cywfm.restarts 2>/dev/null)
 			counters=
 			for v in $joinVars; do
 				cv=$(sysctl -n "hw.cywfm.$v" 2>/dev/null | tr ' ' _)
@@ -241,7 +272,10 @@ while [ "$n" -le "$loadsPer" ]; do
 		sum=$(joinSummary "$lines")
 		blStep "load $((ran + 1)): $sum"
 		first=$(echo "$sum" | sed -n 's/.*first=\([a-z-]*\).*/\1/p')
-		echo "delay=$dly first=${first:-none} joined=$joined addr=$addr scans0=$scans0" >> "$results"
+		busyLines=$(echo "$sum" | sed -n 's/.* busy=\([0-9]*\).*/\1/p')
+		verdict=$(busyVerdict "$busyLines" "$busyVal" "$restarts0" "$restarts1")
+		blStep "load $((ran + 1)): refused scan lines ${busyLines:--}, scan_busy ${busyVal:--}: $verdict"
+		echo "delay=$dly first=${first:-none} joined=$joined addr=$addr scans0=$scans0 busycheck=$verdict" >> "$results"
 		ran=$((ran + 1))
 		sleep 1
 	done
