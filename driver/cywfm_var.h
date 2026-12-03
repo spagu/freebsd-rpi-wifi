@@ -81,8 +81,11 @@
 
 #include <sys/_task.h>
 #include <sys/mbuf.h>
+#include <sys/socket.h>
 
 #include <dev/mmc/mmcreg.h>
+
+#include <net/if.h>
 
 #include "cywfm_bcdc.h"
 #include "cywfm_board.h"
@@ -739,7 +742,7 @@ void	cywfmWlVapRelease(struct cywfmSoftc *sc);
 void	cywfmWlChannels(struct cywfmSoftc *sc);
 bool	cywfmWlChan5Listed(void);
 void	cywfmWlChannelsApply(void);
-int	cywfmWlIoEnter(struct ifnet *ifp);
+int	cywfmWlIoEnter(if_t ifp);
 void	cywfmWlIoExit(int slot);
 
 /* cywfm_link.c */

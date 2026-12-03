@@ -54,11 +54,15 @@
  * before it clears sc->pollTd. cywfmWlIoMtx (cywfm_wlan.c) is a leaf lock too:
  * it guards the ioctl gate of the vaps (cywfm_wlgate.c), which counts the
  * ioctls inside the wrapper of cywfm_keys.c.  The wrapper takes it, with no
- * lock held, only to enter and to leave; cywfmWlVapDelete() takes it, with no
+ * driver lock held, only to enter and to leave (it can be called under a
+ * kernel sx, e.g. if_addmulti); cywfmWlVapDelete() takes it, with no driver
  * lock held (cywfmWlSx is released before), to close the gate and to wait for
- * the calls inside.  It is never held with another lock, and its only sleep
- * is msleep() on itself.  The poll thread never takes it.  It is created in
- * cywfmWlAttach() and destroyed in cywfmWlDetach() after ieee80211_ifdetach().
+ * the calls inside.  That wait runs under ifnet_detach_sxlock held exclusive
+ * (net/if_clone.c), so nothing inside the gate may take ifnet_detach_sxlock,
+ * and an unbounded wait blocks every if_detach and vmove in the system
+ * meanwhile.  It is never held with another driver lock, and its only sleep
+ * is msleep() on itself.  The poll thread never takes it.  It lives as long
+ * as the module image (MTX_SYSINIT), like cywfmLifeSx.
  * Above all of them, the sysctl handlers hold the
  * lifetime gate (cywfmLifeSx in cywfm.c) shared, so that these locks exist
  * while they use them; this thread never takes the gate.

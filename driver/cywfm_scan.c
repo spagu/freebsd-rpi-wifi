@@ -43,7 +43,8 @@
  * cywfmAssocNewState() before the join's commands) and
  * cywfmScanCurchan() cancels every scan asked for while the join runs
  * (cywfmAssocJoinRuns(), rule cywfmWlScanGo() in cywfm_wlscan.c), without
- * a command or a scan number; hw.cywfm.scan_join_cancels counts both.  A
+ * a command or a scan number; hw.cywfm.scan_join_cancels counts the requests (net80211 keeps
+ * its own cancel flag private, so a repeated request counts again).  A
  * cancelled scan is not restarted (ieee80211_scan_sw.c).  The counter has
  * one writer, net80211's task thread.
  *
@@ -113,7 +114,8 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, scans, CTLFLAG_RD, &cywfmSc.scanSyncId, 0,
     "included");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_join_cancels, CTLFLAG_RD,
     &cywfmSc.scanJoinCancels, 0,
-    "net80211 scans cancelled because a firmware join ran");
+    "Cancel requests for a net80211 scan of the joining vap, made because a "
+    "firmware join ran");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_results, CTLFLAG_RD,
     &cywfmSc.scanResults, 0, "Networks added by the last scan");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_refused, CTLFLAG_RD,
@@ -292,8 +294,10 @@ cywfmScanJoinStart(struct ieee80211vap *vap)
 	struct cywfmSoftc *sc = ic->ic_softc;
 	bool scanning;
 
+	/* net80211 keeps the cancel flag of its scan private: ss_vap only. */
 	IEEE80211_LOCK(ic);
-	scanning = (ic->ic_flags & IEEE80211_F_SCAN) != 0;
+	scanning = (ic->ic_flags & IEEE80211_F_SCAN) != 0 &&
+	    ic->ic_scan != NULL && ic->ic_scan->ss_vap == vap;
 	IEEE80211_UNLOCK(ic);
 	cywfmScanEnd(ic);
 	ieee80211_cancel_scan(vap);

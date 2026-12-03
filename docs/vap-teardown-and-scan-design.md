@@ -80,7 +80,7 @@ Holding the scan open until the join ends would need a hook at every end of a jo
 3. `cywfmScanCurchan()` asks a new pure rule in `driver/cywfm_wlscan.c` first: `cywfmWlScanGo(bool joining, u_int busyOwner)` returns `SEND` (no join, flag free), `SENT` (no join, flag taken: the existing early return) or `CANCEL` (a join runs). On `CANCEL` it sends no command, takes no scan number, logs nothing, counts, and calls `ieee80211_cancel_scan(ss->ss_vap)`. The call is safe there: `ic_scan_curchan` runs with the com lock dropped (`ieee80211_scan_sw.c:752, 771`), and on return the scan task sees the cancel and ends the scan without a restart (780-784, 850). This covers scans asked for during the join, `wpa_supplicant`'s included.
 4. The refusal path of an `escan` (`driver/cywfm_scan.c:210-219`) stays as it is for refusals outside a join.
 
-New counter `hw.cywfm.scan_join_cancels`: net80211 scans cancelled because a firmware join ran. It has one writer, the task thread. `hw.cywfm.scans` keeps its value and gets a true description (NFR-3): "Scan numbers taken: escan requests made, refused ones and probe bursts included". A cancelled scan takes no number.
+New counter `hw.cywfm.scan_join_cancels`: cancel requests for a net80211 scan of the joining vap, made because a firmware join ran (net80211 keeps its cancel flag private, so a repeated request counts again). It has one writer, the task thread. `hw.cywfm.scans` keeps its value and gets a true description (NFR-3): "Scan numbers taken: escan requests made, refused ones and probe bursts included". A cancelled scan takes no number.
 
 Host test, `tests/test_wlscan.c`: the three outcomes of `cywfmWlScanGo()`, and `CANCEL` with the flag taken (no such state should exist; the rule still cancels).
 
