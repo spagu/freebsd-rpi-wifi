@@ -43,8 +43,9 @@
  * cywfmAssocNewState() before the join's commands) and
  * cywfmScanCurchan() cancels every scan asked for while the join runs
  * (cywfmAssocJoinRuns(), rule cywfmWlScanGo() in cywfm_wlscan.c), without
- * a command or a scan number; hw.cywfm.scan_join_cancels counts the requests (net80211 keeps
- * its own cancel flag private, so a repeated request counts again).  A
+ * a command or a scan number; hw.cywfm.scan_join_cancels counts the
+ * requests (net80211 keeps its own cancel flag private, so a repeated
+ * request counts again).  A
  * cancelled scan is not restarted (ieee80211_scan_sw.c).  The counter has
  * one writer, net80211's task thread.
  *
