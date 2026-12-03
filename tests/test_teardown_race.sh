@@ -150,7 +150,7 @@ has "plain: wlan0 created with country GB" "$S/calls" "ifconfig wlan0 create wla
 has "plain: dhclient started" "$S/calls" "dhclient wlan0"
 has "plain: pkill of dhclient" "$S/calls" "pkill -f dhclient: wlan0"
 has "plain: panic check, device" "$LOG" "panic-check: dump device /dev/ada0p3"
-has "plain: panic check, savecore" "$LOG" "panic-check: savecore -C exit status 1"
+has "plain: panic check, savecore" "$LOG" "panic-check: savecore -C exit status 1 (0 = dump present, 1 = none; [U])"
 has "plain: panic check, wait time" "$LOG" "panic-check: kern.panic_reboot_wait_time 15"
 has "plain: panic check, no info.N" "$LOG" "panic-check: no info.N in $CRASH"
 has "plain: auto_linklocal logged" "$LOG" "net.inet6.ip6.auto_linklocal unknown (logged, not changed)"
@@ -308,9 +308,10 @@ printf 'Dump header\n  Panic String: older panic\n' > "$CRASH/info.1"
 touch -t 202001010000 "$CRASH/info.1"
 run 1 CYWFM_REQUIRE_DUMP=1 CYWFM_RACE_MODES=W
 same "dump required, one set: exit status 0" "$?" 0
-has "dump required: savecore status 0" "$LOG" "panic-check: savecore -C exit status 0"
+has "dump required: savecore status 0" "$LOG" "panic-check: savecore -C exit status 0 (0 = dump present, 1 = none; [U])"
 has "dump required: the newest info.N and its panic string" "$LOG" "panic-check: newest info.0: Fatal data abort"
-has "savecore gets the crash directory" "$S/aux.calls" "savecore -C $CRASH"
+has "savecore -C runs without arguments" "$S/aux.calls" "savecore -C"
+hasNot "savecore -C is not given the crash directory" "$S/aux.calls" "savecore -C $CRASH"
 
 # --- the old log, fsync and sync ---------------------------------------------------------------
 reset

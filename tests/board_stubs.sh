@@ -108,6 +108,8 @@ stub dumpon 'echo "dumpon $*" >> $S/aux.calls
 [ "$1" != -l ] || cat $S/dumpdev 2>/dev/null
 exit $(cat $S/dumponrc 2>/dev/null || echo 0)'
 stub savecore 'echo "savecore $*" >> $S/aux.calls
+# -C takes devices, not a directory: refuse an argument that is a directory
+if [ "$1" = -C ]; then shift; for a in "$@"; do [ ! -d "$a" ] || { echo "savecore: $a: not a dump device" >&2; exit 1; }; done; fi
 exit $(cat $S/savecorerc 2>/dev/null || echo 1)'
 stub pgrep 'cat $S/dhpids 2>/dev/null; exit 0'
 stub pwait 'echo "pwait $*" >> $S/order

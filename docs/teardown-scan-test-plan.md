@@ -32,7 +32,7 @@ dumpon -l
 CYWFM_REQUIRE_DUMP=1 sh teardown-race-test.sh ...    # in step 2
 ```
 
-The first lines of the race log are `panic-check:` lines: the dump device, the exit status of `savecore -C`, the newest `info.N` with its panic string, and `kern.panic_reboot_wait_time`. With no device and `CYWFM_REQUIRE_DUMP=1` the script exits 2 before it loads anything.
+The first lines of the race log are `panic-check:` lines: the dump device, the exit status of `savecore -C` (run without arguments, because `-C` takes dump devices and not the crash directory; 0 for a waiting dump and 1 for none is not yet checked against savecore(8) on the board **[U]**), the newest `info.N` with its panic string, and `kern.panic_reboot_wait_time`. With no device and `CYWFM_REQUIRE_DUMP=1` the script exits 2 before it loads anything.
 
 PASS: `dumpon -l` names a device and the race run starts with `CYWFM_REQUIRE_DUMP=1`. Whether `savecore` runs at the next boot with a runtime `dumpon` is open; if it does not, run `savecore /var/crash <device>` by hand after the first panic, before anything else uses the swap partition. After a panic and a reboot, `sh teardown-race-test.sh -p` prints the last step of the log and the panic string of a newer `info.N`.
 
@@ -65,9 +65,9 @@ CYWFM_WPA=/root/wpa.conf CYWFM_DHCP=1 daemon -f -o /var/tmp/fjd.out sh first-joi
 CYWFM_STAGE=net80211 CYWFM_NET=1 daemon -f -o /var/tmp/reload.out sh reload-test.sh 20 /root/<dir>/cywfm.ko
 ```
 
-`first-join-delay.sh` runs 10 loads at each of the delays 2, 8 and 30 s (30 loads). `reload-test.sh` runs 20 cycles with the network of `rc.conf`. Each load writes a `join-summary:` line that ends with `busy=N`, the `scan N not started: errno 16` lines of that load, and `first-join-delay.sh` compares them with `scan_busy`: `same` or `differs` only when `restarts` did not move in the load, `restarts-moved` or `n/a` otherwise.
+`first-join-delay.sh` runs 10 loads at each of the delays 2, 8 and 30 s (30 loads). `reload-test.sh` runs 20 cycles with the network of `rc.conf`. Each load writes a `join-summary:` line that ends with `busy=N`, the `scan N not started: errno 16` lines of that load, and `first-join-delay.sh` compares them with `scan_busy`: `same` or `differs` only when `restarts` did not move in the load, `restarts-moved` or `n/a` otherwise. `scan_busy` also counts the refusals of a probe burst, which leave no log line, so with `join_seq_burst` other than 0 a mismatch is logged as `differs-burst` and is information, not a failure.
 
-PASS per board: `busy=0` on 30 of 30 and 20 of 20 `join-summary:` lines; no `restarts-moved` or `differs`; `scan_join_cancels` and the join times logged. The median seconds to `COMPLETED` is not above the median of the last run on record for that board, from the `first-join-delay.sh` summary and [boards.md](boards.md). `sysctl -d hw.cywfm.scans` gives the new description (scan numbers taken, refused ones and probe bursts included). If `busy` stays above 0, or the join times get worse, the cancel at join start is the suspect (design section 3).
+PASS per board: `busy=0` on 30 of 30 and 20 of 20 `join-summary:` lines; no `restarts-moved` or `differs` (`differs-burst` does not count); `scan_join_cancels` and the join times logged. The median seconds to `COMPLETED` is not above the median of the last run on record for that board, from the `first-join-delay.sh` summary and [boards.md](boards.md). `sysctl -d hw.cywfm.scans` gives the new description (scan numbers taken, refused ones and probe bursts included). If `busy` stays above 0, or the join times get worse, the cancel at join start is the suspect (design section 3).
 
 ### Step 5: transmit drop classes while receiving TCP (FR-9, NFR-4), Pi 4
 
