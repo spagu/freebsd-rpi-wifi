@@ -6,7 +6,7 @@
   <img alt="FreeBSD 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
   <img alt="Raspberry Pi 4 Model B, 5 Model B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-4%20B%20%C2%B7%205%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
   <img alt="Wi-Fi: WPA2-PSK" src="https://img.shields.io/badge/Wi--Fi-WPA2--PSK-0A7EA4?style=flat-square&labelColor=1f2328">
-  <img alt="Version 0.22.11-t88" src="https://img.shields.io/badge/version-0.22.11--t88-3D7EBB?style=flat-square&labelColor=1f2328">
+  <img alt="Version 0.22.13-t90" src="https://img.shields.io/badge/version-0.22.13--t90-3D7EBB?style=flat-square&labelColor=1f2328">
   <img alt="Host test coverage 100%" src="https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328">
   <img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328">
 </p>
@@ -99,6 +99,8 @@ Each item has run on a tested board.
 - **Access point mode** with `hostapd(8)` ([test plan](docs/hostap-test-plan.md)).
 - **Start at boot** from `rc.conf(5)`.
 - **Reassociation** after the access point restarts.
+- **Safe interface teardown:** `ifconfig wlan0 destroy` waits for ioctls in progress ([design](docs/vap-teardown-and-scan-design.md)).
+- **No scans during a join:** the module cancels net80211's scan when a join starts ([design](docs/vap-teardown-and-scan-design.md)).
 - **Regulatory country:** the firmware's own by default, or `country XX` when the interface is created.
 - **Reloads without a restart:** `kldunload` and `kldload` on a running board.
 - **SD card preparation** from FreeBSD, Linux or Windows ([guide](docs/install-card.md)).
@@ -147,7 +149,8 @@ Each is switched on with a loader tunable and leaves the module as it is when of
 | Hidden SSID without a restart | `hw.cywfm.ap_hide_live` | access point: `ifconfig wlan0 hidessid` on a running network takes effect without restarting it ([doc](docs/sysctl.md)) |
 | Monitor interface | `hw.cywfm.monitor` | `wlanmode monitor` with radiotap headers for `tcpdump(1)`; run on the Zero 2 W, the Pi 4 and the Pi 5 ([doc](docs/monitor-mode.md)) |
 | Access point start retry | `hw.cywfm.ap_up_retry` | starts again an interface-up that net80211 dropped; on by default, 0 switches it off; run on the Pi 4 and the Zero 2 W ([doc](docs/hostap-net80211.md)) |
-| Station rejoin | `hw.cywfm.join_ie_rejoin` | leaves and joins again once when the first WPA2 request carried another element than `wpa_supplicant` gave; off by default; run on the Pi 5 ([doc](docs/net80211-design.md)) |
+| Station rejoin | `hw.cywfm.join_ie_rejoin` | leaves and joins again once when the first WPA2 request carried another element than `wpa_supplicant` gave; on by default, `0` switches it off ([doc](docs/net80211-design.md)) |
+| Probe burst before the first join | `hw.cywfm.join_seq_burst` | sends 1 to 16 probe requests on the join's channel before the first join after a load; off by default ([doc](docs/sysctl.md)) |
 | Pi 5 chip power cycle | `hw.cywfm.pi5_wl_on` | switches the chip's power line at load so that it starts cold ([doc](docs/pi5.md)) |
 | Error recovery | `hw.cywfm.recover` | restarts the chip by itself after a fatal fault; 0, the default, takes the interface down with one log line ([doc](docs/error-recovery.md), [tunable](docs/sysctl.md)) |
 
@@ -161,7 +164,7 @@ Known limits, untested features and what is not implemented: [docs/limits.md](do
 - Installation: [docs/install-card.md](docs/install-card.md).
 - Boards and runs: [docs/boards.md](docs/boards.md), [docs/hardware.md](docs/hardware.md), [docs/test-matrix.md](docs/test-matrix.md), [docs/pi5.md](docs/pi5.md).
 - Tunables and counters: [docs/sysctl.md](docs/sysctl.md).
-- Design: [docs/background.md](docs/background.md), [docs/net80211-design.md](docs/net80211-design.md), [docs/kernel-stacks.md](docs/kernel-stacks.md), [docs/error-recovery.md](docs/error-recovery.md).
+- Design: [docs/background.md](docs/background.md), [docs/net80211-design.md](docs/net80211-design.md), [docs/kernel-stacks.md](docs/kernel-stacks.md), [docs/error-recovery.md](docs/error-recovery.md), [docs/vap-teardown-and-scan-design.md](docs/vap-teardown-and-scan-design.md), [docs/teardown-and-scan-findings.md](docs/teardown-and-scan-findings.md).
 - Access point mode: [docs/hostap-net80211.md](docs/hostap-net80211.md), [docs/hostap-firmware.md](docs/hostap-firmware.md), [docs/hostap-test-plan.md](docs/hostap-test-plan.md), [docs/multi-vap.md](docs/multi-vap.md).
 - Bus and power: [docs/board-defaults.md](docs/board-defaults.md), [docs/bus-high-speed.md](docs/bus-high-speed.md), [docs/glom.md](docs/glom.md), [docs/card-interrupt.md](docs/card-interrupt.md), [docs/bus-sleep.md](docs/bus-sleep.md), [docs/fw-offloads.md](docs/fw-offloads.md).
 - Limits: [docs/limits.md](docs/limits.md).
