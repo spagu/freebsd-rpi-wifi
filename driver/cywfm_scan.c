@@ -110,16 +110,7 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_seq_bursts, CTLFLAG_RD,
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_seq_burst_probes, CTLFLAG_RD,
     &cywfmScanBurstProbes, 0, "Probe requests the last burst asked for");
 
-/* The current scan is the probe burst's. */
-static bool
-cywfmScanIsBurst(struct cywfmSoftc *sc)
-{
-
-	return (atomic_load_acq_int(&cywfmScanBurstId) == sc->scanSyncId &&
-	    sc->scanSyncId != 0);
-}
-
-/* The scan number owner is the burst's. */
+/* The scan number owner is the probe burst's (0 is no scan). */
 static bool
 cywfmScanIsBurstId(u_int owner)
 {
@@ -179,6 +170,12 @@ cywfmScanStart(struct ieee80211com *ic __unused)
 	/* The request goes out from the first ic_scan_curchan. */
 }
 
+/*
+ * Single task thread: this and cywfmScanBurstRun() both run in
+ * net80211's scan/state taskqueue thread, one after the other, so
+ * sc->scanSyncId and sc->scanResults have one writer; the flag's
+ * cmpset only settles the race with the event task and the timeout.
+ */
 static void
 cywfmScanCurchan(struct ieee80211_scan_state *ss,
     unsigned long maxdwell __unused)
@@ -187,9 +184,11 @@ cywfmScanCurchan(struct ieee80211_scan_state *ss,
 	uint8_t params[CYWFM_ESCAN_PARAMS_LEN];
 	struct cywfmEventScanReq req;
 	size_t len;
+	u_int id;
 	int error;
 
-	if (atomic_cmpset_int(&sc->scanBusy, 0, sc->scanSyncId + 1) == 0)
+	id = sc->scanSyncId + 1;
+	if (atomic_cmpset_int(&sc->scanBusy, 0, id) == 0)
 		return;			/* this scan was sent already */
 	memset(&req, 0, sizeof(req));
 	if (ss->ss_nssid > 0) {
@@ -207,9 +206,10 @@ cywfmScanCurchan(struct ieee80211_scan_state *ss,
 	if (error == 0)
 		error = cywfmVarSet(sc, "escan", params, len);
 	if (error != 0) {
-		atomic_store_rel_int(&sc->scanBusy, 0);
-		printf("cywfm: scan %u not started: errno %d\n",
-		    sc->scanSyncId, error);
+		/* Ended already by the timeout or an abort: it did the rest. */
+		if (atomic_cmpset_int(&sc->scanBusy, id, 0) == 0)
+			return;
+		printf("cywfm: scan %u not started: errno %d\n", id, error);
 		ieee80211_scan_done(ss->ss_vap);
 		return;
 	}
@@ -338,7 +338,7 @@ cywfmScanEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev,
 		return;
 	} else if (ev->status == CYWFM_E_STATUS_PARTIAL) {
 		/* The burst's results are not net80211's. */
-		if (count == 1 && !cywfmScanIsBurst(sc))
+		if (count == 1 && !cywfmScanIsBurstId(sc->scanSyncId))
 			cywfmScanAdd(sc, data, &bss);
 		return;
 	}
@@ -396,10 +396,23 @@ cywfmScanBurstRun(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
 	enum cywfmWlBurst step;
 	sbintime_t start;
 	size_t len;
+	u_int id, marker;
 	int error;
 
-	if (atomic_cmpset_int(&sc->scanBusy, 0, sc->scanSyncId + 1) == 0)
+	/*
+	 * The marker goes out before the flag is taken, so that no end
+	 * event of this scan can find the flag with a marker not yet set;
+	 * a refused flag puts the old marker back (the next scan number is
+	 * this one).
+	 */
+	id = sc->scanSyncId + 1;
+	marker = atomic_load_acq_int(&cywfmScanBurstId);
+	atomic_store_rel_int(&cywfmScanBurstEnded, 0);
+	atomic_store_rel_int(&cywfmScanBurstId, id);
+	if (atomic_cmpset_int(&sc->scanBusy, 0, id) == 0) {
+		atomic_store_rel_int(&cywfmScanBurstId, marker);
 		return (CYWFM_WL_BURST_SCAN_BUSY);
+	}
 	memset(&req, 0, sizeof(req));
 	req.ssid = join->ssid;
 	req.ssidLen = join->ssidLen;
@@ -407,8 +420,6 @@ cywfmScanBurstRun(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
 	req.nprobes = plan->probes;
 	req.activeMs = plan->activeMs;
 	sc->scanSyncId++;
-	atomic_store_rel_int(&cywfmScanBurstEnded, 0);
-	atomic_store_rel_int(&cywfmScanBurstId, sc->scanSyncId);
 	error = cywfmEventEscanParams(params, sizeof(params),
 	    (uint16_t)sc->scanSyncId, &req, &len) == CYWFM_EVENT_OK ? 0 :
 	    EINVAL;

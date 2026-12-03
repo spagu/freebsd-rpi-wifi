@@ -196,6 +196,7 @@ testOwner(void)
 	CHECK(!cywfmWlScanOwns(0, false, 0));
 	CHECK(cywfmWlScanOwns(7, true, 7));
 	CHECK(!cywfmWlScanOwns(7, true, 6));
+	CHECK(cywfmWlScanOwns(0x10000, true, 0));	/* wrapped to 0 */
 	CHECK(cywfmWlScanOwns(0x10007, true, 7));	/* low 16 bits */
 	CHECK(!cywfmWlScanOwns(0x10007, true, 0x1));
 	CHECK(cywfmWlScanOwns(7, false, 0));	/* unreadable: the running one */
