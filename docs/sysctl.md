@@ -451,10 +451,10 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Poll and frames | `polling`, `polls`, `poll_us`, `rx_control`, `rx_event`, `rx_data`, `rx_glom`, `rx_other`, `rx_errors`, `rx_bad_seq`, `rx_seq_early`, `rx_seq_lost`, `rx_seq_back`, `rx_seq_shared`, `rx_seq_overflow`, `tx_frames`, `tx_waits`, `ctl_rtt_us`, `mailbox` |
 | Commands | `ctl_calls`, `ctl_timeouts`, `ctl_fw_errors`, `ctl_dropped`, `ctl_if_mismatch` |
 | Events | `ev_frames`, `ev_bad`, `ev_dropped`, `ev_handled` |
-| Scan | `scans`, `scan_results`, `scan_refused`, `scan_stale`, `scan_busy` |
+| Scan | `scans`, `scan_results`, `scan_refused`, `scan_stale`, `scan_busy`, `scan_join_cancels` |
 | Link (state `RUN`, 0 when not read) | `link_rssi`, `link_noise` (dBm), `link_rate` (500 kbit/s units), `link_chan` (primary channel), `link_txpower` |
 | Data path | `tx_packets`, `tx_bytes`, `rx_packets`, `rx_bytes`, `tx_queued`, `tx_queue_peak` (at most 128), `fc_mask`, `flow_stops`, `flow_starts`, `fc_stalls` |
-| Drops | `tx_drop.down`, `.short`, `.long`, `.queue_full`, `.bus`, `.flush`, `.port`; `rx_drop.header`, `.short`, `.long`, `.event`, `.no_mbuf`, `.down`, `.port`, `.no_node`, `.no_if`, `.monitor` |
+| Drops | `tx_drop.down`, `.short`, `.long`, `.queue_full`, `.queue_full_credit`, `.queue_full_flow`, `.queue_full_round`, `.bus`, `.flush`, `.port`; `rx_drop.header`, `.short`, `.long`, `.event`, `.no_mbuf`, `.down`, `.port`, `.no_node`, `.no_if`, `.monitor` |
 | Second interface (never run) | `iface_ver`, `iface_ifidx`, `iface_bsscfg` |
 | Second interface, access point (never run) | `ap2_follows`, `ap2_restores` |
 | Access point (run on the Zero 2 W) | `ap_running`, `ap_gen`, `ap_channel`, `ap_bss_starts`, `ap_bss_failed`, `ap_joins`, `ap_rejoins`, `ap_leaves`, `ap_join_bad`, `ap_kicks`, `ap_cmd_dropped`, `ap_hide_live_sent`, `ap_hide_live_failed`, `ap_up_retries` |
@@ -477,6 +477,8 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Error recovery (run on the Zero 2 W and the Pi 5) | `fault`, `restarts` |
 
 ### Notes on read-only values
+
+- Counters that start at 0: every counter in the softc starts at 0 with each start of the module, a load or a restart by the recovery (`restarts` counts those). Compare a counter with the log only within one start.
 
 - Reset: `reset_status` is the SoC reset status at load: `0x1000` after power-on, another value after a software or watchdog reset. `irq_hidden` counts status reads where the filter hid bits: each an event the stock kernel would have mishandled.
 
@@ -514,13 +516,15 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Events: `ev_dropped` counts frames dropped because the queue was full. `ev_bad` counts refused event frames; the log line of a refused event frame is printed at most 8 times per load, without limit with `debug` 1, and the counter keeps counting.
 
-- Scan, `scans`: `scans` counts escan requests sent to the firmware, one per `ic_scan_curchan` that finds no scan running (`driver/cywfm_scan.c`, `cywfmScanCurchan()`, read in source), not scans a user asked for. It rises by +4 or +5 per `ifconfig up scan` (measured).
+- Scan, `scans`: "Scan numbers taken: escan requests made, refused ones and probe bursts included" (`sysctl -d`). It counts escan requests, one per `ic_scan_curchan` that finds no scan running (`driver/cywfm_scan.c`, `cywfmScanCurchan()`, read in source), and also the requests the firmware refused as busy and the probe bursts of `join_seq_burst`. It does not count scans a user asked for, and a scan cancelled for a join takes no number. It rises by +4 or +5 per `ifconfig up scan` (measured).
 
   One net80211 scan sends one request, because `ieee80211_scan_done()` sets `ss_next = ss_last` (`ieee80211_scan_sw.c`, read in source, 15.1 sources). The others are scans net80211 starts again: an automatic station scan that finds no candidate returns `0, restart scan` (`ieee80211_scan_sta.c`, `sta_pick_bss()`), and the kit waits several seconds after the first request, while one firmware scan takes about 2.5 s.
 
   That this is the cause of the +5 is read, not measured: no log counts the restarts. The module prints `scan N ended` only on an error or with `debug`. With `debug` 1 the `dmesg` ring overflows because every CMD53 is logged.
 
 - Scan, `scan_results`, `scan_stale`, `scan_busy`: `scan_results` counts networks added by the last scan. `scan_stale` counts results of an earlier scan. `scan_busy` counts scan requests the firmware refused as busy, error -16, while a join runs; they are logged and not counted in `ctl_fw_errors`.
+
+- Scan, `scan_join_cancels`: cancel requests for a net80211 scan of the joining vap, made because a firmware join ran. When a join starts, the module cancels that scan, and while the join runs no escan is sent (`driver/cywfm_scan.c`, read in source). net80211 keeps its cancel flag private, so a repeated request counts again. Measured with 0.22.13: no `scan N not started: errno 16` line in any join on the Pi 4 and the Pi 5 (30 of 30 loads each on the first-join runs), and `scan_join_cancels` stayed 0 in those runs.
 
 - Scan, `scan_refused`: Result records the module refused, not scan requests. With `hw.cywfm.debug` each one logs `scan result <bssid> refused:` and the stage (compiled, not run).
 
@@ -533,6 +537,10 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 - Link: `link_txpower` is the firmware cap from `qtxpower` in half dBm: 63 is 31.5 dBm. `ifconfig wlan0` shows the smaller of it and the regdomain's limit.
 
 - Data path: `fc_stalls` counts re-joins started by the flow control stall guard (`fc_stall_ms`); it is 0 again at each load.
+
+- Teardown, `ioctl_refused`, `vap_delete_waits`, `vap_delete_wait_ms`: a destroy of `wlanN` waits for the ioctls in progress on that vap, with no time limit; after 5 s it logs one line `cywfm: <ifname> destroy waits for N ioctl(s) in progress` (read in source, `driver/cywfm_wlan.c`). An ioctl that arrives while the vap is being destroyed is refused with `ENXIO`. `ioctl_refused` counts those ioctls, `vap_delete_waits` the destroys that found at least one ioctl in progress, and `vap_delete_wait_ms` is the longest such wait in ms. Measured with `tools/teardown-race-test.sh`, 20 loads in each of its three modes on each board (R: processes killed, `down` and `destroy` at once; W: processes waited for first; S: reader loops of `ifconfig` and `wpa_cli` running during the destroy): every destroy returned 0 (60 of 60 per board), with no hang and no panic. `vap_delete_waits` rose only in mode S: 14 of 20 on the Zero 2 W, 15 of 20 on the Pi 4 and 8 of 20 on the Pi 5, with the longest wait 69, 30 and 67 ms.
+
+- Drops, `tx_drop.queue_full_credit`, `.queue_full_flow`, `.queue_full_round`: the drops of `queue_full` by cause, which add up to it (`driver/cywfm_ifnet.c`, read in source). `credit`: the credit window was shut. `flow`: flow control held the priority. `round`: the gate was open and the poll thread was not round yet. A TCP run to the Pi 4 at 5 GHz showed 0 in all three (measured).
 
 - Drops: `tx_drop.flush`: queued when the station left `RUN`. `tx_drop.port`: access point, a frame other than EAPOL to a station not authorised.
 
@@ -641,7 +649,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W, the Pi 4 and the Pi 5 (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart); the devctl notifications were captured on the Pi 5 for two injected faults (`RESTARTED` with `class=trap`, `DOWN` with `class=bus`). The decision and the text are host-tested. A real trap and its trap record have run on the Pi 4, not on the Pi 5; the real `bus`, `frames` and `stall` faults have been seen on no board. Design: [error-recovery.md](error-recovery.md).
 
-- Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode. It is read only and root only (`priv_check(PRIV_DRIVER)`), and it carries `CTLFLAG_SKIP` (read in source), which keeps it out of the `sysctl -a` listing (measured on the boards: 0 lines): name it to read it. Whether `sysctl hw.cywfm` also leaves it out is not settled: the board runs disagree, so the check counts only a line that starts with `hw.cywfm.btc_mode:`. Each read sends one command to the firmware, so the value is the current one and not the one at load. It is -1 when the firmware did not answer or no poll thread runs, and the read fails with `ENXIO` when the module is not up. The module writes no coexistence setting ([bt-coex.md](bt-coex.md)). The value is read on each call because one load on the Pi 4 showed the sysctl at 0 while the firmware variable read 1. Read in source (`driver/cywfm_btc.c`), compiled, not run on a board.
+- Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode, read from the firmware at each call. It is read only and root only (`priv_check(PRIV_DRIVER)`), and it carries `CTLFLAG_SKIP` (read in source), which keeps it out of the `sysctl -a` listing (measured on the boards: 0 lines): name it to read it. Whether `sysctl hw.cywfm` also leaves it out is not settled: the board runs disagree, so the check counts only a line that starts with `hw.cywfm.btc_mode:`. Each read sends one command to the firmware, so the value is the current one and not the one at load. It is -1 when the firmware did not answer or no poll thread runs, and the read fails with `ENXIO` when the module is not up. The module writes no coexistence setting ([bt-coex.md](bt-coex.md)). Nothing is cached. The firmware answers 0 after the load and 1 later: measured, 3 of 3 loads on each board, the first 1 comes after `ifconfig wlan0 create` on the Zero 2 W and after the country is set (`country GB`) on the Pi 4 and the Pi 5. The line logged at load is the value before any interface exists. Read in source (`driver/cywfm_btc.c`); the per-call read and the values are measured as above.
 
 ## Logging
 

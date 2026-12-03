@@ -754,6 +754,17 @@ dBm, dBm, units of 500 kbit/s, and the primary channel.
 Data path counters.
 .It Va hw.cywfm.tx_drop.* , hw.cywfm.rx_drop.*
 Why frames were dropped.
+.Va hw.cywfm.tx_drop.queue_full_credit ,
+.Va hw.cywfm.tx_drop.queue_full_flow
+and
+.Va hw.cywfm.tx_drop.queue_full_round
+split
+.Va hw.cywfm.tx_drop.queue_full
+by cause and add up to it:
+the credit window was shut,
+flow control held the priority,
+or the gate was open and the poll thread was not round yet.
+A TCP run to the Pi 4 at 5 GHz showed 0 in all three (measured).
 .Va hw.cywfm.rx_drop.monitor
 counts 802.3 payloads that a monitor interface dropped instead of passing
 them on as Ethernet input.
@@ -769,7 +780,9 @@ and the scan requests the firmware refused as busy; the latter are not
 counted in
 .Va hw.cywfm.ctl_fw_errors .
 .Va hw.cywfm.scans
-counts scan requests sent to the firmware, not scans a user asked for:
+counts scan numbers taken: escan requests made, refused ones and probe bursts
+included.
+It does not count scans a user asked for:
 net80211 starts a station scan again while it finds no network to join, and
 one
 .Xr ifconfig 8
@@ -779,6 +792,36 @@ The module logs
 .Dq scan N ended
 only on an error or with
 .Va debug .
+.It Va hw.cywfm.scan_join_cancels
+Cancel requests for a net80211 scan of the joining vap, made because a
+firmware join ran.
+When a join starts, the module cancels that scan, and while the join runs no
+escan is sent.
+The scan of a cancelled request takes no number in
+.Va hw.cywfm.scans .
+Measured: no
+.Dq scan N not started: errno 16
+line in any join of 30 loads on the Pi 4 and on the Pi 5.
+.It Va hw.cywfm.ioctl_refused , hw.cywfm.vap_delete_waits , hw.cywfm.vap_delete_wait_ms
+Destroying a
+.Li wlanN
+interface waits for the ioctls in progress on its vap, with no time limit,
+and logs one line after 5 s.
+An ioctl that arrives while the vap is being destroyed is refused with
+.Er ENXIO .
+.Va hw.cywfm.ioctl_refused
+counts those ioctls,
+.Va hw.cywfm.vap_delete_waits
+the destroys that found at least one ioctl in progress, and
+.Va hw.cywfm.vap_delete_wait_ms
+the longest such wait in milliseconds.
+Read in the source
+.Pq Pa driver/cywfm_wlan.c .
+Measured over 60 destroys on each of the Zero 2 W, the Pi 4 and the Pi 5:
+all returned 0, and the longest wait was 69, 30 and 67 ms.
+.Pp
+Every counter of the driver state starts at 0 with each start of the module,
+a load or a restart by the recovery.
 .El
 .Pp
 Diagnostic variables:
@@ -836,6 +879,8 @@ placeholder and the line of 400 to 500 bytes did not fit the buffer sized
 from it (read in the source, not run on a board).
 .It Va hw.cywfm.btc_mode
 The Bluetooth coexistence mode the firmware holds.
+The firmware answers 0 after the load and 1 later; the line logged at load
+is the value before any interface exists.
 Read only, and only for root
 .Pq Fn priv_check PRIV_DRIVER .
 It carries
@@ -843,18 +888,20 @@ It carries
 and is not listed by
 .Nm sysctl Fl a :
 name it to read it.
-Each read sends one command to the firmware, so the value is the current
-one and not the one at load.
+Each read sends one command to the firmware and nothing is cached, so the
+value is the current one and not the one at load.
 It is -1 when the firmware did not answer or no poll thread runs, and the
 read fails with
 .Er ENXIO
 when the module is not up.
 The module writes no coexistence setting.
-One load on the Pi 4 showed this variable at 0 while the firmware variable
-read 1, which is why it is read at each call.
+Measured, 3 of 3 loads on each board: the first 1 comes after
+.Ic ifconfig wlan0 create
+on the Zero 2 W, and after the country is set
+.Pq Ic country GB
+on the Pi 4 and the Pi 5.
 Read in the source
-.Pq Pa driver/cywfm_btc.c ,
-compiled, not run on a board.
+.Pq Pa driver/cywfm_btc.c .
 .It Va hw.cywfm.pi5_wl_on_state
 What
 .Va pi5_wl_on

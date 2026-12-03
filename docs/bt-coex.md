@@ -1,6 +1,6 @@
-# The firmware's coexistence mode, read at load
+# The firmware's coexistence mode
 
-The Wi-Fi firmware has a setting for sharing the antenna with the Bluetooth radio of the same chip, `btc_mode`. The module reads it once at load and reports it. It writes no coexistence setting. The read runs on all three boards (section 3).
+The Wi-Fi firmware has a setting for sharing the antenna with the Bluetooth radio of the same chip, `btc_mode`. The module reads it at load and logs it, and `hw.cywfm.btc_mode` reads it again from the firmware at every call. It writes no coexistence setting. The read runs on all three boards (section 3).
 
 | Mark | Meaning |
 | --- | --- |
@@ -9,7 +9,7 @@ The Wi-Fi firmware has a setting for sharing the antenna with the Bluetooth radi
 
 ## 1. What the module does
 
-- Read-only report at load. In the stage `settings` the module reads `btc_mode` once and logs it (`cywfm: btc_mode = 1 (...)`); `hw.cywfm.btc_mode` (read only, integer) shows the value, or -1 if the firmware did not answer. A failed read is logged and never stops the load. Code: `driver/cywfm_btc.c`, one call from `cywfmFwSettings()` in `driver/cywfm_fwinit.c`.
+- Read-only report. In the stage `settings` the module reads `btc_mode` once and logs it (`cywfm: btc_mode = N (...)`). `hw.cywfm.btc_mode` (read only, integer) asks the firmware at every read and caches nothing; it shows -1 if the firmware did not answer. A failed read is logged and never stops the load. Code: `driver/cywfm_btc.c`, one call from `cywfmFwSettings()` in `driver/cywfm_fwinit.c`.
 - No write. The firmware keeps the value of the NVRAM file.
 - The other coexistence variables are readable by hand with `hw.cywfm.fw_get` ([sysctl.md](sysctl.md)): `btc_flags`, and a `btc_params` register with its number as input, e.g. `btc_params+08000000` for register 8.
 
@@ -41,14 +41,14 @@ The block of the last three entries is headed "Improved Bluetooth coexistence pa
 
 Read only. The module is loaded; no `wlan0` is needed.
 
-1. **[U]** The firmware answers `btc_mode` with the NVRAM value 1 on every board. Probe: `dmesg | grep btc_mode` after a load, then `sysctl hw.cywfm.btc_mode`; expected 1 on the Pi 4, Pi 5 and Zero 2 W. **[R]** Measured, the answer is 0, not 1: on the Pi 4, the Pi 5 and the Zero 2 W, every read gives 0, while the NVRAM files give 1 (`firmware/brcm/brcmfmac43455-sdio.txt`, lines 17 and 95, read in the source). Why the firmware reports 0 is not known: the value may be set after the NVRAM is read, or the variable may mean something other than the NVRAM entry **[U]**. A later read on the Pi 4 points at the time of the read: in one load of `0.22.11-t88`, with `wlan0` created and down, `sysctl hw.cywfm.fw_get=btc_mode/x` answered 1 while `hw.cywfm.btc_mode` still showed the 0 read at load **[R]**. A write of 0 and of 1 through `fw_get` read back as written and survived `wlan0 up`. Whether the firmware holds 0 at the moment of the module's read is not checked **[U]**.
+1. **[R]** The firmware answers `btc_mode` 0 after the load and 1 later, as the NVRAM files give (`firmware/brcm/brcmfmac43455-sdio.txt`, lines 17 and 95, read in the source). Measured, 3 of 3 loads on each board: the load line and the first reads show 0. On the Zero 2 W the first 1 comes after `ifconfig wlan0 create`; on the Pi 4 and the Pi 5 it comes after the country is set (`ifconfig wlan0 country GB`). Probe: `dmesg | grep btc_mode` after a load, then `sysctl hw.cywfm.btc_mode` at each step (load, create, country, up). A write of 0 and of 1 through `fw_get` read back as written and survived `wlan0 up` (measured, Pi 4). Which command moves the value is not known **[U]**.
 2. **[U]** The NVRAM's `btc_params` reached the firmware. Probe: `sysctl hw.cywfm.fw_get=btc_params+08000000; sysctl hw.cywfm.fw_get` (the answer goes to the log in hex; expected first word `0x4e20`, bytes `20 4e 00 00`), the same with `01000000` (`0x7530`) and, on the Pi 4 only, `32000000` for register 50 (`0x972c`). Also `fw_get=btc_flags`. Errno 45 means the firmware does not know the name.
 
 ## 4. Hypotheses for the flow control stall on the Pi 4
 
 None of these is tested. The stall is described in [net80211-design.md](net80211-design.md) (flow control stall) and in [boards.md](boards.md); no cause was found in the module.
 
-1. **[U]** `btc_mode` reads 0 where the NVRAM file gives 1, so the firmware may run without the coexistence mode the file asks for, and the stall at 2.4 GHz may follow from that. The stalls on record were all on channel 11 and none at 5 GHz, which fits a 2.4 GHz cause but does not show one.
+1. **[U]** `btc_mode` reads 0 until the first interface is set up, so the firmware may run without the coexistence mode the file asks for during that time. Whether the stall at 2.4 GHz follows from that is open, since the value reads 1 once the country is set. The stalls on record were all on channel 11 and none at 5 GHz, which fits a 2.4 GHz cause but does not show one.
 2. **[U]** `obss_coex` is not set: it is not in the NVRAM file and no code of the module sends it (read in the source).
 3. **[U]** `bcn_timeout` is not set: only the diagnostic tunable `init_set` (bit 8, off by default, `driver/cywfm_joindiag.c`) sends it, so the firmware keeps its own value, and the chip may lose its access point without a host event.
 
