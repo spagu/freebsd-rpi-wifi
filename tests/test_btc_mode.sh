@@ -128,6 +128,11 @@ run 1
 same "in the listing: exit status 1" "$?" 1
 has "in the listing: named" "$LOG" "listing fail: in sysctl hw.cywfm 1 line(s), in sysctl -a 0 line(s)"
 reset
+echo "hw.cywfm.fw_get: btc_mode: 4 bytes, word 0x1, text \"\"" > "$S/sysctl.list"
+run 1
+same "fw_get line in the listing is not the OID: exit status 0" "$?" 0
+has "fw_get line in the listing is not the OID: passes" "$LOG" "listing pass: not in sysctl hw.cywfm (0 lines)"
+reset
 echo "hw.cywfm.btc_mode: 1" > "$S/sysctl.all"
 run 1
 same "in sysctl -a: exit status 1" "$?" 1

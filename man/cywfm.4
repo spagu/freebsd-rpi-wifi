@@ -838,9 +838,9 @@ from it (read in the source, not run on a board).
 The Bluetooth coexistence mode the firmware holds.
 Read only, and only for root
 .Pq Fn priv_check PRIV_DRIVER .
-It is not listed by
-.Nm sysctl Va hw.cywfm
-or
+It carries
+.Dv CTLFLAG_SKIP
+and is not listed by
 .Nm sysctl Fl a :
 name it to read it.
 Each read sends one command to the firmware, so the value is the current

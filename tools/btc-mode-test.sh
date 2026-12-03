@@ -190,8 +190,10 @@ fullChecks() {
 	else
 		check probe fail "$reads size probes, ctl_calls +$d (expected +0)"
 	fi
-	inList=$(sysctl hw.cywfm 2>/dev/null | grep -c 'btc_mode')
-	inAll=$(sysctl -a 2>/dev/null | grep -c 'hw\.cywfm\.btc_mode')
+	# Anchored: the fw_get line ("hw.cywfm.fw_get: btc_mode: ...") left by
+	# the equal check names btc_mode too and is not the OID.
+	inList=$(sysctl hw.cywfm 2>/dev/null | grep -c '^hw\.cywfm\.btc_mode:')
+	inAll=$(sysctl -a 2>/dev/null | grep -c '^hw\.cywfm\.btc_mode:')
 	if [ "$inList" -eq 0 ] && [ "$inAll" -eq 0 ]; then
 		check listing pass "not in sysctl hw.cywfm (0 lines), not in sysctl -a (0 lines)"
 	else
