@@ -34,6 +34,8 @@
  * the scan whose number it holds: an end event of another scan
  * (cywfmWlScanOwns()) or the timeout armed for another scan
  * (cywfmScanTimeoutId, cywfmWlScanTimeoutOwns()) leaves it alone.
+ * The 32-bit scan number would reach 0 only after 2^32 scans; that wrap
+ * is not handled.
  *
  * The probe burst (hw.cywfm.join_seq_burst, cywfm_wlburst.h) is a scan
  * of the driver's own, not net80211's: cywfmScanBurst(), called by the
@@ -206,7 +208,10 @@ cywfmScanCurchan(struct ieee80211_scan_state *ss,
 	if (error == 0)
 		error = cywfmVarSet(sc, "escan", params, len);
 	if (error != 0) {
-		/* Ended already by the timeout or an abort: it did the rest. */
+		/*
+		 * Ended already by the event task (an unreadable end event
+		 * for this scan): it called ieee80211_scan_done().
+		 */
 		if (atomic_cmpset_int(&sc->scanBusy, id, 0) == 0)
 			return;
 		printf("cywfm: scan %u not started: errno %d\n", id, error);
@@ -409,7 +414,7 @@ cywfmScanBurstRun(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
 	marker = atomic_load_acq_int(&cywfmScanBurstId);
 	atomic_store_rel_int(&cywfmScanBurstEnded, 0);
 	atomic_store_rel_int(&cywfmScanBurstId, id);
-	if (atomic_cmpset_int(&sc->scanBusy, 0, id) == 0) {
+	if (atomic_cmpset_rel_int(&sc->scanBusy, 0, id) == 0) {
 		atomic_store_rel_int(&cywfmScanBurstId, marker);
 		return (CYWFM_WL_BURST_SCAN_BUSY);
 	}
