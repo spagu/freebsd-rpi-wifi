@@ -1,6 +1,6 @@
 # Vap teardown, scans during a join, transmit drops and btc_mode: board test plan
 
-Steps for the board runs of [vap-teardown-and-scan-design.md](vap-teardown-and-scan-design.md) (sections 9 and 10), against the requirements FR-1 to FR-13 and NFR-1 to NFR-4 of [teardown-and-scan-findings.md](teardown-and-scan-findings.md) (section 6). No step has run on a board. The scripts are host-tested with stub commands (`tests/test_teardown_race.sh`, `test_first_join_delay.sh`, `test_join_summary.sh`, `test_join_count.sh`, `test_btc_mode.sh`, `test_tcp_throughput.sh`), which checks how the scripts run, count and mask, and says nothing about the kernel or the radio.
+Steps for the board runs of [vap-teardown-and-scan-design.md](vap-teardown-and-scan-design.md) (sections 9 and 10), against the requirements FR-1 to FR-13 and NFR-1 to NFR-4 of [teardown-and-scan-findings.md](teardown-and-scan-findings.md) (section 6). Steps 1, 2, 4, 6 and 7 ran on the boards listed for them (results in [boards.md](boards.md#pi-4-teardown-join-scans-and-tcp-02213-t90)); step 3 did not run. The scripts are host-tested with stub commands (`tests/test_teardown_race.sh`, `test_first_join_delay.sh`, `test_join_summary.sh`, `test_join_count.sh`, `test_btc_mode.sh`, `test_tcp_throughput.sh`), which checks how the scripts run, count and mask, and says nothing about the kernel or the radio.
 
 ## 1. Boards and consent
 
