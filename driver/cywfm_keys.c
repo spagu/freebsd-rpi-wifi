@@ -335,31 +335,40 @@ cywfmKeyApMlme(const struct ieee80211req *ireq)
  * it may sleep: after a `country` request it waits for the country task
  * (cywfm_country.c), so the request returns to userland with net80211's channel
  * table in its final form.  The ifioctl reference holds the ifnet, not the vap:
- * a destroy or an unload during that wait may free the vap, so the wait comes
- * last and nothing reads the vap after it (review of the country claim).  The
- * drain uses only the country task, and data is the ioctl's own copy.
+ * a destroy or an unload during the call may free the vap.  The whole call
+ * therefore runs inside the gate of cywfm_wlgate.c: cywfmWlIoEnter() comes
+ * first and refuses with ENXIO once the destroy has closed the gate, without
+ * reading the vap; cywfmWlVapDelete() waits until cywfmWlIoExit(), the last
+ * thing this function does, has run for every call in progress.  The drain
+ * uses only the country task, and data is the ioctl's own copy.
  */
 static int
 cywfmKeysIoctl(if_t ifp, u_long cmd, caddr_t data)
 {
-	struct ieee80211vap *vap = if_getsoftc(ifp);
+	struct ieee80211vap *vap;
 	struct ieee80211req *ireq = (struct ieee80211req *)data;
 	bool hostap;
-	int error;
+	int error, slot;
 
+	slot = cywfmWlIoEnter(ifp);
+	if (slot < 0)
+		return (ENXIO);
+	vap = if_getsoftc(ifp);
 	hostap = vap->iv_opmode == IEEE80211_M_HOSTAP;
 	/* The IGTK of 802.11w: wpa_supplicant's, station vaps only. */
 	if (cmd == SIOCS80211 && cywfmMfp != 0 &&
 	    vap->iv_opmode == IEEE80211_M_STA && cywfmKeyIgtkRequest(vap,
 	    ireq, &error))
-		return (error);
+		goto out;
 	error = ieee80211_ioctl(ifp, cmd, data);
 	if (cmd != SIOCS80211)
-		return (error);
+		goto out;
 	if (error == 0 && hostap)
 		cywfmKeyApMlme(ireq);
 	if (ireq->i_type == IEEE80211_IOC_REGDOMAIN)
-		cywfmCountryDrain();	/* sleeps: the vap is not used after */
+		cywfmCountryDrain();	/* sleeps; the gate holds the vap */
+out:
+	cywfmWlIoExit(slot);
 	return (error);
 }
 

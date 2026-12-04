@@ -119,6 +119,23 @@ cywfmDataGate(uint8_t txSeq, uint8_t window, uint8_t fcMask, uint8_t prio)
 }
 
 /*
+ * The class of a drop for a full queue: flow control holds the priority
+ * (checked first), else the credit window is shut, else the gate is open
+ * and the poll thread has not come round yet.
+ */
+enum cywfmTxFullWhy
+cywfmDataFullWhy(uint8_t txSeq, uint8_t txWindow, uint8_t fcMask,
+    uint8_t prio)
+{
+
+	if ((fcMask & (1u << cywfmDataPrec(prio))) != 0)
+		return (CYWFM_TXFULL_FLOW);
+	if (!cywfmSdpcmCanSend(txSeq, txWindow))
+		return (CYWFM_TXFULL_CREDIT);
+	return (CYWFM_TXFULL_ROUND);
+}
+
+/*
  * Ticks the poll thread may sleep before its next round; 0: none.
  *
  * rxMore: the receive drain stopped at its bound.  txPending: a packet

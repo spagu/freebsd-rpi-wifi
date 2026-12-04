@@ -76,6 +76,8 @@
 #define	CYWFM_EAPOL_KI_SECURE	0x0200
 #define	CYWFM_MBOX_FC		0x00000004u	/* mailbox: new flow mask */
 #define	CYWFM_MBOX_FC_SHIFT	24
+/* The priority the driver sends every packet at: best effort. */
+#define	CYWFM_DATA_PRIO		0
 
 enum cywfmDataResult {
 	CYWFM_DATA_OK = 0,
@@ -124,6 +126,18 @@ enum cywfmRxDrop {
 	CYWFM_RXD_NUM
 };
 
+/*
+ * Why the transmit queue is full when a packet is dropped
+ * (cywfmDataFullWhy()): the head packet waits for flow control, for a
+ * credit, or for the poll thread to come round.
+ */
+enum cywfmTxFullWhy {
+	CYWFM_TXFULL_FLOW = 0,
+	CYWFM_TXFULL_CREDIT,
+	CYWFM_TXFULL_ROUND,
+	CYWFM_TXFULL_NUM
+};
+
 /* Counters of the data path. */
 struct cywfmDataStats {
 	uint64_t	txPackets;	/* given to the chip */
@@ -133,6 +147,7 @@ struct cywfmDataStats {
 	unsigned int	txQueued;	/* in the transmit queue now */
 	unsigned int	txQueuePeak;
 	unsigned int	txDrop[CYWFM_TXD_NUM];
+	unsigned int	txFullWhy[CYWFM_TXFULL_NUM];	/* of txDrop QFULL */
 	unsigned int	rxDrop[CYWFM_RXD_NUM];
 	unsigned int	flowStops;	/* the firmware stopped the data fifo */
 	unsigned int	flowStarts;
@@ -148,6 +163,8 @@ enum cywfmDataResult cywfmDataRxPacket(const uint8_t *buf, size_t len,
 uint8_t	cywfmDataPrec(uint8_t prio);
 bool	cywfmDataGate(uint8_t txSeq, uint8_t window, uint8_t fcMask,
 	    uint8_t prio);
+enum cywfmTxFullWhy cywfmDataFullWhy(uint8_t txSeq, uint8_t txWindow,
+	    uint8_t fcMask, uint8_t prio);
 int	cywfmDataPollWait(bool rxMore, bool txPending, bool gateOpen,
 	    bool flowStopped, int idleTicks, int busyTicks);
 int	cywfmDataFlow(struct cywfmDataStats *st, uint8_t oldMask,

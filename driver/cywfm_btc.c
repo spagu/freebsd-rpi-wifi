@@ -5,11 +5,12 @@
  */
 
 /*
- * cywfm: the firmware's Bluetooth coexistence mode, read once at load
- * (docs/bt-coex.md).  Read only: the module writes no coexistence
- * setting.  The value is the one the NVRAM file gave the firmware
- * ("btc_mode"); hw.cywfm.btc_mode shows it, or -1 when the firmware
- * did not answer.  A failed read never stops the load.
+ * cywfm: the firmware's Bluetooth coexistence mode (docs/bt-coex.md).
+ * Read only: the module writes no coexistence setting.  It is read and
+ * logged once at load; hw.cywfm.btc_mode asks the firmware again at each
+ * read, because the value at load is not always the one the firmware
+ * holds later.  -1 when the firmware did not answer.  A failed read
+ * never stops the load.
  */
 
 #include <sys/param.h>
@@ -19,32 +20,76 @@
 #include <sys/limits.h>
 #include <sys/lock.h>
 #include <sys/mutex.h>
+#include <sys/priv.h>
 #include <sys/sysctl.h>
 
 #include "cywfm_var.h"
 
-static int cywfmBtcMode = -1;
-
-SYSCTL_DECL(_hw_cywfm);
-SYSCTL_INT(_hw_cywfm, OID_AUTO, btc_mode, CTLFLAG_RD, &cywfmBtcMode, 0,
-    "Bluetooth coexistence mode the firmware reported at load "
-    "(btc_mode from the NVRAM file), -1 if not read");
-
-/* Read "btc_mode" from the firmware and keep it for the sysctl. */
-void
-cywfmBtcRead(struct cywfmSoftc *sc)
+/*
+ * Ask the firmware for "btc_mode"; the value, or -1 when it did not
+ * answer.  No lock held, may sleep.  When no poll thread runs (a partial
+ * start, the unload) the answer is -1 without a command and without a
+ * log line: that is the expected state, not a failure.
+ */
+static int
+cywfmBtcGet(struct cywfmSoftc *sc, int *value)
 {
 	uint32_t mode;
 	int error;
 
-	cywfmBtcMode = -1;
+	*value = -1;
+	if (!cywfmCtlReady(sc))
+		return (ENXIO);
 	error = cywfmVarGetInt(sc, "btc_mode", &mode);
+	if (error == 0)
+		*value = (int)MIN(mode, (uint32_t)INT_MAX);
+	return (error);
+}
+
+/*
+ * The firmware's value at the time of the read.  Root only: each read
+ * sends a command and queues on the control path.  The size probe is
+ * answered with a local value, without a command.
+ */
+static int
+cywfmSysctlBtcMode(SYSCTL_HANDLER_ARGS)
+{
+	int error, value;
+
+	error = priv_check(req->td, PRIV_DRIVER);
+	if (error != 0)
+		return (error);
+	value = -1;
+	if (req->oldptr == NULL)
+		return (sysctl_handle_int(oidp, &value, 0, req));
+	/* No control channel lock before attach, after unload. */
+	error = cywfmLifeEnter();
+	if (error != 0)
+		return (error);
+	(void)cywfmBtcGet(&cywfmSc, &value);
+	cywfmLifeExit();
+	return (sysctl_handle_int(oidp, &value, 0, req));
+}
+
+SYSCTL_DECL(_hw_cywfm);
+SYSCTL_PROC(_hw_cywfm, OID_AUTO, btc_mode,
+    CTLTYPE_INT | CTLFLAG_RD | CTLFLAG_MPSAFE | CTLFLAG_SKIP, NULL, 0,
+    cywfmSysctlBtcMode, "I",
+    "Bluetooth coexistence mode the firmware holds, read from it at "
+    "each call, -1 if it did not answer");
+
+/* Read "btc_mode" at load and log it. */
+void
+cywfmBtcRead(struct cywfmSoftc *sc)
+{
+	int error, value;
+
+	error = cywfmBtcGet(sc, &value);
 	if (error != 0) {
 		printf("cywfm: btc_mode not read (error %d), left as the "
 		    "firmware has it\n", error);
 		return;
 	}
-	cywfmBtcMode = (int)MIN(mode, (uint32_t)INT_MAX);
-	printf("cywfm: btc_mode = %u (Bluetooth coexistence, from the "
-	    "NVRAM file; read only)\n", mode);
+	printf("cywfm: btc_mode = %d (Bluetooth coexistence, read from the "
+	    "firmware at load)\n", value);
 }

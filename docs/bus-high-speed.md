@@ -1,6 +1,6 @@
 # High-speed bus, 50 MHz
 
-Specification of the switch of the SDIO bus from default speed (4 bits, 25 MHz) to high speed (4 bits, up to 50 MHz), behind `hw.cywfm.bus_hs` (default -1, the board profile; no board's profile turns it on, so it is off unless set to 1: [board-defaults.md](board-defaults.md)). The code is compiled for the `mmcbr` bus layer and has run on the Zero 2 W, the Pi 4 and the Pi 5 (section 9). The `sdiob` layer is compiled and not run.
+Specification of the switch of the SDIO bus from default speed (4 bits, 25 MHz) to high speed (4 bits, up to 50 MHz), behind `hw.cywfm.bus_hs` (default -1, the board profile; no board's profile turns it on, so it is off unless set to 1: [board-defaults.md](board-defaults.md)). The code is compiled for the `mmcbr` bus layer and has run on the Zero 2 W, the Pi 4 and the Pi 5 (section 9); the Pi 5 runs were made on FreeBSD 15.0 and have not been repeated on 15.1. The `sdiob` layer is compiled and not run.
 
 ## Sources and marks
 
@@ -127,7 +127,7 @@ Results go into this file (marks **[U]** become **[R]**) and into [boards.md](bo
 
 ## 9. What the boards report at high speed
 
-**[R]** `mmcbr` route; FreeBSD 15.1 on the Zero 2 W and the Pi 4, 15.0 on the Pi 5. Every load with `bus_hs=1` reported `bus_hs_why` `on`, `bus_hs_set` 1, `bus_speed_reg` 1 (SHS set, no speed selected before the switch) and `bus_hs_fallbacks` 0.
+**[R]** `mmcbr` route; the Zero 2 W and the Pi 4 on FreeBSD 15.1, the Pi 5 on 15.0. Every load with `bus_hs=1` reported `bus_hs_why` `on`, `bus_hs_set` 1, `bus_speed_reg` 1 (SHS set, no speed selected before the switch) and `bus_hs_fallbacks` 0.
 
 | Board | Clock reached | Log line | Controller |
 | --- | --- | --- | --- |
@@ -140,8 +140,8 @@ Results go into this file (marks **[U]** become **[R]**) and into [boards.md](bo
 - A load at `bus_hs=0` right after one at `bus_hs=1` comes up at 25 MHz without an error (Zero 2 W and Pi 5).
 - The firmware download is shorter by about 15 to 30% (it runs in 64-byte commands, so command overhead keeps the gain below a factor of two).
 - TCP gain: at 5 GHz on the Pi 4 the faster clock is worth about a third towards and from the board. On the Zero 2 W at 2.4 GHz transmit rose by about 16% (step 0 of [glom.md](glom.md), section 4.6). At 2.4 GHz on the Pi 4 and the Pi 5 the radio limits and the settings are not separated. On the Pi 5 at 5 GHz channel 36 (current module, measured) TCP towards the board rose from a median of 46.88 to 72.21 Mbit/s (3 runs each) and from 47.44 to 71.55 (6 runs each), about half more. From the board nothing changed (-2 to -3%), and the firmware stopped the flow about twice as often (`flow_stops` 702 against 310 per run). The download with debug off took 147 to 150 ms against 216 to 217 ([boards.md](boards.md#pi-5-control-run-tcp-at-5-ghz-monitor-and-devctl-02211-t88)).
-- Current module, 20 reload cycles per setting with the network (measured): the Zero 2 W with `bus_hs=1` 20 of 20, firmware download 197.4 ms against 237.6 ms on the defaults (about 17% shorter), `rx_errors` and `ctl_timeouts` 0; TCP measured with `nc` and `dd`, from the board a median of 27.57 Mbit/s against 24.23 (every run above every default run), towards the board 23.10 against 21.52 (ranges touching), `flow_stops` per run from the board 308 to 370 against 127 to 183. The Pi 5 with `bus_hs=1` 20 of 20 at 50 MHz, `bus_hs_fallbacks` 0, `rx_errors`, `ctl_timeouts` and `flow_stops` 0; the control run with nothing set was 20 of 20 with the same counters at 0. With `card_intr=1` and `f2_block=1` also set, 20 of 20 loads on the Zero 2 W, `bus_hs_fallbacks` 0, firmware download 195 to 202 ms, from the board a median of 35.1 Mbit/s against 23.5 for the defaults ([board-defaults.md](board-defaults.md#the-three-together-on-the-zero-2-w)); other combinations were not measured.
-- No board profile turns `hw.cywfm.bus_hs` on, until 20 loads with it on the Pi 5's current module (11 ran) and the rest of section 7 are done.
+- Module of this tree, 20 reload cycles per setting with the network (measured): the Zero 2 W with `bus_hs=1` 20 of 20, firmware download 197.4 ms against 237.6 ms on the defaults (about 17% shorter), `rx_errors` and `ctl_timeouts` 0; TCP measured with `nc` and `dd`, from the board a median of 27.57 Mbit/s against 24.23 (every run above every default run), towards the board 23.10 against 21.52 (ranges touching), `flow_stops` per run from the board 308 to 370 against 127 to 183. The Pi 5 with `bus_hs=1` 20 of 20 at 50 MHz, `bus_hs_fallbacks` 0, `rx_errors`, `ctl_timeouts` and `flow_stops` 0; the control run with nothing set was 20 of 20 with the same counters at 0. With `card_intr=1` and `f2_block=1` also set, 20 of 20 loads on the Zero 2 W, `bus_hs_fallbacks` 0, firmware download 195 to 202 ms, from the board a median of 35.1 Mbit/s against 23.5 for the defaults ([board-defaults.md](board-defaults.md#the-three-together-on-the-zero-2-w)); other combinations were not measured.
+- No board profile turns `hw.cywfm.bus_hs` on, until 20 loads with it on the Pi 5's module of this tree (11 ran) and the rest of section 7 are done.
 
 Open: U4 on the Zero 2 W and the Pi 4; U6; U7 (`sdiob` route with `sdiob_bus=1`); the first half of U5 (a fallback that actually happens); U9 step 2.
 

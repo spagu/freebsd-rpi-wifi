@@ -70,7 +70,8 @@
  * cywfm_chip.[ch], cywfm_sleep.[ch] and cywfm_srcap.c (bus sleep),
  * cywfm_erom.[ch], cywfm_fw.[ch], cywfm_irq.[ch],
  * cywfm_sdpcm.[ch], cywfm_bcdc.[ch], cywfm_event.[ch],
- * cywfm_data.[ch], cywfm_wlscan.[ch], cywfm_wlkey.[ch] and the access
+ * cywfm_data.[ch], cywfm_wlscan.[ch], cywfm_wlkey.[ch], cywfm_wlgate.[ch]
+ * (ioctl gate of the vaps) and the access
  * point files cywfm_wlap.[ch], cywfm_wlapsta.c, cywfm_wlapsec.c,
  * cywfm_wlapcfg.[ch], tested on the host in tests/.
  */
@@ -80,8 +81,11 @@
 
 #include <sys/_task.h>
 #include <sys/mbuf.h>
+#include <sys/socket.h>
 
 #include <dev/mmc/mmcreg.h>
+
+#include <net/if.h>
 
 #include "cywfm_bcdc.h"
 #include "cywfm_board.h"
@@ -93,6 +97,7 @@
 #include "cywfm_sdpcmseq.h"
 #include "cywfm_seqring.h"
 #include "cywfm_start.h"
+#include "cywfm_state.h"
 #include "cywfm_wlif.h"
 #include "cywfm_wlkey.h"
 #include "cywfm_wlmvap.h"
@@ -126,7 +131,6 @@
 				    CYWFM_BCDC_HDR_LEN)
 #define	CYWFM_FW_VERSION_LEN	128
 #define	CYWFM_CLM_VERSION_LEN	256
-#define	CYWFM_STATE_LEN		512	/* text of hw.cywfm.chip_state */
 #define	CYWFM_MAC_LEN		6
 #define	CYWFM_EV_QLEN		16	/* events waiting for the task */
 /* Event data kept in full: a scan result holds a whole BSS record. */
@@ -421,12 +425,18 @@ struct cywfmSoftc {
 	u_int		evHandled;
 
 	/* Iteration 9b: scans (cywfm_scan.c), counters of the event task. */
-	volatile u_int	scanBusy;	/* 1 while the firmware scans */
+	volatile u_int	scanBusy;	/* scan number of the owner, 0 free */
 	u_int		scanSyncId;	/* scans sent; low 16 bits on the air */
 	u_int		scanResults;	/* networks added by the last scan */
 	u_int		scanRefused;	/* results that failed the checks */
 	u_int		scanStale;	/* results of an earlier scan */
 	u_int		rawDropped;	/* 802.11 frames from net80211 */
+	/* The ioctl gate (cywfm_wlgate.h), under cywfmWlIoMtx. */
+	u_int		ioctlRefused;	/* ioctls refused while the vap went */
+	u_int		vapDeleteWaits;	/* deletes that found an ioctl inside */
+	u_int		vapDeleteWaitMs; /* the longest such wait */
+	/* Scans cancelled for a firmware join (cywfm_scan.c); task thread. */
+	u_int		scanJoinCancels;
 
 	/*
 	 * Iteration 8: data path (cywfm_ifnet.c, cywfm_datapath.c).  Under
@@ -670,6 +680,7 @@ void	cywfmCtlAnswer(struct cywfmSoftc *sc, const uint8_t *buf, size_t len);
 int	cywfmCtlCallIf(struct cywfmSoftc *sc, uint8_t ifIdx, uint32_t cmd,
 	    bool set, const uint8_t *data, size_t dataLen, size_t msgLen,
 	    uint8_t *out, size_t outSize, size_t *outLen, int32_t *status);
+bool	cywfmCtlReady(struct cywfmSoftc *sc);
 int	cywfmCtlCall(struct cywfmSoftc *sc, uint32_t cmd, bool set,
 	    const uint8_t *data, size_t dataLen, size_t msgLen, uint8_t *out,
 	    size_t outSize, size_t *outLen, int32_t *status);
@@ -731,6 +742,8 @@ void	cywfmWlVapRelease(struct cywfmSoftc *sc);
 void	cywfmWlChannels(struct cywfmSoftc *sc);
 bool	cywfmWlChan5Listed(void);
 void	cywfmWlChannelsApply(void);
+int	cywfmWlIoEnter(if_t ifp);
+void	cywfmWlIoExit(int slot);
 
 /* cywfm_link.c */
 void	cywfmLinkAttach(struct ieee80211com *ic);
@@ -757,11 +770,15 @@ void	cywfmScanAttach(struct ieee80211com *ic);
 void	cywfmScanDetach(struct cywfmSoftc *sc);
 void	cywfmScanEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev,
 	    const uint8_t *data, size_t len);
+void	cywfmScanBurst(struct cywfmSoftc *sc, const struct cywfmWlJoin *join,
+	    bool on, bool first);	/* hw.cywfm.join_seq_burst */
+void	cywfmScanJoinStart(struct ieee80211vap *vap);
 
 /* cywfm_assoc.c */
 void	cywfmAssocAttach(struct cywfmSoftc *sc);
 void	cywfmAssocDetach(struct cywfmSoftc *sc);
 void	cywfmAssocNewState(struct ieee80211vap *vap, int nstate);
+bool	cywfmAssocJoinRuns(void);	/* a firmware join is under way */
 void	cywfmAssocEvent(struct cywfmSoftc *sc, const struct cywfmEvent *ev);
 void	cywfmAssocInfraReset(void);
 

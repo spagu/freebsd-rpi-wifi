@@ -76,7 +76,6 @@
 #include "cywfm_var.h"
 
 #define	CYWFM_TX_BOUND		16	/* packets sent per poll */
-#define	CYWFM_DATA_PRIO		0	/* best effort */
 #define	CYWFM_DATA_LOG		8	/* refusals and flow changes logged */
 
 static u_int	cywfmDataLogged;	/* zero again at each cywfmInit() */

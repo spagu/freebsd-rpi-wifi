@@ -74,7 +74,7 @@ Read against the release pages and the `freebsd/freebsd-src` branches `main`, `s
 
 What this means for the driver:
 
-- Waiting for 15.1 or 15.2 does not bring a driver.
+- The releases read above (15.1 and 15.2) bring no driver.
 - Stock FreeBSD lacks the SDIO function layer and the Pi 4 controller support, so the module carries its own.
 - The existing native driver needs a rebuilt kernel ([findings.md](findings.md), section 2), which this project avoids; it writes its own module (see "Design choices").
 
@@ -108,7 +108,7 @@ What the driver does and why.
 
 Open:
 
-- **Supported FreeBSD versions.** Current work and testing are on 15.1; the driver was developed and tested on 15.0 earlier. 15.1 has identical bus sources ([findings.md](findings.md), section 1). Runs per board: [test-matrix.md](test-matrix.md).
+- **Supported FreeBSD versions.** The driver is built and tested on 15.1; it was developed and tested on 15.0 earlier. 15.1 has identical bus sources ([findings.md](findings.md), section 1). Runs per board: [test-matrix.md](test-matrix.md).
 
 ## Test setup
 

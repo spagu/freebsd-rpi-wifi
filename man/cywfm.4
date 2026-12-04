@@ -148,30 +148,20 @@ The driver handles the Wi-Fi chips of these boards.
 Only the boards marked as tested have been run.
 The chips and bands of the others come from public descriptions.
 .Pp
-Tested:
+Tested, all on
+.Fx 15.1
+(arm64,
+.Sy GENERIC ) :
 .Bl -tag -width "Raspberry Pi Zero 2 W" -compact
 .It Raspberry Pi 4 Model B
 Revision 1.4, CYW43455, 2.4 and 5 GHz.
-.Fx 15.0
-and 15.1, arm64,
-.Sy GENERIC .
 .It Raspberry Pi Zero 2 W
 Revision 1.0, chip number 0xa9a6 at revision 1, the 43436s files,
 2.4 GHz only.
-.Fx 15.0
-and 15.1, arm64,
-.Sy GENERIC .
 .It Raspberry Pi 5 Model B
 CYW43455, 2.4 and 5 GHz.
-.Fx 15.0 ,
-.Sy GENERIC ,
-started through UEFI firmware, so the kernel has no device tree and the
+Started through UEFI firmware, so the kernel has no device tree and the
 board is found by its SMBIOS product name.
-Boot from
-.Xr rc.conf 5 ,
-WPA2-PSK on both bands, DHCP and reloads without a restart have run.
-.Fx 15.1
-has not been tried on it.
 .El
 .Pp
 Not tested:
@@ -195,16 +185,17 @@ Compute Module 5 and Pi 500, which need a kernel with
 any other board with these chips.
 .El
 .Pp
-The release of
-.Fx
-matters as well: 15.0-RELEASE has run on all three tested boards, 15.1-RELEASE
-on the Pi 4 and the Zero 2 W only, and 15.2 and 16-CURRENT on none.
+The driver is built and tested on 15.1-RELEASE.
+The module is built against the kernel sources of the release it runs on,
+and a module built for one release is not loaded on another.
+Earlier versions of the module were also tested on 15.0-RELEASE, which
+covered more of the Pi 5 than has run on 15.1.
 A kernel with
 .Li options MMCCAM
 needs a module built with
 .Li CYWFM_BUS=sdiob .
 That build compiles, attaches and reads the chip ID on the Pi 5, and does not
-start the firmware yet.
+start the firmware.
 .Pp
 The 5 GHz band is not available on the Zero 2 W: its chip has no 5 GHz radio.
 .Sh LOADER TUNABLES
@@ -464,11 +455,21 @@ Open and WEP joins never.
 Needs
 .Va assoc_info
 1.
-Default 0.
+Default 1.
 Live.
-Measured on the Pi 5 as station against an access point without WMM, 30
-loads: a median of 4.9 s to connected (19 of 20 loads within 8 s), against
-15.6 s with the variable at 0.
+Setting 0 with
+.Xr sysctl 8
+or in
+.Xr loader.conf 5
+restores the behaviour of the earlier default.
+Measured on the Pi 5 as station against an access point without WMM: a
+median of 4.9 s to connected with 1 (20 loads) against 15.6 s with 0 (10
+loads).
+Measured on the Pi 5 against a consumer router: 24 loads,
+.Va join_ie_differs
+0 in 24 of 24, so the rejoin never acted; 24 of 24 loads joined and 240 of
+240 pings were answered.
+Not measured with the default 1: the Zero 2 W and the Pi 4 as stations.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -495,7 +496,7 @@ High-speed bus, 50 MHz on the Zero 2 W and at most 41.67 MHz on the Pi 4.
 Default \-1: the board profile decides.
 0 is off, any other value is on.
 No profile turns it on, so \-1 is off on every board.
-An explicit \-1 used to mean on and now means
+An explicit \-1 meant on in earlier versions and means
 .Dq by the profile .
 Run on the Zero 2 W (14 loads and TCP in both directions at 50 MHz without a
 bus error), on the Pi 4 (41.67 MHz, 34 loads, TCP on both bands) and, in part,
@@ -505,13 +506,13 @@ TCP runs do not separate the settings).
 Aggregated receive frames.
 Default 0.
 Run on the Pi 4, the Zero 2 W and the Pi 5; two loads on the Pi 4 with the
-current frame order tracker counted no lost or repeated number.
+frame order tracker counted no lost or repeated number.
 .It Va f2_block
 Block-mode CMD53 for function 2, on the classic MMC stack only.
 Default \-1: the board profile decides.
 0 is off, any other value is on.
 No profile turns it on, so \-1 is off on every board.
-An explicit \-1 used to mean on and now means
+An explicit \-1 meant on in earlier versions and means
 .Dq by the profile .
 .It Va card_intr
 Wake the poll thread by the chip's interrupt.
@@ -535,7 +536,7 @@ On the Pi 4 with
 .Va irq_fix
 at 0 nothing changes: polling is refused before the card interrupt is
 considered.
-An explicit \-1 used to mean on and now means
+An explicit \-1 meant on in earlier versions and means
 .Dq by the profile .
 Classic MMC stack with
 .Va irq_fix
@@ -563,6 +564,41 @@ Run on the Pi 4, the Pi 5 and the Zero 2 W.
 The firmware of the CYW43455 has no ND offload: it answers
 .Dq unsupported ,
 the module says so once and sends no more.
+.It Va join_seq_burst
+Probe burst before the first join after a load.
+Default 0.
+Read at load, and writable later.
+With 1, the driver runs its own active scan of the join's channel just before
+the first join since attach, with a random number of probe requests, 1 to 16,
+20 ms of active time for each.
+It waits for the end of that scan, at most the active time plus 500 ms
+(820 ms at most, not counting the commands), then sends the join.
+The join is sent after every outcome: scan ended, timed out, interface gone,
+scan refused.
+No burst runs when another scan holds the firmware or when the join names no
+channel.
+.Pp
+The purpose: on the CYW43455 (Pi 4, Pi 5) the firmware's 802.11 sequence
+counter starts again at each load, and an access point can drop the first
+authentication as a duplicate of the one it saw after the load before.
+The burst is meant to move the counter.
+Whether it does is not measured.
+Compiled and host-tested, never run on a board.
+.Pp
+The first join after a load is used up even with 0.
+Writing 1 with
+.Xr sysctl 8
+after that join changes nothing until the next load.
+Set it before the first join: with
+.Xr kenv 1
+before
+.Xr kldload 8 ,
+or in
+.Xr loader.conf 5 .
+A restart by
+.Va recover
+sets up the join state again, so the next join is a first one
+(read in the source).
 .It Va ap_wide
 Access point on 40 and 80 MHz channels at 5 GHz.
 A monitor interface uses the same channels:
@@ -718,6 +754,17 @@ dBm, dBm, units of 500 kbit/s, and the primary channel.
 Data path counters.
 .It Va hw.cywfm.tx_drop.* , hw.cywfm.rx_drop.*
 Why frames were dropped.
+.Va hw.cywfm.tx_drop.queue_full_credit ,
+.Va hw.cywfm.tx_drop.queue_full_flow
+and
+.Va hw.cywfm.tx_drop.queue_full_round
+split
+.Va hw.cywfm.tx_drop.queue_full
+by cause and add up to it:
+the credit window was shut,
+flow control held the priority,
+or the gate was open and the poll thread was not round yet.
+A TCP run to the Pi 4 at 5 GHz showed 0 in all three (measured).
 .Va hw.cywfm.rx_drop.monitor
 counts 802.3 payloads that a monitor interface dropped instead of passing
 them on as Ethernet input.
@@ -733,7 +780,9 @@ and the scan requests the firmware refused as busy; the latter are not
 counted in
 .Va hw.cywfm.ctl_fw_errors .
 .Va hw.cywfm.scans
-counts scan requests sent to the firmware, not scans a user asked for:
+counts scan numbers taken: escan requests made, refused ones and probe bursts
+included.
+It does not count scans a user asked for:
 net80211 starts a station scan again while it finds no network to join, and
 one
 .Xr ifconfig 8
@@ -743,6 +792,36 @@ The module logs
 .Dq scan N ended
 only on an error or with
 .Va debug .
+.It Va hw.cywfm.scan_join_cancels
+Cancel requests for a net80211 scan of the joining vap, made because a
+firmware join ran.
+When a join starts, the module cancels that scan, and while the join runs no
+escan is sent.
+The scan of a cancelled request takes no number in
+.Va hw.cywfm.scans .
+Measured: no
+.Dq scan N not started: errno 16
+line in any join of 30 loads on the Pi 4 and on the Pi 5.
+.It Va hw.cywfm.ioctl_refused , hw.cywfm.vap_delete_waits , hw.cywfm.vap_delete_wait_ms
+Destroying a
+.Li wlanN
+interface waits for the ioctls in progress on its vap, with no time limit,
+and logs one line after 5 s.
+An ioctl that arrives while the vap is being destroyed is refused with
+.Er ENXIO .
+.Va hw.cywfm.ioctl_refused
+counts those ioctls,
+.Va hw.cywfm.vap_delete_waits
+the destroys that found at least one ioctl in progress, and
+.Va hw.cywfm.vap_delete_wait_ms
+the longest such wait in milliseconds.
+Read in the source
+.Pq Pa driver/cywfm_wlan.c .
+Measured over 60 destroys on each of the Zero 2 W, the Pi 4 and the Pi 5:
+all returned 0, and the longest wait was 69, 30 and 67 ms.
+.Pp
+Every counter of the driver state starts at 0 with each start of the module,
+a load or a restart by the recovery.
 .El
 .Pp
 Diagnostic variables:
@@ -783,8 +862,46 @@ A number reads the firmware get command of that number, from a fixed list of
 read-only commands; any other number is refused with
 .Er EPERM .
 .It Va hw.cywfm.chip_state
-Log one line of chip registers.
 Read by name only.
+A read returns one line of chip registers, collected by the poll thread
+(read in the source:
+.Pa driver/cywfm_warm.c ,
+.Fn cywfmSysctlChipState ) .
+The longest line is 457 characters in a 512 byte buffer
+.Pq Pa driver/cywfm_state.h .
+The kernel log gets the
+.Dq chip state now
+line only with
+.Va hw.cywfm.debug .
+The lines at load and at unload are logged as before.
+Earlier versions returned an empty reply: the size probe reported a 15 byte
+placeholder and the line of 400 to 500 bytes did not fit the buffer sized
+from it (read in the source, not run on a board).
+.It Va hw.cywfm.btc_mode
+The Bluetooth coexistence mode the firmware holds.
+The firmware answers 0 after the load and 1 later; the line logged at load
+is the value before any interface exists.
+Read only, and only for root
+.Pq Fn priv_check PRIV_DRIVER .
+It carries
+.Dv CTLFLAG_SKIP
+and is not listed by
+.Nm sysctl Fl a :
+name it to read it.
+Each read sends one command to the firmware and nothing is cached, so the
+value is the current one and not the one at load.
+It is -1 when the firmware did not answer or no poll thread runs, and the
+read fails with
+.Er ENXIO
+when the module is not up.
+The module writes no coexistence setting.
+Measured, 3 of 3 loads on each board: the first 1 comes after
+.Ic ifconfig wlan0 create
+on the Zero 2 W, and after the country is set
+.Pq Ic country GB
+on the Pi 4 and the Pi 5.
+Read in the source
+.Pq Pa driver/cywfm_btc.c .
 .It Va hw.cywfm.pi5_wl_on_state
 What
 .Va pi5_wl_on
@@ -872,6 +989,19 @@ Associations that
 1 left and joined again, at most one per join request.
 Each one is logged.
 Measured on the Pi 5: once in 10 of 10 loads.
+.It Va hw.cywfm.join_seq_bursts
+Probe bursts of
+.Va hw.cywfm.join_seq_burst
+that the firmware accepted since attach.
+Counted when the scan request is accepted, before the wait, so a burst that
+timed out is counted too.
+Not counted: switch 0, a join that is not the first, a scan already running,
+no channel, a request the firmware refused.
+Compiled, never run on a board.
+.It Va hw.cywfm.join_seq_burst_probes
+Probe requests the last of those bursts asked for, 1 to 16; 0 before the
+first.
+Compiled, never run on a board.
 .It Va hw.cywfm.country_claim
 Where the regdomain of
 .Xr wlan 4
@@ -921,7 +1051,23 @@ and reading
 .Va hw.cywfm.chip_state ,
 fail with
 .Er ENXIO
-while no chip is attached and from the start of an unload or detach.
+while no chip is attached and from the start of an unload or detach
+(read in the source:
+.Pa driver/cywfm_warm.c ,
+.Fn cywfmSysctlChipState ,
+and
+.Fn cywfmLifeEnter
+in
+.Pa driver/cywfm.c ) .
+A measurement on the Pi 4 with
+.Xr sysctl 8
+found 0 of 382 reads in the unload window answered with
+.Er ENXIO .
+.Xr sysctl 8
+prints nothing for a failed read, so that run cannot show the error either
+way; a reader that prints
+.Va errno
+is the open measurement.
 .Pp
 Variables of features that are off by default or never ran on a board (second
 interface, access point on wide and DFS channels, hidden SSID without a

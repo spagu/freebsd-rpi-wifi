@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Sourced by tools/reload-test.sh and tools/irqfix-test.sh (not run on its
+# Sourced by tools/reload-test.sh, tools/irqfix-test.sh and tools/board-lib.sh (not run on its
 # own): remember the kenv value of hw.cywfm.<name> variables and put exactly
 # that back, a value as well as "was unset".  Copy this file to the board
 # together with the scripts.

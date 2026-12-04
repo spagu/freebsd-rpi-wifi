@@ -90,6 +90,19 @@ CYWFM_TXD_SYSCTL(down, CYWFM_TXD_DOWN, "Interface not running");
 CYWFM_TXD_SYSCTL(short, CYWFM_TXD_SHORT, "Below an Ethernet header");
 CYWFM_TXD_SYSCTL(long, CYWFM_TXD_LONG, "Above 1518 bytes");
 CYWFM_TXD_SYSCTL(queue_full, CYWFM_TXD_QFULL, "Transmit queue full");
+/*
+ * The drops of queue_full by cause, read without the poll thread's
+ * ownership (cywfmIfEnqueue()); they add up to queue_full.
+ */
+#define	CYWFM_TXFULL_SYSCTL(name, idx, descr)				\
+	SYSCTL_UINT(_hw_cywfm_tx_drop, OID_AUTO, name, CTLFLAG_RD,	\
+	    &cywfmSc.dataStats.txFullWhy[idx], 0, descr)
+CYWFM_TXFULL_SYSCTL(queue_full_credit, CYWFM_TXFULL_CREDIT,
+    "Queue full, of those: the credit window was shut");
+CYWFM_TXFULL_SYSCTL(queue_full_flow, CYWFM_TXFULL_FLOW,
+    "Queue full, of those: flow control held the priority");
+CYWFM_TXFULL_SYSCTL(queue_full_round, CYWFM_TXFULL_ROUND,
+    "Queue full, of those: the gate was open, the poll thread not round yet");
 CYWFM_TXD_SYSCTL(bus, CYWFM_TXD_BUS, "Transfer to the chip failed");
 CYWFM_TXD_SYSCTL(flush, CYWFM_TXD_FLUSH, "Queued when leaving RUN");
 CYWFM_TXD_SYSCTL(port, CYWFM_TXD_PORT,
@@ -221,6 +234,14 @@ cywfmIfEnqueue(struct cywfmSoftc *sc, const struct ieee80211vap *vap,
 	/* Cannot fail: each queue's limit is the one admitted against. */
 	if (drop == CYWFM_TXD_NONE)
 		(void)mbufq_enqueue(&ifc->txQ, m);
+	/*
+	 * The class of a full queue, in the section that counted the drop.
+	 * The credit, the window and the mask are the poll thread's: a stale
+	 * byte moves one drop into a neighbouring class and nothing else.
+	 */
+	if (drop == CYWFM_TXD_QFULL)
+		sc->dataStats.txFullWhy[cywfmDataFullWhy(sc->txSeq,
+		    sc->txWindow, sc->fcMask, CYWFM_DATA_PRIO)]++;
 	mtx_unlock(&sc->txMtx);
 	switch (drop) {
 	case CYWFM_TXD_NONE:

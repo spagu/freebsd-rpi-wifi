@@ -147,6 +147,22 @@ sh "$COUNT" -s -t "$WORK/part1" "$WORK/part2" > "$WORK/stream.txt"
 sh "$COUNT" -t "$WORK/syslog" > "$WORK/whole.txt"
 status "stream of two files equals the whole log" 0 cmp "$WORK/stream.txt" "$WORK/whole.txt"
 
+# Refused scans ("scan N not started: errno 16") are not joins: the same log
+# with such lines after every "wlan0 created" counts the same, in the totals
+# and in the table, and the cycle line of its last load carries busy=2.
+awk '{ print } /cywfm: wlan0 created/ {
+	sub(/cywfm: .*/, "cywfm: scan 3 not started: errno 16"); print
+	sub(/scan 3/, "scan 4"); print }' "$WORK/syslog" > "$WORK/busylog"
+sh "$COUNT" "$WORK/busylog" > "$WORK/busy-totals.txt"
+sh "$COUNT" "$WORK/syslog" > "$WORK/plain-totals.txt"
+status "refused scans do not change the totals" 0 cmp "$WORK/busy-totals.txt" "$WORK/plain-totals.txt"
+sh "$COUNT" -t "$WORK/busylog" > "$WORK/busy-table.txt"
+status "refused scans do not change the table" 0 cmp "$WORK/busy-table.txt" "$WORK/whole.txt"
+awk -v mode=cycle -f "$REPO/tools/join-count.awk" "$WORK/busylog" > "$out"
+has "cycle line of the last load: busy=2" "$out" 'first=ok attempts=1 ok_attempt=1 ok_secs=1 busy=2'
+awk -v mode=cycle -f "$REPO/tools/join-count.awk" "$WORK/syslog" > "$out"
+has "cycle line of the same log without them: busy=0" "$out" 'first=ok attempts=1 ok_attempt=1 ok_secs=1 busy=0'
+
 status "no file refused" 2 sh "$COUNT"
 status "unknown option refused" 2 sh "$COUNT" -x "$WORK/syslog"
 

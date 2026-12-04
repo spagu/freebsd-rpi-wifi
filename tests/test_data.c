@@ -215,6 +215,30 @@ testGate(void)
 }
 
 static void
+testFullWhy(void)
+{
+	/* Flow control wins over a shut window. */
+	CHECK(cywfmDataFullWhy(5, 5, 0x04, 0) == CYWFM_TXFULL_FLOW);
+	CHECK(cywfmDataFullWhy(3, 5, 0x04, 0) == CYWFM_TXFULL_FLOW);
+	/* Only the priority's own bit counts: precedence 2 for priority 0. */
+	CHECK(cywfmDataFullWhy(3, 5, 0x01, 0) == CYWFM_TXFULL_ROUND);
+	CHECK(cywfmDataFullWhy(5, 5, 0x01, 0) == CYWFM_TXFULL_CREDIT);
+	CHECK(cywfmDataFullWhy(3, 5, 0x01, 2) == CYWFM_TXFULL_FLOW);
+	/* The window is shut: no credit. */
+	CHECK(cywfmDataFullWhy(5, 5, 0, 0) == CYWFM_TXFULL_CREDIT);
+	CHECK(cywfmDataFullWhy(6, 5, 0, 0) == CYWFM_TXFULL_CREDIT);
+	/* Open: the poll thread has not come round. */
+	CHECK(cywfmDataFullWhy(3, 5, 0, 0) == CYWFM_TXFULL_ROUND);
+	/* The wrap of the 8-bit sequence. */
+	CHECK(cywfmDataFullWhy(255, 1, 0, 0) == CYWFM_TXFULL_ROUND);
+	CHECK(cywfmDataFullWhy(255, 255, 0, 0) == CYWFM_TXFULL_CREDIT);
+	CHECK(cywfmDataFullWhy(0, 255, 0, 0) == CYWFM_TXFULL_CREDIT);
+	/* Agrees with the gate itself. */
+	CHECK((cywfmDataFullWhy(3, 5, 0, CYWFM_DATA_PRIO) ==
+	    CYWFM_TXFULL_ROUND) == cywfmDataGate(3, 5, 0, CYWFM_DATA_PRIO));
+}
+
+static void
 testAccounting(void)
 {
 	struct cywfmDataStats st;
@@ -361,6 +385,7 @@ main(void)
 	testTxFrameIf();
 	testRxPacket();
 	testGate();
+	testFullWhy();
 	testAccounting();
 	testEapol();
 	testEapolKeyName();

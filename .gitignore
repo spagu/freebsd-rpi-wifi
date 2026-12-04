@@ -36,6 +36,8 @@ tests/test_data
 tests/test_wlscan
 tests/test_wlkey
 tests/test_wlreqie
+tests/test_wlburst
+tests/test_wlgate
 tests/test_wllink
 tests/test_wlcc
 tests/test_wlchan
@@ -72,6 +74,7 @@ tests/test_start
 tests/test_wlonrule
 tests/test_fcstall
 tests/test_fault
+tests/test_state
 
 # Claude Code agent worktrees
 .claude/
@@ -89,3 +92,4 @@ freebsd-reports/
 wpa-reports/
 
 # Local notes on the test boards and their consoles, kept outside the repository
+__pycache__/

@@ -73,7 +73,7 @@ Rejected: synthesising authentication and association request frames from the ev
 
 The snapshot for any → RUN holds, under the lock: SSID and length from `iv_bss`, channel of `ic_bsschan`, `F_PRIVACY`, `F_WPA1`/`F_WPA2`, `ni_authmode` of `iv_bss`, a copy of `iv_rsn_ie` and of `iv_wpa_ie`, `F_HIDESSID`, `F_NOBRIDGE`, `ic_bintval`, `iv_dtim_period`, and the set group and WEP keys of `iv_nw_keys`. The driver drops the lock before it sends the start. It sends the keys again because the firmware drops WEP keys at `DOWN` (same file, step 13).
 
-A start the firmware refuses is logged and a task moves the vap to INIT (the pattern of `cywfmAssocGiveUp()`) **[R]**; the carrier stays down. The first access point code refused 5 GHz 52-144 before any command; now the firmware's channel list and marks decide, and on a radar channel the driver follows the firmware's DFS status ([hostap-dfs.md](hostap-dfs.md)) **[U]**. The station hooks `cywfmAssocNewState()` and `cywfmLinkNewState()` are not called for a hostap vap.
+A start the firmware refuses is logged and a task moves the vap to INIT (the pattern of `cywfmAssocGiveUp()`) **[R]**; the carrier stays down. The firmware's channel list and marks decide which 5 GHz channels start, and on a radar channel the driver follows the firmware's DFS status ([hostap-dfs.md](hostap-dfs.md)) **[U]**. The station hooks `cywfmAssocNewState()` and `cywfmLinkNewState()` are not called for a hostap vap.
 
 ### 1.5 Security removed from a running BSS: `hostapd` stopping
 

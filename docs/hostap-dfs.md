@@ -67,4 +67,4 @@ net80211 is not told that DFS exists: no `IEEE80211_C_DFS`, no CAC state, no `ie
 
 ## 6. Board checks
 
-The D rows of [hostap-test-plan.md](hostap-test-plan.md), section 6, are checks of the feature now, not preconditions. Watch this first: **no beacon on the client during the first minute after a start on channel 52**, then the `dfs_status` lines and `in service after N s` with N at least 60. The radar reaction (D8) needs `SET_RADAR` 2, a write that `hw.cywfm.fw_get` refuses; it stays a prepared step. Real radar (D9) needs a lab.
+The D rows of [hostap-test-plan.md](hostap-test-plan.md), section 6, are checks of the feature, not preconditions. Watch this first: **no beacon on the client during the first minute after a start on channel 52**, then the `dfs_status` lines and `in service after N s` with N at least 60. The radar reaction (D8) needs `SET_RADAR` 2, a write that `hw.cywfm.fw_get` refuses; it stays a prepared step. Real radar (D9) needs a lab.

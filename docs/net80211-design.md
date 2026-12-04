@@ -6,7 +6,7 @@ Design for iterations 9b to 11. The chip runs scanning, authentication, associat
 
 `cywfm` attaches to net80211 as a **station-only FullMAC driver** with its own small glue in the module. `ifconfig wlan0 create wlandev cywfm0`, `wpa_supplicant` and `dhclient` work unchanged. The fallback (an Ethernet interface with a private control path, section 6) is not needed.
 
-Everything below uses only what stock FreeBSD exports. Checked on the machine (`15.0-RELEASE-p13`): `ieee80211_vap_deliver_data`, `ieee80211_vap_ifp_check_is_running`, `ieee80211_sta_join`, `ieee80211_scan_done`, `ieee80211_new_state` and `ieee80211_crypto_set_supported_hardware_ciphers` are in `kernel` or `wlan.ko`; `IEEE80211_C_8023ENCAP` is in the installed headers, and the `releng/15.0` `ieee80211_output.c` honours it (lines 272, 309). `wpa_supplicant` is installed. No kernel rebuild, no net80211 patch.
+Everything below uses only what stock FreeBSD exports. Checked on a test board with stock FreeBSD: `ieee80211_vap_deliver_data`, `ieee80211_vap_ifp_check_is_running`, `ieee80211_sta_join`, `ieee80211_scan_done`, `ieee80211_new_state` and `ieee80211_crypto_set_supported_hardware_ciphers` are in `kernel` or `wlan.ko`; `IEEE80211_C_8023ENCAP` is in the installed headers, and the `releng/15.0` `ieee80211_output.c` honours it (lines 272, 309). `wpa_supplicant` is installed. No kernel rebuild, no net80211 patch.
 
 The generic FullMAC layer of `b1nc0d3x/bwfm-driver` (`ieee80211_fullmac.c`, 2904 lines, BSD-2-Clause) is the closest prior art and runs on stock 15.1. It is not taken over: about 1200 of its lines are access point, SAE and private ioctl support that the first release does not need. Its station logic and its notes on firmware quirks are the reference for the scan and join code.
 
@@ -108,7 +108,7 @@ An Ethernet interface with a private control path (the earlier `cywfm0` Ethernet
 - **Found on the machine in iteration 10a.**
   - Data frames carry 0 in the BCDC version bits (events and control answers carry 2), so the data path does not check them.
   - A function 2 read that ends inside a 32-bit word returned wrong last bytes (message 3 of the handshake failed its MIC); reads cover whole words.
-  - net80211 of 15.0 does not load cipher modules on demand: the module depends on `wlan_ccmp` and `wlan_tkip`.
+  - net80211 does not load cipher modules on demand: the module depends on `wlan_ccmp` and `wlan_tkip`.
   - Without reading `assoc_info` after event 7 the link held, but the firmware could stop the data path after association (flow control `0xff`, nothing received) until the station left. Reading `assoc_info` plus `assoc_req_ies` and `assoc_resp_ies` after event 7 prevents it ([hardware.md](hardware.md), runs B1 to B6).
   - Since 10b each join also sends `PM` 0 and `roam_off` 1 (a roam by the firmware would need a new handshake; a successful roam event moves the station to SCAN), `ic_update_mcast` fills `mcast_list` and `allmulti`, and `sup_wpa` is not sent (7.45.286 refuses it).
 - **Polling latency.** Every command costs about 15 ms at `poll_ms=10`; a WPA2 join is about 12 commands, under 0.2 s.
@@ -165,7 +165,7 @@ A WEP network has no handshake. In RUN all packets pass, as on an open network (
 
 ### Unverified
 
-- That compiles on FreeBSD 15.0 too (only 15.1 was tried).
+- That it builds on a FreeBSD release other than 15.1 (only 15.1 was tried).
 - That firmware 7.45.286 (Pi 4) and 7.45.96.s1 (Zero 2 W) take `SET_AUTH` 1 and 2 and the WEP keys after `UP`, and keep keys sent by `iv_key_set` over `DOWN` and `UP`.
 - That `ni_authmode` of the node net80211 joins holds the `authmode` the user set.
 - That data flows encrypted and decrypted by the firmware (`hw.cywfm` counters rise, ping works).
@@ -278,11 +278,11 @@ What to look for in `sysctl hw.cywfm`: `tx_packets` and `rx_packets` rise during
 
 ## 9. WPA3-SAE and 802.11w
 
-Reconnaissance without a board: the two firmware files on disk, the FreeBSD `releng/15.0`, `releng/15.1` and `main` sources, OpenBSD `bwfm(4)`, Linux `brcmfmac` and `b1nc0d3x/bwfm-driver`. The Zero 2 W chip then answered the firmware questions ("What the Zero 2 W chip answers"); the rest did not run on a chip.
+Reconnaissance without a board: the two firmware files on disk, the FreeBSD `releng/15.1` and `main` sources, OpenBSD `bwfm(4)`, Linux `brcmfmac` and `b1nc0d3x/bwfm-driver`. The Zero 2 W chip then answered the firmware questions ("What the Zero 2 W chip answers"); the rest did not run on a chip.
 
 ### Decision
 
-**WPA3-SAE is not possible with FreeBSD 15.0 or 15.1 as shipped, whatever the module does.** The base system's `wpa_supplicant` is built without SAE, and its `driver_bsd.c` back end has no way to run SAE through a driver. Re-read for 15.2, `stable/15`, `main` and the port: from `wpa_supplicant` 2.12 on, SAE is compiled in, but `driver_bsd.c` still has no SAE path, so the result is the same ("FreeBSD after 15.1" below). The module cannot supply either. The chosen route for later is SAE in `wpa_supplicant` with the authentication frames passed through the module (external authentication): it is the only route the Pi 4 firmware names. It needs a changed `wpa_supplicant` first. The Zero 2 W chip offers neither route (its answers, below).
+**WPA3-SAE is not possible with FreeBSD 15.1 as shipped, whatever the module does.** The base system's `wpa_supplicant` is built without SAE, and its `driver_bsd.c` back end has no way to run SAE through a driver. Re-read for 15.2, `stable/15`, `main` and the port: from `wpa_supplicant` 2.12 on, SAE is compiled in, but `driver_bsd.c` still has no SAE path, so the result is the same ("FreeBSD after 15.1" below). The module cannot supply either. The chosen route for later is SAE in `wpa_supplicant` with the authentication frames passed through the module (external authentication): it is the only route the Pi 4 firmware names. It needs a changed `wpa_supplicant` first. The Zero 2 W chip offers neither route (its answers, below).
 
 **802.11w (management frame protection), which WPA3 requires, is possible in the module alone.** The firmware signs and checks protected management frames itself; net80211 never has to know the integrity group key (IGTK). The module takes that key from `wpa_supplicant` before net80211 refuses it and puts it into the chip. No kernel patch. This part is implemented behind `hw.cywfm.mfp` (default 0, off). It compiles for 15.1 with 0 warnings; part 1 of the board procedure ran on the Zero 2 W, the Pi 4 and the Pi 5 (see "802.11w part 1 and power save" at the end of this section).
 
@@ -414,8 +414,8 @@ Pi 4, 15.1, `mmcbr`. Each try is a fresh load, a state, the write and 6 s of wai
 | this firmware | not offered (above) | Pi 4: `extauth_enable` answers on the chip and `auth_status` takes a 60-byte write; `mgmt_frame` halts the firmware outside an external authentication. Zero 2 W: not offered (`mgmt_frame`, `auth_status`, `extsae_pwe`, `extauth_enable` unsupported, `event_msgs_ext` refused) |
 | driver | pass the password, set the variables, report the result | the four events, a transmit path for authentication frames, the status back to the firmware; 802.11w as below |
 | `wpa_supplicant` | built with SAE; the driver must declare SAE offload (`WPA_DRIVER_FLAGS2_SAE_OFFLOAD_STA`) and receive the password with the association | built with SAE; the driver must declare SAE (`WPA_DRIVER_FLAGS_SAE`), deliver `EVENT_EXTERNAL_AUTH` and received frames, transmit frames and take the external authentication status |
-| FreeBSD 15.0 and 15.1 | neither: `usr.sbin/wpa/Makefile.inc` defines `CONFIG_IEEE80211W` but not `CONFIG_SAE`; only `libwpacommon` gets `-DCONFIG_SAE` (`usr.sbin/wpa/src/common/Makefile`); `sme.c` and `sae.c` are not built into `wpa_supplicant`; `config.c` parses `key_mgmt=SAE` only under `CONFIG_SAE`, so a configuration with it is rejected. `driver_bsd.c` (15.0, 15.1 and `main`) has no SAE or external authentication code at all, offers the key management `WPA`, `WPA-PSK`, `WPA2`, `WPA2-PSK` only, and `wpa_supplicant.c` removes SAE from the choice when the driver declares neither flag | |
-| net80211 | nothing new | no request, event or routing message for external authentication or for management frame transmit in `ieee80211_ioctl.h` (15.0, 15.1). `b1nc0d3x` adds `RTM_IEEE80211_EXTAUTH`, `RTM_IEEE80211_MGMT_RX`, `IEEE80211_IOC_MGMT_TX` and `IEEE80211_IOC_EXTAUTH_STATUS` in its own layer; a module could answer such requests from a wrapper of the interface's ioctl handler, but the numbers would have to be agreed with FreeBSD and `driver_bsd.c` taught to use them |
+| FreeBSD 15.1 | neither: `usr.sbin/wpa/Makefile.inc` defines `CONFIG_IEEE80211W` but not `CONFIG_SAE`; only `libwpacommon` gets `-DCONFIG_SAE` (`usr.sbin/wpa/src/common/Makefile`); `sme.c` and `sae.c` are not built into `wpa_supplicant`; `config.c` parses `key_mgmt=SAE` only under `CONFIG_SAE`, so a configuration with it is rejected. `driver_bsd.c` (15.1 and `main`) has no SAE or external authentication code at all, offers the key management `WPA`, `WPA-PSK`, `WPA2`, `WPA2-PSK` only, and `wpa_supplicant.c` removes SAE from the choice when the driver declares neither flag | |
+| net80211 | nothing new | no request, event or routing message for external authentication or for management frame transmit in `ieee80211_ioctl.h` (15.1). `b1nc0d3x` adds `RTM_IEEE80211_EXTAUTH`, `RTM_IEEE80211_MGMT_RX`, `IEEE80211_IOC_MGMT_TX` and `IEEE80211_IOC_EXTAUTH_STATUS` in its own layer; a module could answer such requests from a wrapper of the interface's ioctl handler, but the numbers would have to be agreed with FreeBSD and `driver_bsd.c` taught to use them |
 
 **Chosen for later: SAE in `wpa_supplicant` (external authentication).** Reasons: it is the only route the Pi 4 firmware names (the Zero 2 W offers none), the 4-way handshake stays in `wpa_supplicant` as it is, and the password never enters the module. It waits for a `wpa_supplicant` with SAE and external authentication over a net80211 interface. That is a FreeBSD userland change, not a module change.
 
@@ -426,10 +426,10 @@ Read from `freebsd/freebsd-src` (`releng/15.1` at 15.1-RELEASE-p7, `releng/15.2`
 | Where | `CONFIG_SAE` in `wpa_supplicant` | `sme.c` built (`CONFIG_SME`) | `driver_bsd.c` |
 | --- | --- | --- | --- |
 | `releng/15.1` (2.11) | no: `usr.sbin/wpa/Makefile.inc` has no `-DCONFIG_SAE`; `usr.sbin/wpa/src/common/Makefile` defines it for `libwpacommon` only and does not build `sae.c` | no | no SAE |
-| `main`, since `71e72c9e91c4` ("wpa: Update to 2.12", 2026-08-11) | yes: `Makefile.inc` adds `-DCONFIG_SAE` (with `CONFIG_LIBWPA`, `NEED_AP_MLME`); `src/common/Makefile` builds `sae.c` and `dragonfly.c` | no: `usr.sbin/wpa/wpa_supplicant/Makefile` lists no `sme.c` and nothing defines `CONFIG_SME` | no SAE; the last change is `26e7dea8e0eb` (2026-11-26, scan levels in dBm) |
-| `stable/15`, merged as `3e4c62b92093` (2026-10-13); `releng/15.2` the same | yes, same lines | no | no SAE |
-| port `security/wpa_supplicant` 2.12, since `28460afd5dd5` (2026-08-10) | yes: the Makefile writes `CONFIG_SAE=y` with the comment "SAE and ENC_ASSOC are always required" | no: upstream `src/drivers/drivers.mak` sets `NEED_SME` for `CONFIG_DRIVER_NL80211` only, not for `CONFIG_DRIVER_BSD` | the port's `files/patch-src_drivers_driver__bsd.c` changes interface flags and logging, no SAE |
-| upstream `hostap` `src/drivers/driver_bsd.c` | none | none | no SAE; last change `581e44303389` (2026-07-28, init callback prototype) |
+| `main`, since `71e72c9e91c4` ("wpa: Update to 2.12") | yes: `Makefile.inc` adds `-DCONFIG_SAE` (with `CONFIG_LIBWPA`, `NEED_AP_MLME`); `src/common/Makefile` builds `sae.c` and `dragonfly.c` | no: `usr.sbin/wpa/wpa_supplicant/Makefile` lists no `sme.c` and nothing defines `CONFIG_SME` | no SAE; the last change is `26e7dea8e0eb` (2026-11-26, scan levels in dBm) |
+| `stable/15`, merged as `3e4c62b92093`; `releng/15.2` the same | yes, same lines | no | no SAE |
+| port `security/wpa_supplicant` 2.12, since `28460afd5dd5` | yes: the Makefile writes `CONFIG_SAE=y` with the comment "SAE and ENC_ASSOC are always required" | no: upstream `src/drivers/drivers.mak` sets `NEED_SME` for `CONFIG_DRIVER_NL80211` only, not for `CONFIG_DRIVER_BSD` | the port's `files/patch-src_drivers_driver__bsd.c` changes interface flags and logging, no SAE |
+| upstream `hostap` `src/drivers/driver_bsd.c` | none | none | no SAE; last change `581e44303389` (init callback prototype) |
 
 In every `driver_bsd.c` above, `wpa_driver_bsd_get_capa()` offers the key management `WPA`, `WPA-PSK`, `WPA2`, `WPA2-PSK`, sets no `WPA_DRIVER_FLAGS_SAE` and no `WPA_DRIVER_FLAGS2_SAE_OFFLOAD_STA`, and the ops table has no `send_mlme` and no `send_external_auth_status`. The routing socket handler knows `RTM_IEEE80211_ASSOC`, `REASSOC`, `DISASSOC`, `SCAN`, `LEAVE`, `JOIN`, `REJOIN`, `REPLAY`, `MICHAEL`, nothing for authentication frames. `sys/net80211/ieee80211_ioctl.h` of `main` has no request or message for external authentication or management frame transmit either; its last change is `99fda13f1c4a` (2026-08-19, key ioctls).
 
@@ -479,11 +479,11 @@ After the status, the association and the 4-way handshake run as for WPA2-PSK, w
 
 ### 802.11w without a kernel patch
 
-What stock net80211 (15.0 and 15.1) lacks:
+What stock net80211 of 15.1 lacks:
 
 - Key slots 4 and 5. `ieee80211_ioctl_setkey()` and `ieee80211_ioctl_delkey()` refuse a group key index of `IEEE80211_WEP_NKID` (4) or more with `EINVAL`. `wpa_supplicant` installs the IGTK at index 4 or 5 (`driver_bsd.c`, `bsd_set_key()`: `IEEE80211_CIPHER_BIP_CMAC_128`, the index as given, broadcast address, the IPN in `ik_keyrsc`). The result is "Failed to configure IGTK" and a failed handshake for any network that negotiates 802.11w.
-- A BIP cipher. The cipher numbers exist (`IEEE80211_CIPHER_BIP_CMAC_128` = 8), `ieee80211_crypto.c` names a module `wlan_bip_cmac` for it, but `sys/modules/Makefile` of 15.0 and 15.1 builds no such module.
-- What `main` has on this (read in `freebsd/freebsd-src`): `a2d087b67e14` (Adrian Chadd, 2026-06-30, D57799) makes the CCMP/GCMP AAD of protected management frames follow 802.11-2020, so the software CCMP path can decrypt MFP frames; with the other, not yet merged diffs of that review it is part of negotiating MFP for `ath(4)`. `99fda13f1c4a` (section 10) is the key ioctl API, not MFP. Neither admits key index 4 or 5: `ieee80211_ioctl.c` on `main` still returns `EINVAL` for `kid >= IEEE80211_WEP_NKID` (line 96 and others), and `sys/modules/Makefile` builds no `wlan_bip_cmac`. D48172, named in the backlog for this work, is "net80211: add macros for testing if a channel is defined", not MFP.
+- A BIP cipher. The cipher numbers exist (`IEEE80211_CIPHER_BIP_CMAC_128` = 8), `ieee80211_crypto.c` names a module `wlan_bip_cmac` for it, but `sys/modules/Makefile` of 15.1 builds no such module.
+- What `main` has on this (read in `freebsd/freebsd-src`): `a2d087b67e14` (Adrian Chadd, D57799) makes the CCMP/GCMP AAD of protected management frames follow 802.11-2020, so the software CCMP path can decrypt MFP frames; with the other, not yet merged diffs of that review it is part of negotiating MFP for `ath(4)`. `99fda13f1c4a` (section 10) is the key ioctl API, not MFP. Neither admits key index 4 or 5: `ieee80211_ioctl.c` on `main` still returns `EINVAL` for `kid >= IEEE80211_WEP_NKID` (line 96 and others), and `sys/modules/Makefile` builds no `wlan_bip_cmac`. D48172, named in the backlog for this work, is "net80211: add macros for testing if a channel is defined", not MFP.
 
 What a FullMAC chip allows: the firmware does BIP itself. `brcmfmac` installs the IGTK as an ordinary `wsec_key` entry at index 4 or 5 with algorithm AES-CCM (`cfg80211.c`, `brcmf_cfg80211_add_key()`, case `WLAN_CIPHER_SUITE_AES_CMAC`); `b1nc0d3x` does the same. So the key never has to be in net80211.
 
@@ -540,7 +540,7 @@ With `ieee80211w=1` the join line reads `mfp 1` against an access point that off
 
    Expect in `dmesg`: `cywfm: join: wpa_auth 0x80, mfp 1` (or `0x8000` if the access point offers PSK-SHA256), then `install group key 4 (AES-CCM)` or `5`; `wpa_supplicant -d` must not print "Failed to configure IGTK". `sysctl hw.cywfm.mfp` reads 1; `hw.cywfm.ctl_fw_errors` must not rise during the join.
 4. Same with `ieee80211w=2` and the access point set to 802.11w "required": `mfp 2`.
-5. Access point set to WPA3-SAE only, then to WPA2/WPA3 mixed (transition mode), the network as in step 3 with `key_mgmt=WPA-PSK WPA-PSK-SHA256 SAE`. The base `wpa_supplicant` of 15.0 and 15.1 refuses a configuration with the word `SAE` (it is built without SAE): remove it there. From 15.2 (`wpa_supplicant` 2.12) the word parses but SAE is dropped at selection (section "FreeBSD after 15.1"), so it may stay. The WPA3-only network then cannot be joined (expected); the mixed network must join as WPA2 (`wpa_auth 0x80` or `0x8000`), with `mfp 1` when the access point announces MFPC.
+5. Access point set to WPA3-SAE only, then to WPA2/WPA3 mixed (transition mode), the network as in step 3 with `key_mgmt=WPA-PSK WPA-PSK-SHA256 SAE`. The base `wpa_supplicant` of 15.1 refuses a configuration with the word `SAE` (it is built without SAE): remove it there. From 15.2 (`wpa_supplicant` 2.12) the word parses but SAE is dropped at selection (section "FreeBSD after 15.1"), so it may stay. The WPA3-only network then cannot be joined (expected); the mixed network must join as WPA2 (`wpa_auth 0x80` or `0x8000`), with `mfp 1` when the access point announces MFPC.
 6. With a `wpa_supplicant` built with `CONFIG_SAE` (the base system's from 15.2, or the port), on the WPA3-only network: `dmesg` shows `cywfm: join: WPA3-SAE is not supported` if it ever offers SAE through `driver_bsd.c`; it should not, because the driver declares no SAE.
 7. Reload the module three times and restart the access point once in the setup of step 3: the IGTK is installed again after each new handshake (`install group key 4` or `5` per join).
 
@@ -558,15 +558,15 @@ The firmware's 802.11 power save, sent with each join (0 off, 1 maximum, 2 fast)
 
 ## 10. FreeBSD `main`: the 128-bit key ioctl API
 
-Read from `freebsd/freebsd-src` (`main` at `__FreeBSD_version` 1600032, `stable/15` at 1502501, `releng/15.2`, `releng/15.1` at 1501000, `releng/15.0` at 1500068) and review D58384. Reading only; nothing compiled against `main`, nothing run.
+Read from `freebsd/freebsd-src` (`main` at `__FreeBSD_version` 1600032, `stable/15` at 1502501, `releng/15.2`, `releng/15.1` at 1501000) and review D58384. Reading only; nothing compiled against `main`, nothing run.
 
 ### The commit
 
-`99fda13f1c4a` exists and is what was reported: Adrian Chadd, 2026-08-19, "net80211: migrate the ioctl API to a 128 bit specific API + use key API", D58384 (closed by the commit while still "Needs Review"; bz requested changes). It touches `sys/net80211/ieee80211_ioctl.c` and `sys/net80211/ieee80211_ioctl.h` only, and depends on `db4d6f76407c` (same day, "net80211: add key get/set methods", D58705) and `a653fd5560cf` (2026-06-09, `IEEE80211_KEYBUF_128_SIZE`).
+`99fda13f1c4a` exists and is what was reported: Adrian Chadd, "net80211: migrate the ioctl API to a 128 bit specific API + use key API", D58384 (closed by the commit while still "Needs Review"; bz requested changes). It touches `sys/net80211/ieee80211_ioctl.c` and `sys/net80211/ieee80211_ioctl.h` only, and depends on `db4d6f76407c` (same day, "net80211: add key get/set methods", D58705) and `a653fd5560cf` (`IEEE80211_KEYBUF_128_SIZE`).
 
 **Read in the source:**
 
-| What | 15.0, 15.1 | `main` after `99fda13f1c4a` |
+| What | 15.1 | `main` after `99fda13f1c4a` |
 | --- | --- | --- |
 | `struct ieee80211req_key` | `ik_keydata[IEEE80211_KEYBUF_SIZE+IEEE80211_MICBUF_SIZE]` (16 + 16) | `ik_keydata[IEEE80211_IOCTL_KEYBUF_SIZE+IEEE80211_IOCTL_MICBUF_SIZE]`, new defines 16, 8+8, TX 8, RX 8: the same 32 bytes, same layout, same `sizeof` |
 | ioctl numbers (`IEEE80211_IOC_WPAKEY`, `DELKEY`, `WEPKEY`) | none | unchanged; `ieee80211_ioctl.h` gains the four defines and nothing else |
@@ -575,9 +575,9 @@ Read from `freebsd/freebsd-src` (`main` at `__FreeBSD_version` 1600032, `stable/
 | `struct ieee80211_key` (`ieee80211_crypto.h`) | `wk_key[16+16]`, `wk_txmic` = `wk_key`+16, `wk_rxmic` = `wk_key`+24 | the same; only the comment "TODO: deprecate direct access" |
 | `iv_key_alloc`, `iv_key_set`, `iv_key_delete` (`ieee80211_var.h`) | none | unchanged |
 | compat | none | `IEEE80211_KEYBUF_SIZE` and `IEEE80211_MICBUF_SIZE` stay as aliases of the `_128_` names ("temporary"); `struct ieee80211_wepkey` is deleted (`62c1865c9aae`) |
-| key accessors | 15.0: none; 15.1: `ieee80211_crypto_get_key_data()`, `_get_key_len()`, `_get_key_txmic_data()`, `_get_key_rxmic_data()` (`77b1e4f32f31` on `main`, merged to `stable/15` as `5307e19a7c86` at 1500507) | also the set and copy methods of `db4d6f76407c` |
+| key accessors | 15.1 (`__FreeBSD_version` 1501000; kernels before 1500507 have none): `ieee80211_crypto_get_key_data()`, `_get_key_len()`, `_get_key_txmic_data()`, `_get_key_rxmic_data()` (`77b1e4f32f31` on `main`, merged to `stable/15` as `5307e19a7c86` at 1500507) | also the set and copy methods of `db4d6f76407c` |
 
-`__FreeBSD_version` was not bumped for it: `main` reads 1600020 from `f77fa28422ee` (2026-08-12) through `99fda13f1c4a`, and 1600021 from `51c30180ea48` (2026-08-27).
+`__FreeBSD_version` was not bumped for it: `main` reads 1600020 from `f77fa28422ee` through `99fda13f1c4a`, and 1600021 from `51c30180ea48`.
 
 **Read, effect inferred:** in `main`'s `ieee80211_crypto.h`, `ieee80211_crypto_set_key_txmic_data()` and `_set_key_rxmic_data()` clear `k->wk_key` (8 bytes) instead of `k->wk_txmic` or `k->wk_rxmic` before the copy. `ieee80211_ioctl_setkey()` calls them after `_set_key_data()`, so for a TKIP key installed with `IEEE80211_IOC_WPAKEY` the first 8 bytes of the temporal key end up zero. No later commit on `main` touches the file (checked at `4227d7d43720`). For any driver that would break TKIP; the review says CCMP, TKIP and WEP were tested, which this reading does not explain. Re-read at `main` `4227d7d43720`: the claim holds as stated, the two setters have no other caller, CCMP, GCMP and WEP keys never pass through them, and no fix, PR, review comment or list reply was found. Draft report for the owner to file: [freebsd-bug-tkip-mic-setters.md](freebsd-bug-tkip-mic-setters.md).
 
@@ -599,12 +599,12 @@ Other changes on `main` since 15.1, by diff of the headers the module includes (
 - `96eaa6857ffe` (also `stable/15` as `da8f27de4f73`, so 15.2): `net80211_rssi_t` for `ic_node_getrssi`, `ic_node_getsignal`, `iv_input`, `se_rssi`. It is `typedef int8_t`, so `cywfmLinkGetRssi()` and `cywfmLinkGetSignal()` (`driver/cywfm_link.c`) still match; `ieee80211_add_scan()` is unchanged.
 - `4672ad1f1609` (also `stable/15`): `SYSCTL_NODE_CHILDREN()` removed; not used in `driver/`.
 - `41356c80179c`: inlined `m_pullup()`; not called in `driver/`.
-- `83f5b5c2eeba` (2026-10-13): `__FreeBSD_version` bump for a changed packet header layout; the module must be built against the kernel it loads into, as always.
+- `83f5b5c2eeba`: `__FreeBSD_version` bump for a changed packet header layout; the module must be built against the kernel it loads into, as always.
 - Everything else read (`ieee80211_ht.h`, `ieee80211_ratectl.h`, `ieee80211_radiotap.h`, documentation, WEP transmit and CCMP AAD fixes in `ieee80211_crypto.c`) adds or fixes without touching what the module uses.
 
 Not read: the rest of the kernel interfaces the module uses (`if_t`, SDIO and `mmc`, `taskqueue`, `firmware(9)`, bus and FDT). So "compiles on `main`" is not established.
 
-### A change that builds on 15.0, 15.1 and `main` (plan, not made)
+### A change that builds on 15.1 and `main` (plan, not made)
 
 No change is needed for the commit itself. Two optional steps:
 
@@ -617,7 +617,7 @@ No change is needed for the commit itself. Two optional steps:
    	memcpy(buf + 16, ieee80211_crypto_get_key_txmic_data(k), 8);
    	memcpy(buf + 24, ieee80211_crypto_get_key_rxmic_data(k), 8);
    #else
-   	memcpy(buf, k->wk_key, 32);	/* 15.0: no accessors */
+   	memcpy(buf, k->wk_key, 32);	/* kernels without accessors */
    #endif
    ```
 

@@ -40,6 +40,12 @@ test:
 	sh tests/test_join_summary.sh
 	sh tests/test_reload_test.sh
 	sh tests/test_fw_counters.sh
+	sh tests/test_tcp_throughput.sh
+	sh tests/test_sysctl_read.sh
+	sh tests/test_unload_gate.sh
+	sh tests/test_btc_mode.sh
+	sh tests/test_first_join_delay.sh
+	sh tests/test_teardown_race.sh
 
 coverage:
 	cd tests && $(MAKE) coverage

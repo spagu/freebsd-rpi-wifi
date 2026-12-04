@@ -8,7 +8,8 @@
  * Host-side tests for driver/cywfm_wlscan.c: the scan results captured
  * from the chip (fixtures/cyw43455-events.inc), records built field by
  * field with real information elements, malformed records, the signal
- * conversion and the channel list.
+ * conversion, the channel list and the rule for a scan asked for during a
+ * join (cywfmWlScanGo()).
  */
 
 #include <stdio.h>
@@ -398,6 +399,33 @@ testBad(void)
 }
 
 /*
+ * A hidden network can beacon an SSID element of full length with zero
+ * bytes.  The record's length and bytes reach the frame unchanged: no
+ * terminator, no shortening.
+ */
+static void
+testZeroSsid(void)
+{
+	static const uint8_t zero[6];
+	uint8_t d[CYWFM_WL_FRAME_MAX], frame[CYWFM_WL_FRAME_MAX];
+	const uint8_t *p = frame + CYWFM_WL_HDR_LEN + CYWFM_WL_BODY_FIXED;
+	struct cywfmWlBss bss;
+	uint16_t sync, count;
+	size_t len, outLen;
+
+	len = buildRecord(d, NULL, 0, 6);
+	d[BI + 18] = 6;
+	memset(d + BI + 19, 0, 6);
+	CHECK(cywfmWlEscan(d, len, &sync, &count, &bss) == CYWFM_WL_OK);
+	CHECK(bss.ssidLen == 6);
+	CHECK(cywfmWlFrame(&bss, d, frame, sizeof(frame), &outLen) ==
+	    CYWFM_WL_OK);
+	CHECK(p[0] == 0 && p[1] == 6);
+	CHECK(memcmp(p + 2, zero, sizeof(zero)) == 0);
+	CHECK(outLen == FRAME_IES(6, 4));
+}
+
+/*
  * A record with no control channel (offset 88 is 0, as seen for TKIP and
  * WEP networks, which carry no HT elements) takes it from the chanspec.
  */
@@ -586,6 +614,16 @@ testScanBusy(void)
 	CHECK(!cywfmWlScanBusy(NULL, 10, CYWFM_WL_FW_BUSY));
 }
 
+static void
+testScanGo(void)
+{
+	CHECK(cywfmWlScanGo(false, 0) == CYWFM_WL_SCAN_SEND);
+	CHECK(cywfmWlScanGo(false, 7) == CYWFM_WL_SCAN_SENT);
+	CHECK(cywfmWlScanGo(true, 0) == CYWFM_WL_SCAN_CANCEL);
+	/* No such state should exist; the rule still cancels. */
+	CHECK(cywfmWlScanGo(true, 7) == CYWFM_WL_SCAN_CANCEL);
+}
+
 int
 main(void)
 {
@@ -597,11 +635,13 @@ main(void)
 	testRates();
 	testBad();
 	testCtlFromChanspec();
+	testZeroSsid();
 	testSignal();
 	testBand();
 	testChanList();
 	testNames();
 	testScanBusy();
+	testScanGo();
 	if (failures != 0) {
 		printf("test_wlscan: %d failures\n", failures);
 		return (1);

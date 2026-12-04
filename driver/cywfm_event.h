@@ -153,8 +153,20 @@ struct cywfmEventMic {
 	uint8_t		dst[CYWFM_EVENT_ADDR_LEN];
 };
 
-/* Scan request: escan version 1, action start, all channels. */
+/*
+ * Scan request: escan version 1, action start, sync ID, then the 64
+ * bytes of scan parameters; every channel in 72 bytes, one channel
+ * (its chanspec after the 64 bytes) in CYWFM_ESCAN_PARAMS_MAX.  The
+ * scan parameters: SSID length and 32 bytes, BSSID, BSS type, scan
+ * type, probes, active, passive and home time (ms, -1: firmware
+ * default), channel count (low 16 bits) and SSID count (high 16 bits),
+ * channel list; Linux brcmfmac, struct brcmf_scan_params_le in
+ * fwil_types.h.
+ */
 #define	CYWFM_ESCAN_PARAMS_LEN	72
+#define	CYWFM_ESCAN_CHAN_LEN	2	/* one chanspec in the list */
+#define	CYWFM_ESCAN_PARAMS_MAX						\
+	(CYWFM_ESCAN_PARAMS_LEN + CYWFM_ESCAN_CHAN_LEN)
 #define	CYWFM_ESCAN_VERSION	1
 #define	CYWFM_ESCAN_START	1
 #define	CYWFM_SSID_MAX		32
@@ -162,6 +174,16 @@ struct cywfmEventMic {
 #define	CYWFM_SCAN_ABORT_LEN	66
 
 
+
+/* What a scan asks for; 0 in a field: every channel, firmware default. */
+struct cywfmEventScanReq {
+	const uint8_t	*ssid;		/* NULL with ssidLen 0: any network */
+	size_t		ssidLen;
+	bool		passive;
+	uint16_t	chanspec;	/* the one channel, 0: every channel */
+	uint32_t	nprobes;	/* probe requests per channel */
+	uint32_t	activeMs;	/* active time per channel */
+};
 
 enum cywfmEventResult {
 	CYWFM_EVENT_OK = 0,
@@ -192,7 +214,7 @@ struct cywfmEvent {
 enum cywfmEventResult cywfmEventParse(const uint8_t *buf, size_t len,
 	    struct cywfmEvent *ev);
 enum cywfmEventResult cywfmEventEscanParams(uint8_t *buf, size_t bufSize,
-	    uint16_t syncId, const uint8_t *ssid, size_t ssidLen, bool passive,
+	    uint16_t syncId, const struct cywfmEventScanReq *req,
 	    size_t *outLen);
 enum cywfmEventResult cywfmEventScanAbortParams(uint8_t *buf,
 	    size_t bufSize, size_t *outLen);

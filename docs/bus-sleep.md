@@ -1,6 +1,6 @@
 # Bus sleep and the chip's save/restore engine
 
-Specification of the chip side of bus power saving: the save/restore engine of the two chips, the registers that set it up and move the chip between sleep and wake, and the state machine with which the poll thread drives it. It has run on the Pi 4, the Pi 5 and the Zero 2 W (section 9). Behind the tunable `hw.cywfm.bus_sleep` (default 0) it replaces the default choice that the HT clock stays forced and the engine is not set up ([driver-plan.md](driver-plan.md)).
+Specification of the chip side of bus power saving: the save/restore engine of the two chips, the registers that set it up and move the chip between sleep and wake, and the state machine with which the poll thread drives it. It has run on the Pi 4, the Pi 5 and the Zero 2 W (section 9); the Pi 5 runs were made on FreeBSD 15.0 and have not been repeated on 15.1. Behind the tunable `hw.cywfm.bus_sleep` (default 0) it replaces the default choice that the HT clock stays forced and the engine is not set up ([driver-plan.md](driver-plan.md)).
 
 ## Sources and marks
 

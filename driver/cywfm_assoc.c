@@ -53,7 +53,7 @@
  * the access point).  A WEP join without a transmit key is refused
  * before any command.  Not compiled and not run on a board.
  *
- * With hw.cywfm.join_ie_rejoin 1 (default 0) a WPA or WPA2 association
+ * With hw.cywfm.join_ie_rejoin 1 (the default) a WPA or WPA2 association
  * whose request carried another element than wpa_supplicant's
  * (cywfmAssocReqCheck(), before RUN is asked for) is not reported: the
  * event task asks net80211 for AUTH again, and the AUTH to AUTH change
@@ -70,6 +70,23 @@
  * fails ends there: the next join wpa_supplicant asks for is an ordinary
  * one, and no second rejoin comes before an association is reported.
  * Not compiled.
+ *
+ * With hw.cywfm.join_seq_burst 1 (default 0) the first join after attach
+ * sends, after its settings and before its "join" command, a probe
+ * burst of random length on its channel and waits for its end
+ * (cywfmScanBurst(), cywfm_scan.c; rule in cywfm_wlburst.h), so that
+ * its first authentication does not carry the sequence number of the
+ * load before.  Every outcome of the burst leads to the join.  Not
+ * compiled.
+ *
+ * While a join runs the firmware refuses every scan request (busy), and
+ * net80211 asks again after each refusal.  A join starts from outside the
+ * scan (wpa_supplicant's MLME_ASSOC), so net80211 keeps its scan going.
+ * cywfmAssocNewState() therefore keeps cywfmAssocJoining, 1 from the change
+ * to AUTH until the next change to anything else, and cywfmScanJoinStart()
+ * (cywfm_scan.c) cancels net80211's scan before the join's commands;
+ * cywfmScanCurchan() cancels any scan asked for while the flag is 1, and
+ * sends no escan.  Not compiled.
  *
  * The SSID and the BSSID are logged only with hw.cywfm.debug; keys never.
  */
@@ -139,16 +156,23 @@ static u_int cywfmJoinIeDiffers;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_differs, CTLFLAG_RD,
     &cywfmJoinIeDiffers, 0,
     "Joins whose request carried another RSN/WPA element than the one given");
-static int cywfmJoinIeRejoin;
+static int cywfmJoinIeRejoin = CYWFM_JOIN_IE_REJOIN_DEFAULT;
 SYSCTL_INT(_hw_cywfm, OID_AUTO, join_ie_rejoin, CTLFLAG_RWTUN,
     &cywfmJoinIeRejoin, 0,
-    "1: a WPA/WPA2 association whose request element differs is left and "
-    "joined again once");
+    "1 (default): a WPA/WPA2 association whose request element differs is "
+    "left and joined again once; 0: reported as it is");
 /* Only the event task writes it. */
 static u_int cywfmJoinIeRejoins;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_ie_rejoins, CTLFLAG_RD,
     &cywfmJoinIeRejoins, 0,
     "Associations left and joined again for a differing request element");
+static int cywfmJoinSeqBurst;
+SYSCTL_INT(_hw_cywfm, OID_AUTO, join_seq_burst, CTLFLAG_RWTUN,
+    &cywfmJoinSeqBurst, 0,
+    "1: a probe burst of random length before the first join after a load; "
+    "0 (default): none");
+/* A join reached its "join" command since attach; net80211's task only. */
+static bool cywfmJoinSent;
 /* Only the event task writes it. */
 static u_int cywfmJoinUnsolicited;
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_unsolicited, CTLFLAG_RD,
@@ -168,6 +192,13 @@ struct cywfmAssocReq {
 static struct timeout_task cywfmJoinTimeout;
 static sbintime_t cywfmJoinLast;	/* uptime of the last join */
 static volatile u_int cywfmJoinRefused;	/* the firmware said no */
+/*
+ * 1 while a station change to AUTH is the last one (the join runs or is
+ * about to), 0 after any other: RUN, SCAN, INIT.  Written at the top of
+ * cywfmAssocNewState(), before its early return, read by
+ * cywfmAssocJoinRuns(); all of them run in net80211's task thread.
+ */
+static volatile u_int cywfmAssocJoining;
 static bool cywfmInfraSet;		/* DOWN, infra, UP done since attach */
 /*
  * The "wpaie" of the last join, for the check of the request
@@ -356,6 +387,9 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 		printf("cywfm: join: settings refused, errno %d\n", error);
 		return (error);
 	}
+	/* hw.cywfm.join_seq_burst: the first join since attach spends it. */
+	cywfmScanBurst(sc, &r->join, cywfmJoinSeqBurst != 0, !cywfmJoinSent);
+	cywfmJoinSent = true;
 	cywfmJoinLast = getsbinuptime();
 	/* Events from here on may be this join's (cywfmWlRejoinLate()). */
 	atomic_add_rel_int(&cywfmJoinGen, 1);
@@ -493,6 +527,14 @@ cywfmAssocJoined(enum ieee80211_state state)
 	    state == IEEE80211_S_RUN);
 }
 
+/* True while a join runs (the last station change was to AUTH). */
+bool
+cywfmAssocJoinRuns(void)
+{
+
+	return (atomic_load_acq_int(&cywfmAssocJoining) != 0);
+}
+
 /*
  * From iv_newstate, with the com lock held: the firmware side of the
  * change from vap->iv_state to nstate.  Drops the lock while it sends
@@ -509,9 +551,10 @@ cywfmAssocNewState(struct ieee80211vap *vap, int nstate)
 	u_int leftAt;
 	int error;
 
+	join = nstate == IEEE80211_S_AUTH;
+	atomic_store_rel_int(&cywfmAssocJoining, join);
 	leave = cywfmAssocJoined(vap->iv_state) &&
 	    nstate != IEEE80211_S_RUN && nstate != IEEE80211_S_ASSOC;
-	join = nstate == IEEE80211_S_AUTH;
 	if (!leave && !join)
 		return;
 	/* The rejoin of cywfmAssocRejoin(): its "join" not sent yet. */
@@ -529,6 +572,8 @@ cywfmAssocNewState(struct ieee80211vap *vap, int nstate)
 		cywfmAssocRejoinWait(leftAt);
 	}
 	if (join) {
+		/* net80211's scan ends here, before the join's commands. */
+		cywfmScanJoinStart(vap);
 		error = cywfmAssocSend(sc, &req);
 		explicit_bzero(&req, sizeof(req));
 		atomic_store_rel_int(&cywfmJoinRefused, error != 0);
@@ -805,12 +850,14 @@ cywfmAssocAttach(struct cywfmSoftc *sc)
 	cywfmJoinIeLen = 0;
 	cywfmJoinGen = 0;
 	atomic_store_rel_int(&cywfmJoinRefused, 0);
+	atomic_store_rel_int(&cywfmAssocJoining, 0);
 	atomic_store_rel_int(&cywfmRejoinDownAt, 0);
 	cywfmJoinIeDiffers = 0;
 	cywfmJoinIeRejoins = 0;
 	cywfmJoinUnsolicited = 0;
 	memset(&cywfmRejoin, 0, sizeof(cywfmRejoin));
 	cywfmInfraSet = false;
+	cywfmJoinSent = false;		/* the next join is the first */
 }
 
 /* hw.cywfm.init_set set the infrastructure mode at start. */
