@@ -358,7 +358,7 @@ The layouts come from Linux `drivers/net/wireless/broadcom/brcm80211/brcmfmac/cy
 What it settles:
 
 - **`auth_status` is supported for writing**, and the firmware checks its length: 60 bytes pass, 4 bytes get "bad length". The size of the Linux structure is right for 7.45.286. Whether all-zero flags did anything inside the firmware is not known; no event came back.
-- **`mgmt_frame` halted the firmware in passes B, C and D**: with no `wlan0`, and with `wlan0` up and no carrier, with no body or a minimal one. No status code comes back, so the firmware gives no hint whether the format is wrong or the state is. A later run narrowed it down (next section): the halt needs a value of about 12 bytes or more and an interface that was never created or is not associated. A write of this variable is still no probe, because with `recover` 0 every halt costs a reload.
+- **`mgmt_frame` halted the firmware in passes B, C and D**: with no `wlan0`, and with `wlan0` up and no carrier, with no body or a minimal one. No status code comes back, so the firmware gives no hint whether the format is wrong or the state is. A later run narrowed it down (next section): the halt needs a value of about 12 bytes or more and no country written to the firmware since the load, or an interface that is up and not associated. A write of this variable is still no probe, because with `recover` 0 every halt costs a reload.
 - **What could have gone on air:** in B, C and D at most one authentication frame (24-byte header, no body in B and C, 6 bytes in D) to the all-zero address on channel 1. No station has that address. Whether the firmware transmitted before it halted is not known.
 - **Still open:** whether `mgmt_frame` works after the firmware itself asks for external authentication (event 187 during a join to a SAE network with `extauth_enable` 1), which is when Linux uses it, or needs a version other than 0 on this build. That needs a WPA3 network and a join path that does not exist on FreeBSD yet (section above).
 
@@ -379,7 +379,15 @@ Pi 4, 15.1, `mmcbr`. Each try is a fresh load, a state, the write and 6 s of wai
 - After `ifconfig wlan0 create wlandev cywfm0 country GB` the same writes halted it once in 72 tries. That try had `wlan0` up while a join was being retried and never succeeded, which matches passes C and D above (up, no carrier). No try on an associated interface halted.
 - Zeros and the header behave alike, so the contents of the frame do not decide.
 - The halt reads `trap: mailbox 0x40012, type 0x4 epc 0x1c115a pc 0x1c115a; down`. The way back is `kldunload cywfm; kldload cywfm`, or `recover` 1, which restarted the chip in 3 of 3 halts.
-- Not known: what the firmware reads from the 12th byte on when no interface exists. The per-length rows are in [boards.md](boards.md#pi-4-unload-against-reads-mgmt_frame-monitor-and-the-stall-count-02211-t88).
+- The halt depends on a `country` write. A second run (3 tries per cell, same method) wrote 12 to 32 bytes in other states:
+  - no `wlan0`, one field of the 12- or 16-byte header nonzero at a time (version 1, dwell 100, body length 4, frame control `0x00b0`, channel 1, first destination byte 2): halted in 36 of 36, zeros included. No field avoids the halt;
+  - `wlan0` created with `country GB` and destroyed before the write: 0 of 6;
+  - `wlan0` created without `country` (net80211 shows US, the module sends no `country` to the firmware) and left down: 6 of 6;
+  - no `wlan0`, `hw.cywfm.country=GB` set before the load (sent at attach): 0 of 6;
+  - `wlan0` created without `country`, then `ifconfig wlan0 country GB`: 0 of 3.
+
+  A write of the firmware's `country` variable since the load is what keeps a 12-byte write from halting it. After one, the write gets errno 0 or error -27 (no memory). What the `country` write sets up that `mgmt_frame` later reads is not known: the firmware gives no status before it halts.
+- The per-length rows are in [boards.md](boards.md#pi-4-unload-against-reads-mgmt_frame-monitor-and-the-stall-count-02211-t88).
 
 ### The two routes
 
@@ -446,7 +454,7 @@ After the status, the association and the 4-way handshake run as for WPA2-PSK, w
 - before a join with AKM 8: `extauth_enable` 1, `wpa_auth` `0x40000`, `mfp` 2 (the refusal "WPA3-SAE is not supported" in `cywfmWlRsnSecurity()` goes); `extsae_pwe` for hash-to-element is unsupported on 7.45.286, so hunting-and-pecking only, unless a later firmware answers it;
 - enable events 187 to 190 through `event_msgs_ext` (the 144-bit `event_msgs` ends at 143; on the Pi 4 a read of `event_msgs_ext` gives errno 5, a write was not tried);
 - event 187: post the external authentication message (BSSID, SSID, AKM); event 188: post the received Authentication frame; events 189 and 190: the transmit status, if item 3 carries it;
-- the transmit request: write `mgmt_frame` (32-byte header and the body, layout above), only inside an external authentication the firmware started, since a write outside one halts the firmware when the interface is absent or not associated;
+- the transmit request: write `mgmt_frame` (32-byte header and the body, layout above), only inside an external authentication the firmware started, since a write outside one halts the firmware when no country was written since the load or the interface is up and not associated;
 - the status request: write `auth_status` (60 bytes, flags 4 success or 3 fail, peer, SSID, PMKID); the 60-byte length is accepted by 7.45.286;
 - `extsae_transition_mode` (reads 1) for WPA2/WPA3 mixed networks: what it changes is not known.
 
@@ -486,7 +494,7 @@ None for 802.11w. None in the kernel for SAE either, if a module may define its 
 
 ### Open questions
 
-1. Pi 4: whether `mgmt_frame` is accepted during an external authentication the firmware started (event 187), or needs another version number. Outside one, a write of 12 bytes or more halts the firmware when no `wlan0` was created or the interface is not associated. `cap`, `extauth_enable` and `auth_status` are answered above.
+1. Pi 4: whether `mgmt_frame` is accepted during an external authentication the firmware started (event 187), or needs another version number. Outside one, a write of 12 bytes or more halts the firmware when no country was written since the load or the interface is up and not associated. `cap`, `extauth_enable` and `auth_status` are answered above.
 2. Zero 2 W: what `extsae` means. The other names of this question are answered: none of them works there.
 3. Whether `wsec_key` index 4 or 5 with AES-CCM installs the IGTK on 7.45.286 and 7.45.96.s1 as on the chips `brcmfmac` runs, and whether the receive IPN must be set (`brcmfmac` sets it from the key sequence; the module leaves it 0).
 4. Whether `mfp` must come before `wpa_auth` or with the radio down on these builds.

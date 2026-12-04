@@ -1634,6 +1634,7 @@ machine arrive in full.
 .Pp
 Write a firmware variable to
 .Va hw.cywfm.fw_get
-only to diagnose: on the Pi 4 every
+only to diagnose: on the Pi 4 a
 .Li mgmt_frame
-write tried halted the firmware.
+write of 12 bytes or more halts the firmware when no country was set
+since the load.
