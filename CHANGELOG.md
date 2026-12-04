@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Scripts, no module change.** `tools/reload-test.sh` logs `scan_busy` and `scan_join_cancels` in the `counters:` line of every network cycle. `tools/first-join-delay.sh` refuses to start (exit 2, before any load) when the `CYWFM_WPA` file has no `ctrl_interface=` line: without it `wpa_cli` sees no state and every load logged `COMPLETED` and the address as "-". Host tests in `tests/test_reload_test.sh` and `tests/test_first_join_delay.sh`.
+- **Documentation for FreeBSD 15.1 only.** README, `docs/` and the manual page no longer carry results, columns or instructions for FreeBSD 15.0; one sentence says the module was tested on 15.0 earlier. Pi 5 results now come from its 15.1 runs alone: 5 GHz station and the monitor interface are listed for the Pi 4 (and the Zero 2 W for monitor), and the `sdiob` route on the Pi 5 is compiled for 15.1 and not run. Drafts of reports to FreeBSD keep their branch comparisons.
+
 ### Added
 - **Measured on `0.22.13-t90`.** Board runs on the Pi 4, the Zero 2 W and the Pi 5 (FreeBSD 15.1, `mmcbr`, the same `cywfm.ko` built on each, 0 warnings); 0 panics, hangs and board restarts. [docs/boards.md](docs/boards.md).
   - Teardown race, `tools/teardown-race-test.sh`, modes R, W and S, 20 loads each: 60 of 60 loads joined and 60 of 60 destroys returned 0 on every board, 0 `Fatal` or `panic` lines, 0 restarts. The destroy waited for an ioctl in progress in 15 of 20 S loads on the Pi 4, 14 of 20 on the Zero 2 W and 8 of 20 on the Pi 5, the longest wait 69 ms.
