@@ -269,6 +269,18 @@ same "no CYWFM_WPA: exit status 2" "$?" 2
 has "no CYWFM_WPA: says so" "$OUT" "CYWFM_WPA must name a readable"
 CYWFM_WPA=/nonexistent sh "$FJD" 1 "$MODDIR/test-cywfm.ko" "$LOG" > "$OUT" 2>&1
 same "unreadable CYWFM_WPA: exit status 2" "$?" 2
+echo 'network={ ssid="x" }' > "$WORK/noctrl.conf"
+echo '#ctrl_interface=/var/run/wpa_supplicant' >> "$WORK/noctrl.conf"
+reset
+CYWFM_WPA="$WORK/noctrl.conf" sh "$FJD" 1 "$MODDIR/test-cywfm.ko" "$LOG" > "$OUT" 2>&1
+same "CYWFM_WPA without ctrl_interface: exit status 2" "$?" 2
+has "CYWFM_WPA without ctrl_interface: says so" "$OUT" "has no ctrl_interface= line"
+same "CYWFM_WPA without ctrl_interface: nothing done" "$(cat "$S/calls" "$S/kenv" | wc -l | tr -d ' ')" 0
+printf '  ctrl_interface=DIR=/var/run/wpa_supplicant\n' > "$WORK/indent.conf"
+reset
+run 1 CYWFM_DELAYS=2 CYWFM_WPA="$WORK/indent.conf"
+same "indented ctrl_interface accepted: exit status 0" "$?" 0
+reset
 env CYWFM_WPA="$CONF" sh "$FJD" 0 "$MODDIR/test-cywfm.ko" "$LOG" > "$OUT" 2>&1
 same "zero loads: exit status 2" "$?" 2
 mkdir "$WORK/alone"

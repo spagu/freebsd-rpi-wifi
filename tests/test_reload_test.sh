@@ -76,7 +76,7 @@ hw.cywfm.version) echo 0.1.0-a ;;
 hw.cywfm.card_intr|hw.cywfm.f2_block|hw.cywfm.bus_hs) echo -1 ;;
 hw.cywfm.bus_hs_why) echo "default speed" ;;
 hw.cywfm.tx_drop.bus) echo 0 ;;
-hw.cywfm) ;;
+hw.cywfm) printf "hw.cywfm.flow_stops: 3\nhw.cywfm.scan_busy: 1\nhw.cywfm.scan_join_cancels: 2\nhw.cywfm.scans: 9\n" ;;
 *) echo 7 ;;
 esac'
 stub iperf3 'ls "$TMPDIR" >> $S/tmpnames; f=$S/tx; for a in "$@"; do [ "$a" = -R ] && f=$S/rx; done
@@ -288,6 +288,9 @@ CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_BUS_HS=1 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$R
 same "restore: kenv is the last thing before the boot module" "$(tail -n 2 "$S/order" | sed -n 1p | cut -c1-4)" kenv
 same "restore: the boot module is loaded last" "$(tail -n 1 "$S/order")" kldload
 has "restore: card_intr removed" "$S/kenv" '-u hw.cywfm.card_intr'
+has "counters line: flow_stops" "$LOG" 'counters: flow_stops: 3 '
+has "counters line: scan_busy and scan_join_cancels" "$LOG" 'scan_busy: 1 scan_join_cancels: 2 '
+hasNot "counters line: other counters left out" "$LOG" ' scans: 9'
 
 # --- the operator's kenv values are back after the run ---------------------
 lastOf() {	# lastOf file fixed-text: line number of the last match

@@ -44,9 +44,9 @@
 #
 # Needs next to it: board-lib.sh, kenv-keep.sh, join-summary.sh and
 # join-count.awk.  CYWFM_WPA is a wpa_supplicant.conf with
-# ctrl_interface=/var/run/wpa_supplicant; keep it outside the repository,
-# it holds the passphrase.  The log has neither network name, passphrase
-# nor MAC address.
+# ctrl_interface=/var/run/wpa_supplicant (refused without one, exit 2);
+# keep it outside the repository, it holds the passphrase.  The log has
+# neither network name, passphrase nor MAC address.
 #
 #   CYWFM_WPA        the configuration file (required)
 #   CYWFM_DELAYS     seconds, separated by spaces (default "2 8 30")
@@ -86,6 +86,12 @@ tune=${CYWFM_TUNE:-}
 
 if [ -z "$wpaConf" ] || [ ! -r "$wpaConf" ]; then
 	echo "first-join-delay: CYWFM_WPA must name a readable wpa_supplicant.conf" >&2
+	exit 2
+fi
+# Without a control interface wpa_cli sees no state: every load would wait
+# CYWFM_WPA_WAIT s and log COMPLETED and the address as "-".
+if ! grep -q '^[[:space:]]*ctrl_interface=' "$wpaConf"; then
+	echo "first-join-delay: $wpaConf has no ctrl_interface= line; wpa_cli needs it" >&2
 	exit 2
 fi
 for numV in loadsPer wpaWait addrWait; do

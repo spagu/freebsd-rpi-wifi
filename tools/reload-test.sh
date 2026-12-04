@@ -328,7 +328,7 @@ netCycle() {
 	[ -z "$gw" ] || wait "$pingPid"
 	pingPid=
 	step "cycle $i: silent $silent; pings: $(grep 'packets transmitted' "$pings"); flood: $(grep 'packets transmitted' "$flood")"
-	step "cycle $i: counters: $(sysctl hw.cywfm | grep -E '\.(fc_mask|flow_stops|flow_starts|rx_packets|tx_packets|tx_queued|rx_errors|ctl_timeouts|mailbox|queue_full): ' | sed 's/hw.cywfm.//' | tr '\n' ' ')"
+	step "cycle $i: counters: $(sysctl hw.cywfm | grep -E '\.(fc_mask|flow_stops|flow_starts|rx_packets|tx_packets|tx_queued|rx_errors|ctl_timeouts|mailbox|queue_full|scan_busy|scan_join_cancels): ' | sed 's/hw.cywfm.//' | tr '\n' ' ')"
 	if [ -n "$tcpHost" ]; then
 		tcpRun tx ""
 		tcpRun rx -R
