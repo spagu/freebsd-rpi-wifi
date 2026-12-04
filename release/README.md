@@ -4,11 +4,11 @@ A built `cywfm.ko` for cards prepared without a compiler on the board ([docs/ins
 
 | Directory | Module | Built on | SHA-256 |
 | --- | --- | --- | --- |
-| `freebsd-15.1-arm64/` | `0.22.11-t88` | FreeBSD 15.1-RELEASE-p7, GENERIC arm64 (`kern.osreldate` 1501000), on a Zero 2 W | `6396ecbc6aa9a24c28c78478cbf24e4338a09e22c9bc03192d45e929d68d471b` |
+| `freebsd-15.1-arm64/` | `0.22.13-t90` | FreeBSD 15.1-RELEASE-p7, GENERIC arm64 (`kern.osreldate` 1501000), `mmcbr`, on a Pi 5 | `f4bbd4754392df1e74d3928a4a58b7ff95089f10dd2f2d27f104640cc6935a35` |
 
-The file is the module built from the sources of the `v0.22.11` tag. The build on the Pi 4 and the build on the Zero 2 W gave the same bytes (measured), and that file is the `/boot/modules` module of all three boards, each of which boots from `rc.conf` onto Wi-Fi with it (measured). Check a copy with the `SHA256` file beside it. The two prepare-card scripts read the module from this directory.
+The file is the module built from the sources of the `v0.22.13` tag. The builds on the Pi 4, the Zero 2 W and the Pi 5 gave the same bytes (measured). Check a copy with the `SHA256` file beside it. The two prepare-card scripts read the module from this directory.
 
-FreeBSD 15.0 was supported earlier: its build of this version (SHA-256 `c7ee81e5d25c1e008597a0ef645661f5f8eb0f5a99d14abd5339fd741c96d9d0`) is no longer shipped here, but stays in the git history at the `v0.22.11` tag and as an asset of pre-release `0.22.11`.
+FreeBSD 15.0 was supported earlier; its build is no longer shipped here, but stays in the git history at the `v0.22.11` tag and as an asset of pre-release `0.22.11`.
 
 The release archives are on the GitHub releases page of [spagu/freebsd-rpi-wifi](https://github.com/spagu/freebsd-rpi-wifi/releases), one archive per FreeBSD release.
 
@@ -37,7 +37,7 @@ make package    # builds driver/cywfm.ko, then runs tools/package.sh
 tools/package.sh -k path/to/cywfm.ko    # packs a module that is already built
 ```
 
-The archive lands in this directory (`-o dir` changes that; `*.tar.gz` here is ignored by git) and is named `cywfm-<module version>-freebsd-<release>-<arch>.tar.gz`, for example `cywfm-0.22.11-t88-freebsd-15.1-arm64.tar.gz`. The version is `CYWFM_VERSION` of `driver/cywfm.c`, the release and architecture are `uname -r` (cut at the dash) and `uname -m` of the machine that packs; `-v`, `-r` and `-a` set them. Build on the target release: a module records the kernel version it was built on as its minimum (see above), and the module must come from the checkout of the tag, so that `hw.cywfm.version` matches the tag.
+The archive lands in this directory (`-o dir` changes that; `*.tar.gz` here is ignored by git) and is named `cywfm-<module version>-freebsd-<release>-<arch>.tar.gz`, for example `cywfm-0.22.13-t90-freebsd-15.1-arm64.tar.gz`. The version is `CYWFM_VERSION` of `driver/cywfm.c`, the release and architecture are `uname -r` (cut at the dash) and `uname -m` of the machine that packs; `-v`, `-r` and `-a` set them. Build on the target release: a module records the kernel version it was built on as its minimum (see above), and the module must come from the checkout of the tag, so that `hw.cywfm.version` matches the tag.
 
 ```
 cywfm-<version>-freebsd-<release>-<arch>/

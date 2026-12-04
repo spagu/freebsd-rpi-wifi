@@ -221,6 +221,7 @@ All notable changes to this project will be documented in this file.
   - To confirm on the Zero 2 W: in one boot and one quiet spell, alternate `0.21.0-t61` and `0.21.11-t63` (and `0.16.1-t36`), with several 39 MB runs from the board for each. Read `hw.cywfm.polls`, `tx_waits`, `flow_stops` and `tx_drop.queue_full` before and after each run, as in R1c. The fix works if `0.21.11-t63` reaches the rate of `0.16.1-t36` or more, at about 540 polls per second under load or more. It does not if it stays at about 455 polls per second.
 
 ### Changed
+- **Release `0.22.13`: the module in `release/` is `0.22.13-t90`** (SHA-256 `f4bbd4754392df1e74d3928a4a58b7ff95089f10dd2f2d27f104640cc6935a35`, FreeBSD 15.1, `mmcbr`). The Pi 4, the Zero 2 W and the Pi 5 built the same bytes. [release/README.md](release/README.md).
 - **`hw.cywfm.join_ie_rejoin` is on by default** (`0.22.12-t90`). Set 0 to switch it off. Measured earlier on the Pi 5 against the Zero 2 W's `hostapd` without WMM; not run as the default on the Pi 4 or the Zero 2 W against such an access point.
 - **`hw.cywfm.btc_mode`** (`0.22.12-t90`): reads the firmware at each call, root only, left out of `sysctl -a`, one firmware command per read, no value kept in the module. The firmware reports 0 until a country is set (after the create on the Zero 2 W) and 1 after. [docs/bt-coex.md](docs/bt-coex.md).
 - **`hw.cywfm.chip_state`** (`0.22.12-t90`): the text is the reply of the sysctl itself, and the size probe reserves the whole line.
