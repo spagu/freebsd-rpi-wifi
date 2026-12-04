@@ -2,7 +2,7 @@
 
 What the module does when the bus fails, a firmware command gets no answer or the firmware stops. Sections 1 and 2 describe the module before the recovery was built, sections 3 to 11 describe the recovery, and section 12 gives the order of the work and the board checks.
 
-Status: built and compiled for `mmcbr` and `sdiob` on the Pi 4 and for the Zero 2 W, 0 warnings. The decision, the stall memory and the trap record parsing are host-tested at 100% of lines and branches. The thread, the mutex, the sysctls and the chip reads are not host-tested. Board checks of module `0.22.8-t85` ran on all three boards: the Zero 2 W (FreeBSD 15.1), the Pi 4 (FreeBSD 15.1, `mmcbr`) and the Pi 5 (FreeBSD 15.0), each with the module built on the board, 0 warnings, 0 panics, 0 hangs and 0 board restarts ([Zero 2 W](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85), [Pi 4](boards.md#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85), [Pi 5](boards.md#pi-5-error-recovery-and-board-defaults-0228-t85)). The real trap and its record ran on the Pi 4. The real `bus`, `frames` and `stall` faults have not run on any board; section 12 lists what ran and what did not.
+Status: built and compiled for `mmcbr` and `sdiob` on the Pi 4 and for the Zero 2 W, 0 warnings. The decision, the stall memory and the trap record parsing are host-tested at 100% of lines and branches. The thread, the mutex, the sysctls and the chip reads are not host-tested. Board checks of module `0.22.8-t85` ran on two boards: the Zero 2 W and the Pi 4 (FreeBSD 15.1, `mmcbr`), each with the module built on the board, 0 warnings, 0 panics, 0 hangs and 0 board restarts ([Zero 2 W](boards.md#zero-2-w-error-recovery-and-board-defaults-0228-t85), [Pi 4](boards.md#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85)). The real trap and its record ran on the Pi 4. The real `bus`, `frames` and `stall` faults have not run on any board; section 12 lists what ran and what did not.
 
 Every statement carries one of these marks:
 
@@ -139,7 +139,7 @@ Everything in sections 3 to 10 is common code, and both layers build the same fi
 | Who waits for the recovery thread | `MOD_UNLOAD` | detach, together with the start thread |
 | `hw.cywfm.start` | `none` | keeps describing the start thread; after a down it still reads `done`. `hw.cywfm.fault` is the one to read |
 
-Where the start power-cycles the chip, a restart begins from a cold chip. Where it does not (the Pi 5 by default, every `sdiob` board), a restart is the same as an in-place reload: CPU halt at stop, then a wait for the first interrupt of the new firmware at start. The Pi 5 reloaded that way 23 times without a failure ([pi5.md](pi5.md), "The host side", measured), but no reload has followed a trap or a bus failure (not checked). A warm restart cannot clear a bus that stopped answering, so `bus` and `frames` go down there. And `unload_reset` 1 or 2 left the Pi 5 without an answer to CMD5 until a board restart ([pi5.md](pi5.md#resets-and-the-power-line), measured), so a warm chip with `unload_reset` set is never restarted. Design.
+Where the start power-cycles the chip, a restart begins from a cold chip. Where it does not (the Pi 5 by default, every `sdiob` board), a restart is the same as an in-place reload: CPU halt at stop, then a wait for the first interrupt of the new firmware at start. A Pi 5 reload after a halt-only unload came up with an answer from the chip ([pi5.md](pi5.md), "The host side", measured on the board), but no reload has followed a trap or a bus failure (not checked). A warm restart cannot clear a bus that stopped answering, so `bus` and `frames` go down there. And `unload_reset` 1 or 2 left the Pi 5 without an answer to CMD5 until a board restart ([pi5.md](pi5.md#resets-and-the-power-line), measured), so a warm chip with `unload_reset` set is never restarted. Design.
 
 The softc already knows whether the start power-cycles the chip: `sc->bus->warm` (`cywfm_sdiob.c:343`) and `sc->warmChip` (`cywfm_mmcbr.c:128`, true when the module did not cycle `WL_ON`). No new field goes into the board profiles of `driver/cywfm_board.c`, and there is no `#ifdef`. The decision takes `coldStart = !sc->bus->warm && !sc->warmChip`. Design.
 
@@ -401,7 +401,7 @@ The kernel side (thread, mutex, sysctls, the chip reads of `cywfmTrapRead()`) is
 
 ## 12. Order of the work and board checks
 
-Steps 1 to 7 are done and compiled; the board checks below ran on the Zero 2 W, the Pi 4 and the Pi 5 (results after the table). Steps 3, 4 and 5 were written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
+Steps 1 to 7 are done and compiled; the board checks below ran on the Zero 2 W and the Pi 4 (results after the table). Steps 3, 4 and 5 were written against the interfaces in sections 4 and 10 and touch different files, so they can go in parallel; they merge in the order 2, 5, 4, 3. Board checks run one person per board, and a load on the Pi 4 needs the board owner's agreement. Faults are tested on the boards by injection (`fault_inject`); the only real fault provoked is the trap on the Pi 4.
 
 | Step | Files | Check | Board |
 | --- | --- | --- | --- |
@@ -464,23 +464,9 @@ Pi 4, FreeBSD 15.1, `mmcbr`, module built on the board, 0 warnings (`sdiob` comp
 
 When `wlan0` goes away the daemons log it and end on their own: `wpa_supplicant` writes `CTRL-EVENT-DISCONNECTED` with `reason=3 locally_generated=1`, then "Device not configured", "Error reading packet, has device disappeared?" and `CTRL-EVENT-TERMINATING`; `dhclient` writes "receive_packet failed on wlan0: Device not configured" and exits.
 
-Pi 5, FreeBSD 15.0, full series, module built on the board, 0 panics, 0 hangs, 0 board restarts ([boards.md](boards.md#pi-5-error-recovery-and-board-defaults-0228-t85)):
+What the checks show about the plan above: `ctl_timeouts` rises with a 1 ms limit only when the card interrupt is off (the Zero 2 W, and the Pi 4 with `card_intr=0`); with the card interrupt on, the answer beats the limit and the counter stays 0. A 4-byte zero write to `mgmt_frame` does not halt the firmware on the Pi 4 in this run; the 32-byte write does, and the trap record is then read every time.
 
-| Check | Result |
-| --- | --- |
-| first load, no tunables | joined, DHCP, ping 20 of 20; `fault` `none`, `card_intr_active` 0 |
-| reload with the network up | 10 of 10 cycles to `net80211` with an address; two cycles lost 1 and 2 pings of 50 |
-| range checks | `EINVAL` 3 of 3 |
-| injected 1 to 5, `recover` 0 | 25 of 25 `down` with one fault line, a clean unload and a fresh load |
-| injected 1 to 5, `recover` 1 | 25 of 25: `bus` and `frames` 10 of 10 `down` with "chip not power-cycled"; `trap`, `silent` and `stall` 15 of 15 restarted, a scan listed networks after |
-| restart limit | 3 of 3 |
-| partial restart | 10 of 10 |
-| unload 0.1 to 0.9 s after the injection | 20 of 20, no `EBUSY` |
-| `ctl_timeout_ms` 1, 20 `fw_get=ver` | `ctl_timeouts` 0 to 20, `fault` `none` 20 of 20 |
-
-What the checks show about the plan above: `ctl_timeouts` rises with a 1 ms limit only when the card interrupt is off (the Zero 2 W and the Pi 5, and the Pi 4 with `card_intr=0`); with the card interrupt on, the answer beats the limit and the counter stays 0. A 4-byte zero write to `mgmt_frame` does not halt the firmware on the Pi 4 in this run; the 32-byte write does, and the trap record is then read every time.
-
-The `devctl` notifications were captured on the Pi 5 on `0.22.11-t88` for two injected faults: `RESTARTED` with `class=trap` and `DOWN` with `class=bus`, 2 of 2. Not run on any board: the real `bus`, `frames` and `stall` faults. Not run on the Pi 5: a real trap (nobody at the power switch). Not run on `sdiob`: everything (compiled only).
+Not run on any board: the real `bus`, `frames` and `stall` faults. Not run on the Pi 5: error recovery under 15.1, and a real trap (nobody at the power switch). Not run on `sdiob`: everything (compiled only).
 
 ## Decisions
 

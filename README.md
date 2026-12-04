@@ -94,7 +94,7 @@ Each item has run on a tested board.
 
 - **Loadable module** for the stock GENERIC kernel, with no kernel rebuild or patch.
 - **A normal `wlan0`:** a net80211 interface for `ifconfig(8)`, `wpa_supplicant(8)`, `dhclient(8)` and `rc.conf(5)`.
-- **Station mode** at 2.4 GHz on every tested board and at 5 GHz on the Pi 4 and Pi 5.
+- **Station mode** at 2.4 GHz on every tested board and at 5 GHz on the Pi 4.
 - **WPA2-PSK** and open networks.
 - **Access point mode** with `hostapd(8)` ([test plan](docs/hostap-test-plan.md)).
 - **Start at boot** from `rc.conf(5)`.
@@ -147,7 +147,7 @@ Each is switched on with a loader tunable and leaves the module as it is when of
 | Power save | `hw.cywfm.pm` | 802.11 power save in the firmware ([doc](docs/sysctl.md)) |
 | 802.11w | `hw.cywfm.mfp` | protected management frames ([doc](docs/net80211-design.md)) |
 | Hidden SSID without a restart | `hw.cywfm.ap_hide_live` | access point: `ifconfig wlan0 hidessid` on a running network takes effect without restarting it ([doc](docs/sysctl.md)) |
-| Monitor interface | `hw.cywfm.monitor` | `wlanmode monitor` with radiotap headers for `tcpdump(1)`; run on the Zero 2 W, the Pi 4 and the Pi 5 ([doc](docs/monitor-mode.md)) |
+| Monitor interface | `hw.cywfm.monitor` | `wlanmode monitor` with radiotap headers for `tcpdump(1)`; run on the Zero 2 W and the Pi 4 ([doc](docs/monitor-mode.md)) |
 | Access point start retry | `hw.cywfm.ap_up_retry` | starts again an interface-up that net80211 dropped; on by default, 0 switches it off; run on the Pi 4 and the Zero 2 W ([doc](docs/hostap-net80211.md)) |
 | Station rejoin | `hw.cywfm.join_ie_rejoin` | leaves and joins again once when the first WPA2 request carried another element than `wpa_supplicant` gave; on by default, `0` switches it off ([doc](docs/net80211-design.md)) |
 | Probe burst before the first join | `hw.cywfm.join_seq_burst` | sends 1 to 16 probe requests on the join's channel before the first join after a load; off by default ([doc](docs/sysctl.md)) |

@@ -84,7 +84,7 @@ What the driver does and why.
 
 - **Native driver, no Linux code.** The driver is written against FreeBSD's own SDIO and net80211 interfaces. LinuxKPI and Linux `brcmfmac` sources are neither a base nor linked in. The BSD-licensed `bwfm(4)` drivers are the porting reference, with their notices kept on code taken from them; Linux `brcmfmac` is readable documentation of the chip's behaviour only.
 - **Module only, no kernel rebuild.** The module carries its own SDIO layer and drives the controller through the stock bridge interface ([findings.md](findings.md), section 4). What the other kernel (MMCCAM) would give and cost is compared in [kernel-stacks.md](kernel-stacks.md).
-- **Two bus layers, one per module build.** `mmcbr` (classic MMC stack, GENERIC) is the route of every tested board, the Pi 5 included ([pi5.md](pi5.md)). `sdiob` is a second layer for kernels with `options MMCCAM`, selected by the kernel the module is built for. It was compiled and run on the Pi 5 under a `GENERIC-MMCCAM` kernel: attach, card identification and the chip ID work; the firmware does not start on that route yet ([pi5.md](pi5.md), [kernel-stacks.md](kernel-stacks.md), [test-matrix.md](test-matrix.md)). `aphor/FreeBSD15-RPi5-modules` is read for what the hardware and `sdiob` do; no code is taken from it, because its driver files carry no copyright notice or licence header.
+- **Two bus layers, one per module build.** `mmcbr` (classic MMC stack, GENERIC) is the route of every tested board, the Pi 5 included ([pi5.md](pi5.md)). `sdiob` is a second layer for kernels with `options MMCCAM`, selected by the kernel the module is built for. It is compiled for 15.1 and not run on 15.1 ([pi5.md](pi5.md), [kernel-stacks.md](kernel-stacks.md), [test-matrix.md](test-matrix.md)). `aphor/FreeBSD15-RPi5-modules` is read for what the hardware and `sdiob` do; no code is taken from it, because its driver files carry no copyright notice or licence header.
 - **One loadable module that grows by observable capabilities.** The module is out of tree, named `cywfm`, licensed BSD-2-Clause.
 - **Firmware files in the repository.** They sit in `firmware/` with their licence texts; the scripts take them from there and check the SHA-256 sums ([findings.md](findings.md), section 3; [firmware/README.md](../firmware/README.md)).
 - **Start sequence of the firmware.** The order and the values of OpenBSD `bwfm(4)` and Linux `brcmfmac`: code at the RAM base, packed NVRAM at the end of RAM, SDIO core interrupt status cleared, reset vector (first word of the code) to address 0, CPU out of reset without the halt bit, HT clock requested and forced, framing version 4 in the mailbox data register, function 2 enabled, host interrupt mask `0x200000f0` (mailbox and chip-active), watermark 8. Memory moves in 64-byte byte-mode CMD53 ([findings.md](findings.md), section 5). The read-back comparison is on by default (`hw.cywfm.fw_verify`) and costs 0.27 s per load.
@@ -108,7 +108,7 @@ What the driver does and why.
 
 Open:
 
-- **Supported FreeBSD versions.** The driver is built and tested on 15.1; it was developed and tested on 15.0 earlier. 15.1 has identical bus sources ([findings.md](findings.md), section 1). Runs per board: [test-matrix.md](test-matrix.md).
+- **Supported FreeBSD versions.** The driver is built and tested on 15.1. Runs per board: [test-matrix.md](test-matrix.md).
 
 ## Test setup
 

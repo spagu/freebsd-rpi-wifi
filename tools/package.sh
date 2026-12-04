@@ -13,7 +13,7 @@
 #   -k module   cywfm.ko to pack (default driver/cywfm.ko)
 #   -o dir      where the archive goes (default: release/)
 #   -v version  module version (default: CYWFM_VERSION of driver/cywfm.c)
-#   -r release  FreeBSD release, as in 15.0 (default: uname -r, cut at the dash)
+#   -r release  FreeBSD release, as in 15.1 (default: uname -r, cut at the dash)
 #   -a arch     architecture, as in arm64 (default: uname -m)
 #
 # The cywfm/ folder in the archive is made by tools/stage-card.sh, the

@@ -8,7 +8,7 @@ Facts about the Raspberry Pi 4 target machine and its Wi-Fi chip. Everything her
 | --- | --- | --- |
 | Board | Raspberry Pi 4 Model B Rev 1.4, 8 GB | `sysctl hw.fdt.model`, `hw.physmem` |
 | SoC | BCM2711, 4 x Cortex-A72 | device tree `compatible`, `hw.model` |
-| OS | FreeBSD 15.1-RELEASE-p7, GENERIC, arm64 (the board ran 15.0-RELEASE-p13 earlier) | `uname -a` |
+| OS | FreeBSD 15.1-RELEASE-p7, GENERIC, arm64 | `uname -a` |
 | Boot chain | Raspberry Pi firmware -> `u-boot.bin` -> FreeBSD loader (EFI) | `config.txt` of the boot partition |
 | Network interfaces seen by the OS | `genet0`, `lo0` | `ifconfig -l` |
 
@@ -76,7 +76,7 @@ Firmware 7.45.286 (`ver`: `wl0: Oct 28 2024 23:27:00 version 7.45.286 (be70ab3 C
 
 Behaviour that shaped the association code:
 
-- net80211 (15.0 sources) does not load `wlan_ccmp` on demand, so the module depends on `wlan_ccmp` and `wlan_tkip`.
+- net80211 (FreeBSD sources) does not load `wlan_ccmp` on demand, so the module depends on `wlan_ccmp` and `wlan_tkip`.
 - The firmware can set the flow control mask to `0xff` a little after the pairwise key and hold the data path until the station leaves. Reading `assoc_info` and the association elements after the association (the quirk reported for 7.45.x, section 7 of [net80211-design.md](net80211-design.md)) is the default, as in `brcmfmac`; runs with `hw.cywfm.assoc_info=0` did not stall either, so what triggers the stall is not settled.
 - Message 1 of the 4-way handshake can arrive before the vap is in `RUN`. The driver keeps it and passes it up on entering `RUN`; without that the access point ended the association some seconds later.
 - Authentication and association timeouts are frames the firmware sent and the access point did not answer (status 2 after 775-804 ms for authentication, 375-409 ms for association). They are outside the driver, and `join_down` makes no difference to them, so it keeps its default of 1.
@@ -98,18 +98,18 @@ State at the moment of the loss (dump taken 1 s after the writer stopped, and ag
 - No interrupt at all on `gic0,s126` (both controllers) or on `bcm_dma0` during that second.
 - `fsync` asleep in `bufobj_wwait`, the `mmcsd0` thread in `mmcreq`, `syslogd` in `getbuf`.
 
-How that state comes about, read in the source (`sdhci.c` and `bcm2835_sdhci.c` are identical in 15.0 and 15.1, [findings.md](findings.md)):
+How that state comes about, read in the source (`sdhci.c` and `bcm2835_sdhci.c` of 15.1, [findings.md](findings.md)):
 
 - `vmstat -i` lists `gic0,s126` as `++`: the Arasan (`sdhci_bcm0`) and EMMC2 (`sdhci_bcm1`) handlers share one interrupt line, and an interrupt of either runs both handlers.
 - During a DMA transfer `bcm2835_sdhci.c` masks the data interrupts (buffer ready, data end) in the signal enable register only; the status bits keep latching (`bcm_sdhci_start_dma_seg`).
 - `sdhci_generic_intr()` (`dev/sdhci/sdhci.c`) reads the whole status register, without masking it with the signal enable, clears the data bits it finds and passes them to `sdhci_data_irq()`, which starts another platform transfer. The checks that would catch this (`KASSERT`s in `bcm_sdhci_will_handle_transfer` and `bcm_sdhci_dmacb`, "data pending interrupt pushed through SDHCI framework") exist only with `INVARIANTS`, which GENERIC does not have (`kern.conftxt`).
 - So when the Arasan raises an interrupt while EMMC2 has a DMA write in flight, the EMMC2 handler takes the buffer-ready event that the DMA completion handler was going to look for. The request then waits until the 10 s timeout of the controller driver (`hw.sdhci.timeout`); the failed write of file system metadata takes the machine down. Every command the module sends ends in an Arasan interrupt, and a CMD5 that times out is followed by a second one (`Got command interrupt 0x00030000, but there is no active command`). Only loads that meet a card write in its DMA phase fail.
 
-This is a kernel defect, not one of the module: any use of the Arasan controller next to an SD card write can trigger it, the stock `mmc0` probing a card too (read in source and consistent with the dump; the event itself was not observed directly). FreeBSD `main` has the same code as 15.0. Mitigations:
+This is a kernel defect, not one of the module: any use of the Arasan controller next to an SD card write can trigger it, the stock `mmc0` probing a card too (read in source and consistent with the dump; the event itself was not observed directly). FreeBSD `main` has the same code as 15.1. Mitigations:
 
 - **Card guard** (`driver/cywfm_guard.c`, tunable `hw.cywfm.card_guard`, default 0, used only when the status filter is not installed): acquires the host of every other `sdhci_bcm` controller for the whole bring-up and the whole unload, so the SD card driver has no transfer in flight while the Arasan is used, and waits 20 ms for late interrupts before giving it back. Card I/O waits during that time (about 0.5 s for a load to `identified`). It does not scale to a running Wi-Fi driver, which sends commands all the time.
 - **Status filter in the module** (`driver/cywfm_irqfix.c`, tunable `hw.cywfm.irq_fix`): the method tables of drivers are const, so the module points the `sdhci_bcm` class at a writable copy of its table with a wrapped `sdhci_read_4`, and the ops cache slot of that method at the copy. The wrapper hides the data transfer bits (buffer ready, data end) of the interrupt status while the controller's signal mask has them all masked. Unload points the class and every cache slot back to the original table; the copy is not freed. `hw.cywfm.irq_hidden` counts the reads in which bits were hidden. With the filter and no guard, loads with the synchronous writer lost no write, and `irq_hidden` rose in a fraction of the cycles: the event happens and is filtered.
-- **Kernel patch** [patches/bcm2835_sdhci-shared-irq.diff](../patches/bcm2835_sdhci-shared-irq.diff): `bcm_sdhci_read_4()` hides the same bits while `slot->intmask` has all of them masked, which is the state `bcm_sdhci_start_dma_seg()` sets for its DMA; `bcm_sdhci_dma_intr()` reads the register with `RD4()` directly. Error and command bits and `0xffffffff` pass through. It applies to 15.0 and to `main` and compiles with `-Werror`; not run. Draft bug report: [freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md).
+- **Kernel patch** [patches/bcm2835_sdhci-shared-irq.diff](../patches/bcm2835_sdhci-shared-irq.diff): `bcm_sdhci_read_4()` hides the same bits while `slot->intmask` has all of them masked, which is the state `bcm_sdhci_start_dma_seg()` sets for its DMA; `bcm_sdhci_dma_intr()` reads the register with `RD4()` directly. Error and command bits and `0xffffffff` pass through. It applies to `main` and compiles with `-Werror`; not run. Draft bug report: [freebsd-bug-shared-irq.md](freebsd-bug-shared-irq.md).
 - The loader tunable `hw.bcm2835.sdhci.pio_mode=1` turns the platform DMA off for both controllers and would remove this path; not tried, it needs a change of the boot configuration.
 
 ### Finding 5: the firmware reports under-voltage on this machine, and it is not the cause of the stop

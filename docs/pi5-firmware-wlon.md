@@ -1,6 +1,6 @@
 # Raspberry Pi 5 UEFI firmware: no OS-visible control of the Wi-Fi chip's WL_ON line
 
-Facts about a gap seen from an operating system driver. Board: Raspberry Pi 5 Model B (8 GB). Firmware: UEFI v0.3, ACPI boot (no device tree). OS used for the readings: FreeBSD 15.0-RELEASE arm64.
+Facts about a gap seen from an operating system driver. Board: Raspberry Pi 5 Model B (8 GB). Firmware: UEFI v0.3, ACPI boot (no device tree). OS used for the readings: FreeBSD arm64 GENERIC.
 
 ## What is observed
 

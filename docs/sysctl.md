@@ -66,14 +66,14 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `leave_disassoc` | 1 | 1: `DISASSOC` to the firmware when the network is left; 0: none (diagnostic; the link down comes about 2 s after the leave, so `join_ie_rejoin` stops waiting for it after 1000 ms and its join then fails, measured); *live* |
 | `leave_wait_ms` | 0 | wait after that `DISASSOC` before the next command, 0 to 2000 ms; diagnostic; *live* |
 | `join_wait_ms` | 0 | wait after a join's `UP` before the join is sent, 0 to 2000 ms; diagnostic; the join of the `join_ie_rejoin` rejoin waits at least 1000 ms, the larger of the two; no help for the first join on the Pi 4 (measured, 20 loads); *live* |
-| `join_ie_rejoin` | 1 | 1: a WPA or WPA2 association whose request carried another RSN or WPA element than `wpa_supplicant`'s is not reported; the station leaves, waits for the link down of the association left (at most 1000 ms) and 500 ms more, and sends the same join once more, at least 1000 ms after the join's `UP`; the second association is reported whatever its request holds, and no second rejoin comes before an association is reported; never for open or WEP; needs `assoc_info` 1; *live*; measured on the Pi 5 against the Zero 2 W's access point (hostapd without WMM) with 1: a median of 4.9 s to connected (19 of 20 loads within 8 s), against 15.6 s with 0 (20 and 10 loads); on the Pi 5 against a consumer router, 24 loads: `join_ie_differs` 0 in 24 of 24, so the rejoin never acted, 24 of 24 loads joined and 240 of 240 pings were answered; not measured with the default 1: the Zero 2 W and the Pi 4 as stations; 0 in `loader.conf` or with `sysctl` restores the earlier behaviour |
+| `join_ie_rejoin` | 1 | 1: a WPA or WPA2 association whose request carried another RSN or WPA element than `wpa_supplicant`'s is not reported; the station leaves, waits for the link down of the association left (at most 1000 ms) and 500 ms more, and sends the same join once more, at least 1000 ms after the join's `UP`; the second association is reported whatever its request holds, and no second rejoin comes before an association is reported; never for open or WEP; needs `assoc_info` 1; *live*; not measured on 15.1 with the default 1: the Zero 2 W and the Pi 4 as stations; 0 in `loader.conf` or with `sysctl` restores the earlier behaviour |
 | `join_seq_burst` | 0 | 1: a probe burst of 1 to 16 probe requests on the join's channel before the first join after a load, then the join; the sequence counter of the 43455 restarts at each load and the burst is meant to move it; read at load, writable later but the first join is used up by then; compiled and host-tested, never run on a board |
 | `join_counters` | 0 | 1: log the firmware's frame counters that changed during each join; diagnostic; *live* |
 | `init_set` | 0 | diagnostic: a mask of settings other drivers send at start; read at load |
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
 | `country` | empty | two-letter country code sent at load, before the channel list is read; wins over the firmware's own country in net80211's regdomain |
 | `link_ms` | 1000 | interval of the link statistics read in state `RUN` (0 off, at most 60000 ms); *live* |
-| `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; measured on the Zero 2 W, the Pi 4 and the Pi 5 |
+| `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; measured on the Zero 2 W and the Pi 4 |
 | `ap_bssid_bcast` | 0 | access point: BSSID sent with `SET_SSID` (1 `ff:ff:ff:ff:ff:ff`, 0 zero); *live*; never run |
 | `ap_sec_vars` | 0 | access point: 1 sets `auth`, `wsec` and `wpa_auth` as variables at a BSS start; *live*; never run |
 | `ap_wme_off_always` | 0 | access point: 1 sends `wme_bss_disable` 1 for every RSN element; *live*; never run |
@@ -110,9 +110,9 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `bus_clock`: With `bus_hs` 1 it is the clock a failed switch returns to.
 
-- `sdiob_bus`: 1 switches width and clock to `bus_width` and `bus_clock` through CAM and back at unload. 0 leaves them as the kernel set them ([pi5.md](pi5.md)). 0 ran on the Pi 5: the kernel left 1 bit, 400 kHz. 1 has not run.
+- `sdiob_bus`: 1 switches width and clock to `bus_width` and `bus_clock` through CAM and back at unload. 0 leaves them as the kernel set them ([pi5.md](pi5.md)). Not run on 15.1.
 
-- `sdiob_block`: 0 keeps every CMD53 in byte mode by splitting it below the function's block size. 1 ran on the Pi 5 to stage `chipid`, where no transfer is a block long. Block-mode transfers and 0 have not run.
+- `sdiob_block`: 0 keeps every CMD53 in byte mode by splitting it below the function's block size. Not run on 15.1.
 
 - `board`: The name is in the device tree's spelling (`raspberrypi,5-model-b`). It is ignored when the tree has a name. Without it such a machine is looked up by its SMBIOS product name. Reads back as the name in use.
 
@@ -156,7 +156,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   It does not apply to an access point, an idle link or a join before `RUN`. The time counts from the latest of the stop, `RUN` and the first queued packet.
 
-  If the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time: the fault is `stall` (see `recover`). The path ran by injection (class `stall`, `recover` 0 and 1, Zero 2 W, Pi 4 and Pi 5); a real stall that outlives the re-join has not run.
+  If the guard fires again after its own re-join and no data frame came in since the port opened, it does not re-join a second time: the fault is `stall` (see `recover`). The path ran by injection (class `stall`, `recover` 0 and 1, Zero 2 W and Pi 4); a real stall that outlives the re-join has not run.
 
   Run on the Pi 4 only, never on the Zero 2 W or the Pi 5. 5 ms is a test value that fires on ordinary TCP stops. See [net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard).
 
@@ -164,7 +164,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `recover`: How many times the module may restart the chip by itself in one load after a fatal fault: the bus stopped working (`bus`, `frames`), the firmware halted (`trap`) or stopped answering (`silent`), or a re-join did not release the data the firmware held (`stall`). A restart detaches `cywfm0`, stops the chip and runs the bring-up again, and `restarts` counts it. `wlan0` is gone afterwards and userland creates it again; the `RESTARTED` notification below lets `devd` do it.
 
-  With 0 the module logs one line at the first fatal fault, takes the interface down and stays loaded; it can be unloaded and loaded again. The fault `stuck` (a request is still in the controller) is never restarted: the stop answers `EBUSY` and the board has to be restarted. A chip the module did not power-cycle at start is not restarted for `bus` or `frames`, and with `unload_reset` other than 0 for no class. An unload during a restart succeeds, or answers `EBUSY` with a log line and ends the thread at its next stage, so the next attempt succeeds. Measured on the Zero 2 W, the Pi 4 and the Pi 5 (see `fault_inject`); the decision and the text are host-tested.
+  With 0 the module logs one line at the first fatal fault, takes the interface down and stays loaded; it can be unloaded and loaded again. The fault `stuck` (a request is still in the controller) is never restarted: the stop answers `EBUSY` and the board has to be restarted. A chip the module did not power-cycle at start is not restarted for `bus` or `frames`, and with `unload_reset` other than 0 for no class. An unload during a restart succeeds, or answers `EBUSY` with a log line and ends the thread at its next stage, so the next attempt succeeds. Measured on the Zero 2 W and the Pi 4 (see `fault_inject`); the decision and the text are host-tested.
 
 - `assoc_info`: Without it firmware 7.45.286 stopped the data path 2.5 s after the key in 4 of 5 cycles.
 
@@ -191,7 +191,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   Compiled on the Zero 2 W (FreeBSD 15.1). 0 passed a WPA2 regression there (4 of 4 cycles, no `mfp` sent).
 
-  1 ran on the Zero 2 W, the Pi 4 and the Pi 5. The join line reads `mfp 1` with `ieee80211w=1` whatever the access point offers (part 1). The Pi 4 installed the IGTK in slot 4 or 5 against a 5 GHz network that offers 802.11w. A network that requires 802.11w was not tried ([net80211-design.md](net80211-design.md), section 9).
+  1 ran on the Zero 2 W and the Pi 4. The join line reads `mfp 1` with `ieee80211w=1` whatever the access point offers (part 1). The Pi 4 installed the IGTK in slot 4 or 5 against a 5 GHz network that offers 802.11w. A network that requires 802.11w was not tried ([net80211-design.md](net80211-design.md), section 9).
 
 - `country`: net80211 then reports regdomain `DEBUG` and these letters, and the module claims no other country at attach. Without it the module claims the firmware's own country in net80211's regdomain, as `ath(4)` does, so `ifconfig wlan0 create` without `country` applies no FCC/US default and `ifconfig wlan0` shows the firmware's country and no FCC transmit power. `country_claim` (read-only) tells which: 0 none (the firmware's country is not readable), 1 from `country`, 2 from the firmware's country, 3 the firmware's code has no number in net80211 (nothing claimed; `ifconfig` sets its default at create). Read-only after load: use `ifconfig wlan0 country XX` with the interface down. Measured: load without tunables, `country_claim` 2 on the Pi 4 and the Pi 5 (regdomain from the firmware's US), 3 on the Zero 2 W ([hostap-net80211.md](hostap-net80211.md), section 1.2).
 
@@ -213,7 +213,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `ap_up_retry`: 1 starts again an interface-up that net80211 dropped because the vap was not yet back in INIT. A first check after each move of the access point vap to INIT only arms a second one 100 ms later, and the second starts the vap only if it still sees the up lost; each start is one line `is up but net80211 dropped its start` and one count in `ap_up_retries`. A give-up task that leaves the vap alone queues the first check too. A vap left in RUN with no BSS and not running is started the same way when the interface is up, else moved to INIT with the line `is down, in RUN with no BSS: to INIT`. 0: nothing is queued (default 1). Read at load. Measured with 1: first and repeat starts 40 of 40 on the Pi 4 and 60 of 60 on the Zero 2 W, each count of `ap_up_retries` followed by exactly one BSS start ([hostap-net80211.md](hostap-net80211.md), section 1.6).
 
-- `ap_hide_live`: Host-tested in `tests/test_wlaplive.c`; run with the setting at 1 and at 0 on the Zero 2 W, the Pi 5 connected (measured).
+- `ap_hide_live`: Host-tested in `tests/test_wlaplive.c`; a hidden BSS of the Zero 2 W was observed on the air (measured); the effect on a connected client has no run on 15.1.
 
   1 makes `ifconfig wlan0 hidessid` and `-hidessid` on a running BSS send the firmware's `closednet` at once, through the vap's own `iv_reset` method, and the BSS does not restart. Only a vap in `RUN` whose BSS runs is handled. Every other request, and a switch at 0, gets net80211's answer.
 
@@ -237,19 +237,19 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `ap2_mpc_stop`: 1 sends `mpc` 1 as Linux does. 0 leaves the `mpc` 0 of the start.
 
-- `bus_hs`: Run on the Zero 2 W at 50 MHz, on the Pi 4 at 41.67 MHz and on the Pi 5 at 50 MHz, where at 5 GHz TCP towards the board rose by about half and TCP from the board did not change. The stage `speed` follows `chipid` and checks the switch with chip ID reads on the data lines; a failed check goes back to the clock of `bus_clock` and is counted. -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source), which turns it on for no board, and on `sdiob` it is always off; an explicit -1 used to mean on. 0, and -1 where the profile has it off, read and write nothing and add no stage. [bus-high-speed.md](bus-high-speed.md).
+- `bus_hs`: Run on the Zero 2 W at 50 MHz and on the Pi 4 at 41.67 MHz. The stage `speed` follows `chipid` and checks the switch with chip ID reads on the data lines; a failed check goes back to the clock of `bus_clock` and is counted. -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source), which turns it on for no board, and on `sdiob` it is always off; an explicit -1 used to mean on. 0, and -1 where the profile has it off, read and write nothing and add no stage. [bus-high-speed.md](bus-high-speed.md).
 
-- `glom_rx`: Run on the Pi 4, the Zero 2 W and the Pi 5; no lost or repeated number in 2 loads on the Pi 4. 1 sets `bus:txglom` to 1. 0 keeps `bus:txglom` 0 and drops frames on the aggregate channel. [glom.md](glom.md).
+- `glom_rx`: Run on the Pi 4 and the Zero 2 W; no lost or repeated number in 2 loads on the Pi 4. 1 sets `bus:txglom` to 1. 0 keeps `bus:txglom` 0 and drops frames on the aggregate channel. [glom.md](glom.md).
 
-- `f2_block`: Run on the Pi 4, the Zero 2 W and the Pi 5. 1, when the card's capability register has the multi-block bit, moves the whole 512-byte blocks of a function 2 transfer longer than one block in one block-mode CMD53 of up to 64 blocks and the rest in byte mode. 0 keeps every CMD53 in byte mode of at most 512 bytes. -1 takes the board profile, which turns it on for no board, so it is off; an explicit -1 used to mean on. `mmcbr` only; on `sdiob` see `sdiob_block`. [glom.md](glom.md), section 4.
+- `f2_block`: Run on the Pi 4 and the Zero 2 W. 1, when the card's capability register has the multi-block bit, moves the whole 512-byte blocks of a function 2 transfer longer than one block in one block-mode CMD53 of up to 64 blocks and the rest in byte mode. 0 keeps every CMD53 in byte mode of at most 512 bytes. -1 takes the board profile, which turns it on for no board, so it is off; an explicit -1 used to mean on. `mmcbr` only; on `sdiob` see `sdiob_block`. [glom.md](glom.md), section 4.
 
 - `card_intr`: -1 takes the board profile (`cywfmBoardTune()` in `driver/cywfm_board.c`, read in the source). The only profile that turns it on is the Raspberry Pi 4 Model B (device tree name `raspberrypi,4-model-b`) on `mmcbr`; on every other board -1 is off, and on `sdiob` it is always off. `hw.cywfm.card_intr=0` in `loader.conf` turns it off on the Pi 4. An explicit -1 used to mean on. 0 is off and any other value is on. Run on the Pi 4 and the Zero 2 W with 1. The Pi 4 default is host-tested and compiled for `mmcbr` and `sdiob` on FreeBSD 15.1, and has been loaded on the Pi 4 (measured): 20 of 20 reload cycles with a network, the card interrupt counters rose and the log held no SD card error line. With the interrupt on, `poll_ms` is the fallback interval: the poll thread sleeps up to `poll_ms` and an interrupt wakes it earlier. On the Pi 4 with `irq_fix` 0 nothing changes: polling is refused before the card interrupt is considered. `mmcbr` only, on the `sdhci_bcm` controller and only with `irq_fix` active. Otherwise the module says so and polls: `needs the status filter` with `irq_fix` 0, or `controller X has no status filter on this bus layer` on another controller such as the Pi 5's `sdhci_acpi`. With `bus_sleep` 1 as well, an interrupt wakes a sleeping chip at once (run on the Pi 4). [card-interrupt.md](card-interrupt.md).
 
-- `bus_sleep`: Run on the Pi 4 and the Pi 5; the Zero 2 W chip has no engine and stays awake. 1 sets up the chip's save/restore engine. 0 keeps the HT clock forced. [bus-sleep.md](bus-sleep.md).
+- `bus_sleep`: Run on the Pi 4; the Zero 2 W chip has no engine and stays awake. 1 sets up the chip's save/restore engine. 0 keeps the HT clock forced. [bus-sleep.md](bus-sleep.md).
 
 - `bus_sleep_check_ms`: With `card_intr` active a card interrupt wakes the chip earlier (run on the Pi 4), so the interval can be long. Without the card interrupt a 10000 ms interval left the Pi 4 answering no ping in one measured build and 87 and 100 of 100 in a later one, at an average of 240 to 260 ms ([bus-sleep.md](bus-sleep.md), section 9).
 
-- `arp_offload`: Run on the Pi 4, the Pi 5 and the Zero 2 W. Station mode only; off while an access point's BSS runs beside it and while the interface is promiscuous (never run). 1 lets the firmware answer ARP for the interface's IPv4 addresses (at most 8), taken back at leave. A change is read at the next `RUN`, address change, access point start or stop, or promiscuous switch. [fw-offloads.md](fw-offloads.md).
+- `arp_offload`: Run on the Pi 4 and the Zero 2 W. Station mode only; off while an access point's BSS runs beside it and while the interface is promiscuous (never run). 1 lets the firmware answer ARP for the interface's IPv4 addresses (at most 8), taken back at leave. A change is read at the next `RUN`, address change, access point start or stop, or promiscuous switch. [fw-offloads.md](fw-offloads.md).
 
 - `nd_offload`: Covers the IPv6 addresses (at most 8, no anycast or tentative ones). The CYW43455 firmware answers `nd_hostip_clear` with "unsupported": the module notes it once (`offload_nd_absent` 1) and sends no more, seen on the Pi 4 and the Pi 5.
 
@@ -257,7 +257,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `mon_probe`: Run on the Zero 2 W only. 0 sends nothing, logs nothing and leaves the receive path as it is; the tunable `monitor` uses the same command on its own. [monitor-mode.md](monitor-mode.md), section 7.
 
-- `monitor`: Run on the Zero 2 W, the Pi 4 and the Pi 5, measured. [monitor-mode.md](monitor-mode.md), section 8.
+- `monitor`: Run on the Zero 2 W and the Pi 4, measured. [monitor-mode.md](monitor-mode.md), section 8.
 
   The frame format comes from the chip table. On the CYW43455 (Pi 4, Pi 5) a 64-byte receive status header precedes each frame and the module strips it. The frame keeps its FCS (radiotap flag `FCS`) and its duration, and rate, channel and signal come from the header ([monitor-mode.md](monitor-mode.md) 8.11).
 
@@ -347,7 +347,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   On a chip that keeps its power the same line is logged at load (after the core scan) and at unload (after the CPU halt).
 
-- `fault_inject`: An injected `trap` carries no trap record. The injected fault takes the same path as a real one: the decision, the log line, the notification and, with `recover` above 0, the restart. Measured by injection: classes 1 to 5 with `recover` 0 and 1 on the Zero 2 W and on the Pi 4 (25 of 25 each; on the Pi 4 all five classes restart) and on the Pi 5 (25 of 25 each; there `bus` and `frames` go down under the warm-chip rule, 10 of 10, and `trap`, `silent` and `stall` restart, 15 of 15). Also on the Pi 4 and the Pi 5: the restart limit 3 of 3, the partial restart 10 of 10, and `kldunload` within 1 s of the injection with `recover` 1, 20 of 20 each, no `EBUSY`. A value above 5 is refused with `EINVAL` (3 of 3 range checks on both boards).
+- `fault_inject`: An injected `trap` carries no trap record. The injected fault takes the same path as a real one: the decision, the log line, the notification and, with `recover` above 0, the restart. Measured by injection: classes 1 to 5 with `recover` 0 and 1 on the Zero 2 W and on the Pi 4 (25 of 25 each; on the Pi 4 all five classes restart) Also on the Pi 4: the restart limit 3 of 3, the partial restart 10 of 10, and `kldunload` within 1 s of the injection with `recover` 1, 20 of 20 each, no `EBUSY`. A value above 5 is refused with `EINVAL` (3 of 3 range checks on both boards).
 
 ### Long answers
 
@@ -460,7 +460,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Access point (run on the Zero 2 W) | `ap_running`, `ap_gen`, `ap_channel`, `ap_bss_starts`, `ap_bss_failed`, `ap_joins`, `ap_rejoins`, `ap_leaves`, `ap_join_bad`, `ap_kicks`, `ap_cmd_dropped`, `ap_hide_live_sent`, `ap_hide_live_failed`, `ap_up_retries` |
 | Access point, wide and DFS channels (never run) | `chanspecs`, `ap_chanspec`, `ap_dfs_state`, `ap_dfs_stops` |
 | Country (run on three boards) | `country_claim` |
-| Station join (run on three boards; `join_ie_rejoins` on the Pi 5) | `join_ie_differs`, `join_ie_rejoins`, `join_unsolicited` |
+| Station join (run on three boards) | `join_ie_differs`, `join_ie_rejoins`, `join_unsolicited` |
 | Station join (never run) | `join_seq_bursts`, `join_seq_burst_probes` |
 | Channel table after a country change (Pi 4) | `chan_table_writes`, `chan_table_moves` |
 | Early EAPOL | `rx_eapol_held`, `rx_eapol_passed`, `rx_eapol_stale` |
@@ -484,7 +484,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Chip: `cores` gives ID, name, revision, register and wrapper base per core. `erom` prints with `sysctl -x` in the form of the test fixture.
 
-- Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked. With `debug` 1 these times no longer include a console line per command. Measured with `debug` 1, before and after the console lines were left out: the Zero 2 W wrote the image in 35683 ms before and 237 ms after, the Pi 5 49736 ms before and 215 ms after, and the Pi 4 took 273 ms; the same load ran from 75.0 s to 4.2 s on the Zero 2 W and from 103.2 s to 4.3 s on the Pi 5. With `debug` 0 the time did not change (234 and 216 ms).
+- Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked. With `debug` 1 these times no longer include a console line per command. Measured with `debug` 1, before and after the console lines were left out: the Zero 2 W wrote the image in 35683 ms before and 237 ms after, and the Pi 4 took 273 ms; the same load ran from 75.0 s to 4.2 s on the Zero 2 W. With `debug` 0 the time did not change on the Zero 2 W (234 ms).
 
 - Poll and frames: `rx_glom` counts aggregated frames and dropped ones.
 
@@ -500,9 +500,9 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   `rx_seq_shared`: a frame, not on the control channel, right after the turn of one or more early control frames, that carries the first one's number. With `glom_rx` 1 a control frame that passes an aggregate still being filled carries its own number (measured on the Pi 4), or the number of the frame numbered before it with its own never coming (seen on the Zero 2 W); both are handled, and nothing is lost or repeated. Counted once per such turn, at most `rx_seq_early` ([glom.md](glom.md), section 2).
 
-  `rx_seq_overflow`: control frames that came ahead of their turn while sixteen numbers were already held. Nothing is counted lost for them. Normally 0. The accounting only: frames are passed on in arrival order whatever the verdict. Host-tested; it has not risen on a board (Pi 4 and Pi 5, `glom_rx` 1), so the path ran only in host tests.
+  `rx_seq_overflow`: control frames that came ahead of their turn while sixteen numbers were already held. Nothing is counted lost for them. Normally 0. The accounting only: frames are passed on in arrival order whatever the verdict. Host-tested; it has not risen on a board (Pi 4, `glom_rx` 1), so the path ran only in host tests.
 
-  Measured with `glom_rx` 1: on the Pi 4 `rx_seq_lost`, `rx_seq_back` and `rx_seq_overflow` stayed 0 in 12 of 12 TCP transfers in 4 loads (`rx_seq_early` 87 to 112 and `rx_seq_shared` 64 to 82 per load). On the Pi 5 they stayed 0 in 3 of 3 loads (9 transfers).
+  Measured with `glom_rx` 1: on the Pi 4 `rx_seq_lost`, `rx_seq_back` and `rx_seq_overflow` stayed 0 in 12 of 12 TCP transfers in 4 loads (`rx_seq_early` 87 to 112 and `rx_seq_shared` 64 to 82 per load).
 
   With each lost or seen-before log line the module prints the last 8 frames the tracker saw (`rx seq <n>, the last <c> frames: ...`, [glom.md](glom.md), G2).
 
@@ -528,7 +528,6 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Scan, `scan_refused`: Result records the module refused, not scan requests. With `hw.cywfm.debug` each one logs `scan result <bssid> refused:` and the stage (compiled, not run).
 
-  While a TKIP-only or a WEP access point was up, every record of such a network was refused at the stage `no channel` on the Pi 5 (measured).
 
   Such a BSS has no HT elements, and Linux brcmfmac reads the chanspec when the control channel byte (offset 88) of a record is 0 (Linux brcmfmac `cfg80211.c` line 3412, `brcmf_inform_single_bss()`, read in source). The module takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
 
@@ -570,9 +569,9 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Station join: No status 6 event has occurred since the fix.
 
-  `join_ie_differs` counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. The check reads the elements from byte 0 (run on the Pi 5). Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
+  `join_ie_differs` counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. The check reads the elements from byte 0 Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
 
-  `join_ie_rejoins` counts associations that `join_ie_rejoin` 1 left and joined again, at most one per join request. Each one is logged `cywfm: join: request element differs from wpa_supplicant's; leaving and joining again`. When the second request differs too, the association is reported and logged `cywfm: join: request element still differs after the rejoin; association reported`. A join event that comes between the decision and the second `join` command belongs to the association left and is logged `cywfm: join: <event> status N of the association left, ignored`. The rejoin's join waits for the link down of the association left and for the settle; the lines are `cywfm: join: rejoin after the link down (N ms after the leave) and 500 ms settle` and, when no link down came within 1000 ms, `cywfm: join: rejoin without a link down of the association left after 1000 ms`. When that join fails, the line is `cywfm: join: the rejoin's join failed; the next join is an ordinary one`; a request that still differs after it is reported with `request element differs after a failed rejoin; association reported, no second rejoin`. Measured on the Pi 5 against the Zero 2 W's access point: the rejoin fired once in 20 of 20 loads of two versions, and on `0.22.6-t83` its join timed out in 2 of 10 loads ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
+  `join_ie_rejoins` counts associations that `join_ie_rejoin` 1 left and joined again, at most one per join request. Each one is logged `cywfm: join: request element differs from wpa_supplicant's; leaving and joining again`. When the second request differs too, the association is reported and logged `cywfm: join: request element still differs after the rejoin; association reported`. A join event that comes between the decision and the second `join` command belongs to the association left and is logged `cywfm: join: <event> status N of the association left, ignored`. The rejoin's join waits for the link down of the association left and for the settle; the lines are `cywfm: join: rejoin after the link down (N ms after the leave) and 500 ms settle` and, when no link down came within 1000 ms, `cywfm: join: rejoin without a link down of the association left after 1000 ms`. When that join fails, the line is `cywfm: join: the rejoin's join failed; the next join is an ordinary one`; a request that still differs after it is reported with `request element differs after a failed rejoin; association reported, no second rejoin`.
 
   `join_seq_bursts` counts the bursts of `join_seq_burst` whose scan request the firmware accepted since attach. It is counted before the wait, so a burst that timed out is in it. Switch 0, a join that is not the first, a scan already running, no channel and a refused request do not count. `join_seq_burst_probes` is the number of probe requests the last of those bursts asked for, 1 to 16, 0 before the first. Both go back to 0 at attach. Read in source (`driver/cywfm_scan.c`), compiled, never run on a board.
 
@@ -647,7 +646,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
   };
   ```
 
-  The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W, the Pi 4 and the Pi 5 (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart); the devctl notifications were captured on the Pi 5 for two injected faults (`RESTARTED` with `class=trap`, `DOWN` with `class=bus`). The decision and the text are host-tested. A real trap and its trap record have run on the Pi 4, not on the Pi 5; the real `bus`, `frames` and `stall` faults have been seen on no board. Design: [error-recovery.md](error-recovery.md).
+  The rule is an example; it is not shipped and has not run. The recovery ran on the Zero 2 W and the Pi 4 (every class by injection, `recover` 0 and 1, the restart limit, the partial restart, the unload during a restart). The decision and the text are host-tested. A real trap and its trap record have run on the Pi 4, not on the Pi 5; the real `bus`, `frames` and `stall` faults have been seen on no board. Design: [error-recovery.md](error-recovery.md).
 
 - Bluetooth coexistence: `btc_mode` is the firmware's coexistence mode, read from the firmware at each call. It is read only and root only (`priv_check(PRIV_DRIVER)`), and it carries `CTLFLAG_SKIP` (read in source), which keeps it out of the `sysctl -a` listing (measured on the boards: 0 lines): name it to read it. Whether `sysctl hw.cywfm` also leaves it out is not settled: the board runs disagree, so the check counts only a line that starts with `hw.cywfm.btc_mode:`. Each read sends one command to the firmware, so the value is the current one and not the one at load. It is -1 when the firmware did not answer or no poll thread runs, and the read fails with `ENXIO` when the module is not up. The module writes no coexistence setting ([bt-coex.md](bt-coex.md)). Nothing is cached. The firmware answers 0 after the load and 1 later: measured, 3 of 3 loads on each board, the first 1 comes after `ifconfig wlan0 create` on the Zero 2 W and after the country is set (`country GB`) on the Pi 4 and the Pi 5. The line logged at load is the value before any interface exists. Read in source (`driver/cywfm_btc.c`); the per-call read and the values are measured as above.
 

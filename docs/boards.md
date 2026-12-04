@@ -1,6 +1,6 @@
 # Boards and Wi-Fi chips
 
-Which Raspberry Pi boards carry which Wi-Fi chip, and on which of them `cywfm` has been run. One row counts as tested only with a run on that board; everything else is open. Features and run keys are in [test-matrix.md](test-matrix.md). The driver is built and tested on FreeBSD 15.1, on all three boards; it was tested on 15.0 earlier. The Pi 5 sections below record runs made on 15.0, except the one of `0.22.13-t90`, which ran on 15.1.
+Which Raspberry Pi boards carry which Wi-Fi chip, and on which of them `cywfm` has been run. One row counts as tested only with a run on that board; everything else is open. Features and run keys are in [test-matrix.md](test-matrix.md). The driver is built and tested on FreeBSD 15.1, on all three boards.
 
 On every board the chip is wired to the SoC over SDIO. "Kernel" is the kernel configuration the module runs on: GENERIC means the stock kernel, with no rebuild and no patch.
 
@@ -16,7 +16,7 @@ The chip of every board other than the Pi 4 Model B, the Pi Zero 2 W and the Pi 
 | Pi 3 Model B | CYW43438 (43430 family) **unverified** | 2.4 GHz | GENERIC | arm64 | no |
 | Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.1 | **yes**; newest run `0.22.13-t90`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
 | Pi Zero 2 W, other revisions | 43436 or 43430, by board revision **unverified** | 2.4 GHz | GENERIC | arm64 | no |
-| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, boots through UEFI firmware (ACPI) | **yes**, stock GENERIC; newest run `0.22.13-t90` on 15.1, the runs before it on 15.0. See [Raspberry Pi 5](#raspberry-pi-5) |
+| Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, boots through UEFI firmware (ACPI) | **yes**, stock GENERIC; newest run `0.22.13-t90`. See [Raspberry Pi 5](#raspberry-pi-5) |
 | Compute Module 5, Pi 500 | CYW43455 **unverified** | 2.4 and 5 GHz | not tried | arm64, not checked | no |
 
 Facts below that come from runs of modules older than `0.22` are stated as properties of the board, the firmware or FreeBSD. They were measured on those older modules and not repeated on the current one; the run records are in the git history.
@@ -34,16 +34,16 @@ The module knows boards by the first `compatible` string of the device tree root
 
 The same chip families are sold as ready-made SDIO modules and sit on single-board computers with other SoCs. **Unverified:** no such board has been looked at here, and which board carries which chip has to be read from the chip (card ID, chip ID register), not from a product page.
 
-What decides whether such a board is a candidate is the SDIO host controller, not the chip. The route on GENERIC has run on two controllers: the BCM283x/BCM2711 Arasan controller (Pi 4, Zero 2 W) and the Pi 5's controller as the stock kernel drives it (`sdhci_acpi`). On another SoC it has not been tried; it needs FreeBSD's own driver for that SoC's controller and a board profile, plus the board's NVRAM file. The other way, the kernel's SDIO bus (`sdiob`, kernels with `options MMCCAM`), is in the sources and has run on the Pi 5 up to the chip ID only ([pi5.md](pi5.md)). `tools/board-report.sh` reports such a board as "another controller type".
+What decides whether such a board is a candidate is the SDIO host controller, not the chip. The route on GENERIC has run on two controllers: the BCM283x/BCM2711 Arasan controller (Pi 4, Zero 2 W) and the Pi 5's controller as the stock kernel drives it (`sdhci_acpi`). On another SoC it has not been tried; it needs FreeBSD's own driver for that SoC's controller and a board profile, plus the board's NVRAM file. The other way, the kernel's SDIO bus (`sdiob`, kernels with `options MMCCAM`), is in the sources, compiled for 15.1 and not run on 15.1 ([pi5.md](pi5.md)). `tools/board-report.sh` reports such a board as "another controller type".
 
 ## Raspberry Pi 4 Model B
 
 Pi 4 Model B Rev 1.4, FreeBSD 15.1-RELEASE-p7, GENERIC arm64, firmware 7.45.286. The module profile (`driver/cywfm_board.c`) is the default one: Arasan controller on GPIO 48 to 53 in the device tree, the SD card on EMMC2, `WL_ON` on the firmware expander, the card pins freed by the module (`freeCardPins`).
 
-- **Shared interrupt (measured on older modules, read in source).** The Wi-Fi controller and the SD card controller share one interrupt line (`gic0,s126` in `vmstat -i`; `tools/board-report.sh` reports `sharedIrq`). The module installs a status filter (`hw.cywfm.irq_fix`, default 1) and it hid data bits in every load tested: 96 to 114 reads filtered right after a load, 130 to 914 per load cycle, with the SD card writer of `tools/irqfix-test.sh` running and never stalling. With `irq_fix=0` the module stops at stage `func2` by design: the poll thread refuses to start without the filter. `sys/dev/sdhci/sdhci.c` and `sys/arm/broadcom/bcm2835/bcm2835_sdhci.c` are identical in 15.0 and 15.1 (compared on the board).
+- **Shared interrupt (measured on older modules, read in source).** The Wi-Fi controller and the SD card controller share one interrupt line (`gic0,s126` in `vmstat -i`; `tools/board-report.sh` reports `sharedIrq`). The module installs a status filter (`hw.cywfm.irq_fix`, default 1) and it hid data bits in every load tested: 96 to 114 reads filtered right after a load, 130 to 914 per load cycle, with the SD card writer of `tools/irqfix-test.sh` running and never stalling. With `irq_fix=0` the module stops at stage `func2` by design: the poll thread refuses to start without the filter. `sys/dev/sdhci/sdhci.c` and `sys/arm/broadcom/bcm2835/bcm2835_sdhci.c` were read in 15.1.
 - **Card interrupt as the default.** On this board `hw.cywfm.card_intr` is on from the board profile (`hw.cywfm.card_intr=0` in `loader.conf` turns it off); `f2_block` and `bus_hs` stay off. The 20-load check on the current module held (measured, [below](#pi-4-error-recovery-and-the-card-interrupt-default-0228-t85)). With `irq_fix=0` nothing changes: polling is refused before the card interrupt is considered. Numbers and the gate: [board-defaults.md](board-defaults.md).
 - **Bus clock.** The controller's base clock is 250 MHz. `hw.cywfm.bus_hs=1` runs the bus at 41.67 MHz (250 MHz divided by 6); at 5 GHz TCP rose from 34 to 39 Mbit/s to 47 to 49 towards the board and from 40 to 44 to 53 to 57 from it, at 2.4 GHz nothing changed. The tunable stays off by default ([bus-high-speed.md](bus-high-speed.md), section 10).
-- **First join after a load (open).** The first join after a load often fails at the first attempt (an authentication timeout, or an authentication frame the access point does not acknowledge), and a retry joins. The Pi 5 fails the same way and the Zero 2 W does not. A capture on the air, the counts per band and what was ruled out: [Pi 4 and Pi 5: first join after a load](#pi-4-and-pi-5-first-join-after-a-load-02210-t87).
+- **First join after a load (open).** The first join after a load often fails at the first attempt (an authentication timeout, or an authentication frame the access point does not acknowledge), and a retry joins. The Zero 2 W does not fail that way, and the Pi 5 joined at the first attempt in 27 of 30 loads ([Pi 5](#pi-5-teardown-and-join-scans-02213-t90)). A capture on the air, the counts per band and what was ruled out: [Pi 4: first join after a load](#pi-4-first-join-after-a-load-02210-t87).
 - **Data stopped by the firmware (open, README known limit).** Rarely, at 2.4 GHz, a few seconds to half a minute after the keys are installed, the firmware sets the flow control mask to `0xff` and never releases it: no frame in either direction, the control path still answers, and the link stays "associated". It was seen on a module without a guard in 4 of 4 joins at 2.4 GHz channel 11 on one day and never at 5 GHz. The stall guard (`hw.cywfm.fc_stall_ms`, default 10000) ends it: in one real stall the guard fired 10009 ms after the first queued packet and the link was back 36 s after the stop. With `fc_stall_ms` 5 (a test value) it fired on ordinary millisecond stops of TCP, so 5 is not a setting to keep. The guard recovers and does not prevent; the cause in the firmware is not known ([net80211-design.md](net80211-design.md#flow-control-stall-what-the-module-reads-and-the-guard)). A 70 minute passive hold on a module with the guard saw no stall (839 of 840 pings). On `0.22.11-t88`, 30 loads with the join held on channel 11 and 60 s of ping each showed none either (measured, [below](#pi-4-unload-against-reads-mgmt_frame-monitor-and-the-stall-count-02211-t88)); whether it is gone or rarer than one in 30 loads is not known.
 - **Scans during a join.** While a firmware join runs, the firmware answers a scan request with error -16 (busy). On `0.22.12-t90` the Pi 5 logged `scan N not started: errno 16` 29 times in one join (measured). The requests came from net80211's own scan restart and not from `wpa_supplicant` (read in source: [teardown-and-scan-findings.md](teardown-and-scan-findings.md), section 2). The module now cancels net80211's scan when a join starts, sends no scan while the join runs and counts the cancels in `scan_join_cancels`. On `0.22.13-t90` no such line appeared in 20 reload cycles and 30 delayed first joins on the Pi 4, nor on the Pi 5 (measured, [Pi 4](#pi-4-teardown-join-scans-and-tcp-02213-t90), [Pi 5](#pi-5-teardown-and-join-scans-02213-t90)). `tools/self-test.sh` still judges `ctl_fw_errors` only for a module it loaded itself.
 - **Stale routes after a FIB move (FreeBSD).** An IPv4 address set while an interface is in routing table 0 leaves its routes there when the interface moves to FIB 1 (`ifconfig wlan0 fib 1`); the next interface gets the lease and cannot set the address (`SIOCAIFADDR: File exists`). Reproduced without the module on a `lo1` interface. The test kit removes the address first; the kernel behaviour is written up in [freebsd-bug-fib-stale-routes.md](freebsd-bug-fib-stale-routes.md).
@@ -98,7 +98,7 @@ Pi 4 (FreeBSD 15.1 GENERIC), `mmcbr`, module built on the board for `mmcbr` and 
 
 Not run: the real `bus`, `frames` and `stall` faults, `sdiob`, `devctl` notifications.
 
-### Pi 4 and Pi 5: first join after a load (`0.22.10-t87`)
+### Pi 4: first join after a load (`0.22.10-t87`)
 
 The first attempt is the first join after `kldload`. Counts are from `0.22.9-t86`; the capture ran against the Pi 4 on `0.22.10-t87`. Measured, with `wpa_supplicant` restricted by frequency where a block says so. Loads of different settings alternated in blocks of 5, so that drift hits every block.
 
@@ -112,8 +112,7 @@ The first attempt is the first join after `kldload`. Counts are from `0.22.9-t86
   | unrestricted | 7 of 20 | 5 | 5 | 2 | 2 | 5.7 s |
 
   Firmware counters of the first attempt (`counters` deltas). Succeeding on channel 11: frames sent 8 to 11, acknowledgements sent 3, management frames received 3, acknowledgements received 3 to 4. Authentication timeout on channel 11: sent 5 to 7, acknowledgements sent 1, received 1, acknowledgements received 1 to 2, so the access point acknowledges the request and does not answer. Not acknowledged on channel 36: sent 10 to 12, nothing received or acknowledged, 7 response timeouts.
-- **Pi 5 (43455), 60 loads.** Straight after `wlan0` was created 6 of 20 first attempts joined; after two scans 13 of 20 (Fisher exact test 0.056 against the first block, and an earlier run gave 6 of 14, so scans are not shown to help); restricted to 2.4 GHz 5 of 10; restricted to channel 36 3 of 10 (8 of 10 in an earlier run: it varies). The first attempt went to channel 11 in all 50 loads that were unrestricted or restricted to 2.4 GHz. The 25 authentication timeouts on channel 11 show one counter pattern every time: sent 5, acknowledgements sent 1, received 1, acknowledgements received 1 to 2. The firmware download took 215 to 218 ms in 60 of 60 loads.
-- **Capture.** The Zero 2 W as a monitor on channel 11, filtered to the Pi 4's frames, during 28 Pi 4 loads. The monitor saw 99% of the access point's beacons. Not captured on the Pi 5, and not on 5 GHz.
+- **Capture.** The Zero 2 W as a monitor on channel 11, filtered to the Pi 4's frames, during 28 Pi 4 loads. The monitor saw 99% of the access point's beacons. Not captured on 5 GHz.
   - The firmware's 802.11 sequence counter restarts at every load. The first wildcard probe request is number 27 in every load. The first authentication request is number 38 in 25 of 27 captured loads, with the Retry bit set in all failing and in 14 of 16 succeeding first attempts.
   - 11 of 13 captured failures: authentication number 38, acknowledged by the access point, no response from it. The retry about 3.3 s later has a higher number (72, 74, 111), is acknowledged and answered, and the board associates.
   - Every failing load follows a load whose answered authentication was number 38. Every succeeding load with a known predecessor (12 of 12) follows a load whose last authentication had another number. In the 16-load run the results alternate strictly: ok, fail, ok, fail (8 of 16).
@@ -246,19 +245,17 @@ Zero 2 W, FreeBSD 15.1 GENERIC, `mmcbr`, no station during the monitor phases. I
 
 The firmware writes the signal over bytes 2 and 3 of each frame, the duration field, so the driver puts 0 there and passes the frames without the FCS, which covers those bytes. Measured on the captures of `0.22.0-t76` (3280 frames, [monitor-mode.md](monitor-mode.md) 8.3): every frame verifies with exactly one value in bytes 2 and 3, each class with its real duration; frames whose bytes arrived as 0 had real durations of 48 or 84 µs. A trap: `ifconfig wlan0 create wlandev cywfm0 country GB wlanmode monitor` creates a station interface and prints `wlanmode: bad value`; `wlanmode monitor` must come right after `wlandev`. Not run: a station beside the monitor interface.
 
-### Zero 2 W as access point, Pi 5 as station (`0.22.4-t81`)
+### Zero 2 W as access point (`0.22.4-t81`)
 
-`mmcbr`, built clean on both boards, 2.4 GHz, country GB. Access point: Zero 2 W (FreeBSD 15.1, GENERIC). Station: Pi 5 (FreeBSD 15.0, GENERIC). Neither board restarted. Items marked `0.22.1-t77` ran on that version and were not repeated.
+`mmcbr`, built clean, 2.4 GHz, country GB. Access point: Zero 2 W (FreeBSD 15.1, GENERIC), with a station as client. The board did not restart. Items marked `0.22.1-t77` ran on that version and were not repeated.
 
 - **Start gate, WPA2-PSK, runs a1 and a2 (`0.22.1-t77`).** On each fresh vap a first `hostapd` start, its stop, a repeat start and its stop; 5 vaps per run. a1: first starts 4 of 5, repeat 5 of 5; a2: 5 of 5 and 5 of 5. An open BSS after `hostapd` stopped: 0 of 10 in both. `ap_bss_failed` 0 to 0. Gate lines in a2: not up 10, to INIT 10, not restarted open 0.
-- **Scans of the Pi 5 from a fresh vap (`0.22.1-t77`).** The SSID was listed 10 of 10 with the BSS up and 0 of 4 inside the stop windows. `BSS start waits` lines: 2 per first start in 7 of 8 (SSID not set yet, then element not delivered yet), 1 per repeat.
-- **WPA2 join, ping and kicks (`0.22.1-t77`).** The AP line says WPA2; ping 17 of 20 and 7 of 20 (the loss between these two boards, see the Zero 2 W section); 3 kicks, 3 removal lines, `ap_kicks` 1 to 4.
-- **First WPA2 join (open).** With the access point's `hostapd` without WMM, the first WPA2 join after each load of the station's module was refused once and joined on the retry, 15 of 15 loads over four runs, 15 to 21 s to connected. `hostapd` logged `WPA IE from (Re)AssocReq did not match with msg 2/4` and sent deauthentication with reason 2. The first request carries RSN capabilities 0x000c, written by the station's firmware; `wpa_supplicant`'s element has 0x0000, and the retry carries 0x0000. The driver's check logs the difference and counts `join_ie_differs`. The firmware refuses a write of `wpa_cap`, and sending the element earlier changes nothing. With `wmm_enabled=1` in `hostapd` the first attempt joins ([net80211-design.md](net80211-design.md), section 8).
+- **WPA2 join, ping and kicks (`0.22.1-t77`).** The AP line says WPA2; ping 17 of 20 and 7 of 20 (the loss at close range, see the Zero 2 W section); 3 kicks, 3 removal lines, `ap_kicks` 1 to 4.
+- **RSN capabilities in the first join request (open).** The firmware's own request carries RSN capabilities 0x000c, written by the station's firmware; `wpa_supplicant`'s element has 0x0000. The driver's check logs the difference and counts `join_ie_differs`. The firmware refuses a write of `wpa_cap`, and sending the element earlier changes nothing ([net80211-design.md](net80211-design.md), section 8).
 - **Mixed TKIP in both elements (`0.22.1-t77`).** The RSN client joined (ping 17 of 20, 18 of 20) and the WPA client joined in 3 s (17 of 20, 19 of 20).
-- **TKIP, then WEP.** A TKIP join, then a WEP join in the same loaded module: the WEP request is 24 bytes shorter and carries no WPA element.
 - **WEP.** WEP-104 with an open key joined, ping 18 of 20, AP label WEP (`0.22.1-t77`). WEP-40 with a shared key joined, ping 20 of 20 (`0.22.1-t77`). WEP-104 with a shared key joined.
 - **K1 to K5, K7, K8 (`0.22.1-t77`).** Pass as defined. K5: 223 of 250 and 199 of 215 pings in 5 min, longest lost run 5 s, 5 group keys installed, MIC errors 0. Loss bursts near the first two rekeys cannot be told from the 7 to 17% baseline loss of this link.
-- **`ap_hide_live`.** Both values with a connected client, and the beacon of a hidden BSS: [Pi 5 as station, Zero 2 W as access point](#pi-5-as-station-zero-2-w-as-access-point-02211-t88).
+- **`ap_hide_live`.** A hidden BSS beacons an SSID element of the name's length filled with zero bytes, answers a directed probe and no broadcast probe (measured on the air).
 - **Country.** The firmware's code has no number in net80211 (`country_claim` 3), so `ifconfig` applies its default at create. Station joins to the home network with and without `country GB`: ping 20 of 20; `join_ie_rejoin` 1 with a matching element, 1 load, 0 rejoins.
 - **AP join line.** Whole in 24 of 24 (the arm64 kernel prints in pieces of 128 bytes, and the line is split in two; 0 of 24 cut).
 
@@ -266,7 +263,7 @@ Not run: TCP, 5 GHz, 40 and 80 MHz, DFS, a second interface, the rejoin with the
 
 ### Zero 2 W as access point: start retry (`0.22.5-t82`)
 
-Zero 2 W (FreeBSD 15.1, GENERIC) as access point with `hostapd`, WPA2, channel 1, no WMM; Pi 5 as station ([below](#pi-5-as-station-first-join-and-rejoin-0226-t83)). Built on the board, loaded, no panic or restart. Not run: a client attached to the access point while the retry works.
+Zero 2 W (FreeBSD 15.1, GENERIC) as access point with `hostapd`, WPA2, channel 1, no WMM. Built on the board, loaded, no panic or restart. Not run: a client attached to the access point while the retry works.
 
 - **`ap_up_retry` as the default.** With no sysctl set it reads 1. `hostapd` first starts 10 of 10 and restarts 10 of 10, an open BSS after a stop 0 of 20, 3 retries, no double BSS start. With `ap_up_retry` 0 the retry is off ([hostap-net80211.md](hostap-net80211.md), section 1.6).
 
@@ -364,9 +361,9 @@ It also says when the boot configuration has to change first (`dtoverlay=mmc`, a
 
 ## Raspberry Pi 5
 
-Pi 5 Model B (8 GB), FreeBSD 15.0-RELEASE GENERIC arm64 (these runs were made before the board moved to 15.1), module built on the board. Steps to repeat: [pi5.md](pi5.md).
+Pi 5 Model B (8 GB), GENERIC arm64, module built on the board. Steps to repeat: [pi5.md](pi5.md). The facts below about the chip, the firmware and the controller were measured on the board with earlier modules and were not rerun on the current one; the runs on 15.1 are in the last section of this board.
 
-**The system.** The 15.0 `RPI` image has no boot files for this board. With the three files of the UEFI firmware release v0.3 for the Pi 5 (`RPI_EFI.fd`, `bcm2712-rpi-5-b.dtb`, `config.txt`) on the FAT partition it boots the image's own loader and kernel from the SD card. The kernel runs on ACPI; there is no device tree, so the module knows the board by its SMBIOS product name (`raspberrypi,5-model-b`).
+**The system.** The `RPI` image has no boot files for this board (not checked on the 15.1 image). With the three files of the UEFI firmware release v0.3 for the Pi 5 (`RPI_EFI.fd`, `bcm2712-rpi-5-b.dtb`, `config.txt`) on the FAT partition it boots the image's own loader and kernel from the SD card. The kernel runs on ACPI; there is no device tree, so the module knows the board by its SMBIOS product name (`raspberrypi,5-model-b`).
 
 | What | Found |
 | --- | --- |
@@ -378,157 +375,29 @@ Pi 5 Model B (8 GB), FreeBSD 15.0-RELEASE GENERIC arm64 (these runs were made be
 | Card | 3 functions, vendor `0x02d0`, card ID `0x4345` (the Pi 4's chip reports `0xa9a6` here only on the Zero 2 W); 4 bit, 25 MHz |
 | Chip | `0x4345` rev 6, CYW43455, register `0x15264345`; 7 cores, Cortex-R4, RAM 800 KB at `0x198000`: as on the Pi 4 |
 | Firmware | the Pi 4's three files under the name `raspberrypi,5-model-b`: 616 233 bytes written in 215 ms, read back equal; HT clock after 29 ms, function 2 ready 95 ms after the start; version 7.45.286. The firmware repository's NVRAM name for this board is a link to the same file as the Pi 4's |
-| Controller | 200 MHz base clock, 8 bit capable, capability register `0x55eec832`; 50 MHz is 200/4 exactly, 25 MHz is 200/8. At 50 MHz the firmware download takes 149 to 151 ms against 216 (31% less) |
+| Controller | 200 MHz base clock, 8 bit capable, capability register `0x55eec832`; 50 MHz is 200/4 exactly, 25 MHz is 200/8. |
 | net80211 | `cywfm0`, 11 channels at 2.4 GHz and 25 at 5 GHz before the country is set |
 
 **Chip power across loads (measured on older modules).** The chip keeps its power between loads, and a module that left the firmware running at unload got `no answer to CMD5 (error 60)` on every later load until the board restarted. In that state the chip answers register reads with zeroes, ignores the I/O reset and does not wake through the sleep register. The module therefore halts the chip's CPU at unload; the next load finds a chip that answers, but the HT clock and "function 2 ready" of the firmware before are still set, so the module waits for the first interrupt of the new firmware before it sends anything (54 to 74 ms). After the halt the chip does not sleep: the sleep CSR reads `0x3`, the HT clock runs and the PMU keeps the same resources up as during operation.
 
 **Resets end the chip's SDIO side (measured on older modules, read in source).** `hw.cywfm.unload_reset` 1 (SDIO core reset) and 2 (chip common watchdog) were each followed by a load with no answer to CMD5 until the board restarted (value 1: the reset write itself got no answer, error 60). After 1 only the halted CPU or the backplane behind the reset core could release it; after 2 the host sequence is the one that works after a boot. Linux resets this chip by a power cycle of the slot (`WL_ON`), never by a watchdog. Firmware v0.3 raises `WL_ON` (GIO pin 28) once at boot and gives the OS no handle on it: no power method, power resource, `_RST` or GPIO region for the Wi-Fi slot in the ACPI tables (measured), and no GPIO device in FreeBSD. The default 0 stays; the two values are useful only to look at what the chip does after a reset ([pi5.md](pi5.md#resets-and-the-power-line)).
 
-**Silent firmware after a reload (open, not seen since).** On early modules, a few seconds after the keys were installed the flow control mask went from 0 to `0xff` and stayed there, in 3 loads that followed the unload of the booted module. It was not seen in 23 in-place reload cycles and 0 of 6 restarts of the same case with a module that reads the chip state (`hw.cywfm.chip_state`), so it is looked for and not seen; whether it is gone or only rarer than one in six is not known. One restart of the board on that day did not come back at all, with no line of the new boot reaching the card.
+**First join after a load.** On 15.1 the first attempt joined in 27 of 30 loads ([below](#pi-5-teardown-and-join-scans-02213-t90)). The Pi 4 fails the first attempt more often: [Pi 4: first join after a load](#pi-4-first-join-after-a-load-02210-t87).
 
-**First join after a load.** Straight after a load the Pi 5 joins at the first attempt in 6 of 20 loads at 2.4 GHz; the first attempt goes to channel 11 and ends in an authentication timeout with the same counter pattern each time. On `0.22.11-t88`, with nothing restricted, 3 of 20 ([below](#pi-5-control-run-tcp-at-5-ghz-monitor-and-devctl-02211-t88)). Counts and what was ruled out: [Pi 4 and Pi 5: first join after a load](#pi-4-and-pi-5-first-join-after-a-load-02210-t87).
+**Country.** The firmware's country is US (`country_claim` 2), measured on the board.
 
-**5 GHz.** With `wpa_supplicant` restricted to channel 36, 3 of 10 first attempts succeeded after a load (an earlier run gave 8 of 10: it varies, measured). With nothing restricted, 14 of 20 loads of `0.22.11-t88` ended on channel 36 and 6 on channel 11. No capture on 5 GHz.
+**Card interrupt.** The host side exists for the `sdhci_bcm` controller only; with `card_intr=1` the module logs `card interrupt: controller sdhci_acpi1 has no status filter on this bus layer, polling only` and polls as with 0 (measured on an earlier module).
 
-**Monitor interface.** The 64-byte header format of the Pi 4, frames with their FCS. On `0.22.11-t88` 800 of 800 requested frames on channel 11 and on channel 36, the FCS right on all 1600 ([below](#pi-5-control-run-tcp-at-5-ghz-monitor-and-devctl-02211-t88)). The first channel set right after the create lands on the requested channel, 10 of 10 (`0.22.3-t79`). `tcpdump` needs `-y IEEE802_11_RADIO` ([monitor-mode.md](monitor-mode.md), section 8.11).
+**Firmware offloads.** The firmware refuses `nd_hostip` and `nd_hostip_clear` (errno 45 / -23): this chip's firmware has no ND offload; the module notes it once per load (`offload_nd_absent`) and sends nothing more. `bus_sleep=1` finds the save/restore engine (chip common rev 51, PMU rev 27 in chip common).
 
-**Country and station (`0.22.4-t81`).** The firmware's country is US (`country_claim` 2); a `create` without a country wrote the channel table 0 times. Station joins to the home network with and without `country GB`: ping 20 of 20. With `join_ie_rejoin` 1 and a matching element, 2 loads: 0 rejoins. The refused first join against the Zero 2 W's access point is in [its section](#zero-2-w-as-access-point-pi-5-as-station-0224-t81). Built on the board, 0 errors and 0 warnings.
-
-**Card interrupt.** The host side exists for the `sdhci_bcm` controller only; with `card_intr=1` the module logs `card interrupt: controller sdhci_acpi1 has no status filter on this bus layer, polling only` and polls as with 0.
-
-**Firmware offloads.** The firmware refuses `nd_hostip` and `nd_hostip_clear` (errno 45 / -23): this chip's firmware has no ND offload; the module notes it once per load (`offload_nd_absent`) and sends nothing more. `bus_sleep=1` finds the save/restore engine (chip common rev 51, PMU rev 27 in chip common); in a 30 min idle hold the chip slept 15 171 times and woke 15 170 times, with no wake timeout.
-
-**The released binaries.** `release/freebsd-15.0-arm64/cywfm.ko` is `0.22.11-t88` built on this board (FreeBSD 15.0-RELEASE). It is the file in the board's `/boot/modules` (SHA-256 equal on both sides, measured), and the board was up on its Wi-Fi with that version when the copy was made. The 15.0 archive of pre-release `0.22.11` holds the same file.
-
-**The other bus layer, `sdiob`.** On a kernel built from `GENERIC-MMCCAM` the module attaches as `cywfm0` on `sdiob0` and reads the chip ID (`0x15264345`, as on GENERIC) with two clean unloads; beyond that the board did not come back in two boots (stages `chipid` then `cores`, and all stages), with no trace on the card, so the stage that stops it is not known (README known limit, [kernel-stacks.md](kernel-stacks.md)). A restart that hangs by itself, as seen once with GENERIC, is a second explanation beside a hang in the module. What the kernel leaves undone that the module cannot do on this route (read in the sources):
+**The other bus layer, `sdiob`.** On a kernel built from `GENERIC-MMCCAM` the module is compiled for 15.1 and not run on 15.1 ([pi5.md](pi5.md), [kernel-stacks.md](kernel-stacks.md)). What the kernel leaves undone that the module cannot do on this route (read in the sources):
 
 - No power line: `sdio_if` has no call that switches the chip's `WL_REG_ON`, and on this board (ACPI, no device tree) there is no power sequence for the slot; the boot firmware powers the chip, and only a restart of the board resets it.
 - 1 bit and 400 kHz for an SDIO-only card: `mmc_xpt` raises width and clock for memory cards only. The module can raise them itself through CAM (`sdiob_bus=1`, not run).
 - No card interrupt: `sys/dev/sdio` has none; the module polls.
 - No status of a command's answer: `sdiob` returns the data byte only.
-- **Stations removed.** 0 times in 23 runs of the Pi 5 as station with `join_ie_rejoin` 1 (`0.22.6-t83` and `0.22.5-t82`); extra association events logged by the access point: 0 on `0.22.6-t83`, 6 on `0.22.5-t82`. For nearly every timed-out association attempt the access point logged the association: it answered and the station did not hear it.
 
-**Notes for runs on this board.** The USB devices on the board disconnected and came back several times in one session; the power supply was not checked. The clock starts at the firmware's build date. The board has no clock battery: after some restarts the date was in 2024, and `make` then skips files that look older than the module, so set the date before a build. The SD card writer of `tools/irqfix-test.sh` stood still for 2 s now and then even with the module unloaded (5 pauses of about 2 s in 240 s): the card or its controller driver, not the module; `CYWFM_STALL_GRACE=N` gives the writer N more seconds.
-
-### Pi 5 as station: first join and rejoin (`0.22.6-t83`)
-
-Pi 5 (FreeBSD 15.0, GENERIC) as station with `wpa_supplicant` against the Zero 2 W's access point without WMM ([above](#zero-2-w-as-access-point-start-retry-0225-t82)), `join_ie_rejoin` 1. Loads were interleaved so that drift hits every setting. A timeout is one join that ended with authentication or association status 2. Not run: `0.22.6-t83` on the Pi 4.
-
-- **`0.22.6-t83` against `0.22.5-t82`, defaults, 10 loads each, alternating.**
-
-  | | `0.22.6-t83` | `0.22.5-t82` |
-  | --- | --- | --- |
-  | loads without a timeout | 8 of 10 | 3 of 10 |
-  | rejoin's join timed out | 2 of 10 | 7 of 10 |
-  | timeouts | 2 | 23 |
-  | time to connect, clean loads | about 4.9 s | 3.9 s |
-  | time to connect, other loads | 8.3 and 8.4 s | 6.9 to 51.7 s |
-  | rejoin fired once | 10 of 10 | 10 of 10 |
-  | rejoin's join sent after the leave (median) | 1972 ms | 952 ms |
-  | extra association events logged by the access point | 0 | 6 |
-
-  Seconds in this table come from kernel time stamps (about 0.3 s), not from the supplicant log. Fisher exact test on loads without a timeout: 0.07 two-sided, so 10 loads do not prove it alone; it agrees with the 20-load result below. The access point removed the station 0 times in 23 runs.
-- **Control, `join_ie_rejoin` 0, 3 loads on `0.22.6-t83`.** 16, 15 and 15 s, no timeout: ordinary joins are unchanged.
-- **Tunables on `0.22.5-t82`, `join_ie_rejoin` 1.** `join_down` 0, `join_wait_ms` 300, `leave_disassoc` 0 and `roam_off` 0 in groups of 4 to 6 loads did not stop the timeouts; `leave_disassoc` 0 is clearly worse (4, 4, 2, 4 timeouts in 4 loads: no disassociation goes out and the link down comes about 2 s after the leave, past the 1000 ms bound). Then 8 loads each in rotated order: loads without a timeout, defaults 3 of 8 (8 timeouts), `roam_off` 0 2 of 8 (12), `join_wait_ms` 1000 7 of 8 (1), both 7 of 8 (1).
-- **Defaults against `join_wait_ms` 1000, 20 loads each.**
-
-  | | defaults | `join_wait_ms` 1000 |
-  | --- | --- | --- |
-  | loads without a timeout | 7 of 20 | 14 of 20 |
-  | rejoin's join timed out | 13 of 20 | 4 of 20 |
-  | timeouts | 29 | 10 |
-  | of them in the first join | 1 | 3 |
-  | of them in the rejoin's join | 13 | 4 |
-  | of them in later joins | 15 | 3 |
-
-  The pause helps the rejoin's join, not the first join; `0.22.6-t83` makes it at least 1000 ms for the rejoin's join only.
-- **What held in every run.** Every timed-out authentication ends 764 to 813 ms after the join was sent (the firmware's time). No scan and no other command runs between the leave and the rejoin's join (read from a `debug` 1 load: the leave, a disassociation event with reason 8, a link down with reason 2, then the join's 10 requests). A first join can time out too. The cause is not known ([net80211-design.md](net80211-design.md), section 8).
-- **Station on the defaults, home network.** Ping 19 of 20 on the Pi 5 and 20 of 20 on the Zero 2 W (`0.22.5-t82`).
-
-### Pi 5: error recovery and board defaults (`0.22.8-t85`)
-
-Pi 5 (FreeBSD 15.0, GENERIC), module built on the board, 0 warnings. Measured: 0 panics, 0 hangs, 0 board restarts. Checks: [error-recovery.md](error-recovery.md), section 12.
-
-- **First load.** Joined, DHCP, ping 20 of 20; `fault` `none`, `card_intr_active` 0.
-- **Range checks.** `EINVAL` 3 of 3.
-- **Injected faults 1 to 5, `recover` 0, 5 loads per class.** 25 of 25 `down` with one fault line each: `bus: 10 failed polls, error 0; down`, `frames: 10 polls with refused frames and none valid; down`, `trap: firmware halted; down`, `silent: 3 commands without an answer; down`, `stall: held 0 ms after a re-join, no frame since; down`.
-- **Injected faults 1 to 5, `recover` 1, 5 loads per class.** 25 of 25: `bus` and `frames` 10 of 10 `down` with "chip not power-cycled" (the chip is warm, so they are not restarted); `trap`, `silent` and `stall` 15 of 15 restarted, and a scan listed networks after.
-- **Restart limit** 3 of 3; **partial restart** 10 of 10; **unload 0.1 to 0.9 s after the injection** 20 of 20, no `EBUSY`; **`ctl_timeout_ms` 1** with 20 `fw_get=ver` 20 of 20 (`ctl_timeouts` 0 to 20, `fault` `none`).
-- **`wlan0` going away.** `wpa_supplicant` logs that the device disappeared and terminates, and `dhclient` logs that the interface is no longer valid and exits, as on the other boards.
-- **Board defaults, 20 reload cycles with the network each.** `f2_block=1`: 20 of 20, block mode used, `f2_block_max` 64, 25 MHz. `bus_hs=1`: 20 of 20, 50 MHz, `bus_hs_fallbacks` 0. `rx_errors`, `ctl_timeouts` and `flow_stops` were 0 in all 40. The first join failed and was retried in 5 of 20 and 7 of 20 cycles. The control run, the TCP rates and the download time with debug off: [below](#pi-5-control-run-tcp-at-5-ghz-monitor-and-devctl-02211-t88).
-- **A first join that failed after a phase.** Once, the test module's first join failed (association timeout on channel 11, no acknowledgement on channel 36) and there was no address for 60 s; the boot module joined in 10 s. The cause was not measured. The other 12 restores joined at the first attempt.
-
-Not run: a real trap (nobody at the power switch), the `sdiob` route. The `devctl` notifications were captured later ([below](#pi-5-control-run-tcp-at-5-ghz-monitor-and-devctl-02211-t88)).
-
-### Pi 5: aggregated receive and reload (`0.22.11-t88`)
-
-Pi 5 (FreeBSD 15.0, GENERIC), module built on the board, 0 warnings. Measured: 0 panics, 0 hangs, 0 board restarts. Design: [glom.md](glom.md), section 2.
-
-- **Aggregated receive, `glom_rx` 1.** `rx_seq_lost`, `rx_seq_back` and `rx_seq_overflow` 0 in 3 of 3 loads (9 transfers). On channel 36 the rate was 52.6 to 53.1 Mbit/s with `glom_rx` 1 against 49.6 to 51.3 with 0; on channel 11 (one load) 15.1 to 17.3 Mbit/s. `rx_seq_overflow` never rose, so the overflow path ran only in host tests.
-- **Reload with the network (`tools/reload-test.sh`, 10 cycles).** 10 of 10 to `net80211` with an address, pings 150 of 150 in each. The first attempt timed out in 9 of 10 cycles and the second joined ([first join](#pi-4-and-pi-5-first-join-after-a-load-02210-t87)).
-
-### Pi 5: control run, TCP at 5 GHz, monitor and devctl (`0.22.11-t88`)
-
-Pi 5 (FreeBSD 15.0, GENERIC), `mmcbr`, module built on the board, 0 warnings. Measured: 0 panics, 0 hangs, no restart during the run. TCP was measured with `nc` and `dd` on the board and a byte-counting client on the host (not `iperf3`), 15 s per run, each run in its own load, the settings taken in turns.
-
-- **Control, no tunable set, 20 reload cycles with the network** (`tools/reload-test.sh`, debug off). 20 of 20 to `net80211` with a clean unload; `rx_errors`, `ctl_timeouts`, `flow_stops` and `tx_drop.queue_full` 0 in all 20. Ping 993 of 1000. Firmware download 216 ms in 18 loads and 217 ms in 2; `kldload` to `net80211` 7.1 s on average (4 to 10), to an address 19.8 s (15 to 26). The first join succeeded at the first attempt in 3 of 20 loads (16 authentication timeouts and 1 association timeout; the second attempt joined in 14 loads and the third in 3). With nothing restricted the board ended on channel 36 in 14 loads and on channel 11 in 6.
-- **TCP on channel 36** (`wpa_supplicant` held to 5180 MHz), 3 runs per cell, Mbit/s with the median in brackets:
-
-  | Setting | From the board | To the board | Firmware download, ms | `flow_stops` per run, from / to |
-  | --- | --- | --- | --- | --- |
-  | control | 46.99, 47.95, 48.06 (47.95) | 46.67, 47.40, 46.88 (46.88) | 216 | 130 to 187 / 0 |
-  | `f2_block=1` | 46.26, 44.71, 46.14 (46.14) | 50.44, 39.15, 50.89 (50.44) | 216 | 186 to 276 / 0 to 1 |
-  | `bus_hs=1` | 19.26, 46.46, 46.94 (46.46) | 43.65, 72.21, 73.09 (72.21) | 147 to 150 | 636 to 798 / 0 to 585 |
-  | both | 40.14, 45.26, 47.42 (45.26) | 81.98, 82.24, 81.18 (81.98) | 147 to 149 | 824 to 924 / 0 to 6 |
-
-  Against the control the medians towards the board are +8%, +54% and +75%, and from the board -4%, -3% and -6%. `tx_waits` per run from the board: 466 to 619, 774 to 819, 1122 to 1180 and 1384 to 1514, in the order of the table. `rx_errors`, `ctl_timeouts` and `tx_drop.bus` were 0 in every run. The `bus_hs=1` runs of 19.26 and 43.65 Mbit/s are one load with 585 flow control stops while receiving; a load of the same kind (17.7 Mbit/s from the board) hit the control in the series below, so it does not follow the setting.
-- **Control against `bus_hs=1`, 6 runs each on channel 36.** From the board a median of 37.95 against 37.16 Mbit/s; to the board 47.44 against 71.55 (+51%).
-- **Firmware download, debug off.** 216 to 217 ms without `bus_hs` (38 loads) and 147 to 150 ms with it (17 loads), about 31% shorter.
-- **Transmit, step 0 of [glom.md](glom.md), section 4.6.** From the board on channel 36, `bus_hs=1` changes the rate by -2% (6 runs each) and -3% (3 runs each), so the 10% gate is not met. Medians per run: `tx_frames` 49720 against 48653, `tx_waits` 668 against 1081, `flow_stops` 310 against 702. Single `poll_us` readings ranged from 20 to 3400 with no pattern. That the bus does not limit transmit here is inferred from the rate; bus use was not measured.
-- **2.4 GHz.** With the join unrestricted (12 loads, 9 of them on channel 11) the rates from the board were 30 to 36 Mbit/s and to the board 15 to 26 for every setting; nothing separates. One run with both switches gave 6.4 Mbit/s from the board, and the cause was not looked for.
-- **Monitor.** `hw.cywfm.monitor` 1, mode 1, no station; `mon.format` reads the 64-byte receive status header and `mon_status` reports `SET_MONITOR` taken (errno 0, firmware status 0). `tcpdump` on the board, 800 frames requested:
-
-  | Channel | Frames | Beacons | ACK / CTS / RTS length | Radiotap frequency | Signal | FCS |
-  | --- | --- | --- | --- | --- | --- | --- |
-  | 11 | 800 of 800 in 12 s | 117 | 14 bytes in 119 of 119 / 14 in 147 of 147 / 20 in 151 of 151 | 2462 MHz on 800 | on 800 (-77 to -16 dBm) | flag on 800, CRC right on 800 |
-  | 36 | 800 of 800 in 14 s | 91 | 14 in 116 of 116 / 14 in 104 of 104 / 20 in 97 of 97 | 5180 MHz on 800 | on 800 (-93 to -29 dBm) | flag on 800, CRC right on 800 |
-
-  Counters after both: `mon.delivered` 2426 (management 561, control 1528, data 337), `mon.signal` 2426, `mon.ctl14` 727, `mon.ctl10` 0, `mon.chan_sets` 3, `mon.chan_errors` 0, `mon.chan_other` 0, every `mon.hdr_*` counter 0. After the destroy a station interface was created and joined, ping 10 of 10. One create and destroy cycle; mode 3 and wider channels were not run.
-- **`devctl` notifications.** The `devd` pipe was read for the whole session and carried no `cywfm` event, because no fault occurred. Two injected faults then arrived as `!system=cywfm subsystem=chip type=RESTARTED class=trap` (`recover` 1, `fault_inject` 3) and `type=DOWN class=bus` (`recover` 0, `fault_inject` 1), 2 of 2, each followed by a clean unload.
-
-Not run: 20 loads each with `bus_hs=1` and with both switches on this module (11 and 6 loads here), `iperf3`, `sdiob`.
-
-### Pi 5 as station, Zero 2 W as access point (`0.22.11-t88`)
-
-Station: Pi 5 (FreeBSD 15.0, GENERIC), `0.22.11-t88`. Access point: Zero 2 W (FreeBSD 15.1, GENERIC), `0.22.6-t83`, `hostapd` with WPA2 and without WMM, channel 1, country GB. Measured: 0 panics, 0 hangs, no board restart. Once the Pi 5 needed its module reloaded over the serial console (last item).
-
-- **`join_ie_rejoin` 1 against 0, 30 loads in the order 1, 1, 0.** All 30 connected, `join_ie_differs` was 1 in 30 of 30, and the rejoin fired once in 20 of 20 loads with 1. Time from the first line of `wpa_supplicant` to `CTRL-EVENT-CONNECTED`:
-
-  | | `join_ie_rejoin` 1 (20 loads) | `join_ie_rejoin` 0 (10 loads) |
-  | --- | --- | --- |
-  | median | 4.9 s | 15.55 s |
-  | range | 4.9 to 28.0 s | 15.0 to 18.5 s |
-  | mean | 6.37 s | 15.78 s |
-  | loads within 8 s | 19 of 20 (17 within 5 s) | 0 of 10 |
-  | joins per load | 2 in 17 loads, 3 in 2, 6 in 1 | 2 in 9 loads, 3 in 1 |
-  | loads with a timed-out join step | 3 of 20 | 1 of 10 |
-
-  Loads within 8 s differ (Fisher exact test 3.7e-7); loads without a timeout do not (17 of 20 against 9 of 10). The slowest load with 1 had 8 authentication timeouts (28 s). Ping 8 to 10 of 10 per load on both settings. The default stays 0: other access points, and the Pi 4 and the Zero 2 W as station, were not run.
-- **`ap_hide_live` 1 against 0.** Two sessions in swapped order, 2 hides and 2 unhides per setting and session, the Pi 5 connected. The outage is the time from `CTRL-EVENT-DISCONNECTED` to `CTRL-EVENT-CONNECTED`:
-
-  | | `ap_hide_live` 1 | `ap_hide_live` 0 |
-  | --- | --- | --- |
-  | hides with a disconnect | 0 of 4 | 4 of 4 |
-  | outage at a hide | none | 5.0, 2.7, 2.8 and 4.9 s |
-  | unhides with a disconnect | 0 of 4 | 4 of 4 |
-  | outage at an unhide | none | 0.3 s each |
-
-  With 1, `ap_hide_live_sent` rose to 4 in a session, `ap_hide_live_failed` stayed 0 and `ap_gen` did not change. With 0, `ap_gen` rose from 1 to 9 and `ap_bss_starts` from 1 to 5. The ping across the transitions is complete only for the first hide with 1 (no gap in 31 s), because of the stop described in the last item.
-- **A hidden BSS on the air** (`ap_hide_live` 1; the Pi 5 as monitor on channel 1, 140 s, 1551 frames). Before the hide 330 beacons carried the 6-byte name. After it 1033 beacons carried an SSID element of length 6 holding 6 zero bytes, and none had length 0. The access point sent 74 probe responses before the hide and none after it, although 40 broadcast probe requests from other stations were on the channel. A station scan with a broadcast probe listed the BSS without its name, 3 of 3; a scan with a directed probe (`scan_ssid=1`) listed the name, and the join worked. A hidden BSS therefore answers a directed probe and no broadcast probe.
-- **Transmit stops 70 to 90 s after an association (open).** In 3 of 3 long pings from the Pi 5 to the access point the replies stopped 82, 71 and 87 s after the association and did not come back. The third run had no `hidessid` at all. At that moment `tx_packets` stood still, `tx_queued` was 0, every drop counter and `flow_stops` 0, `wpa_supplicant` stayed `COMPLETED` and `ifconfig` said associated; nothing was logged. A reassociation did not clear it. After one such run the module the board boots with came back associated with no answer from the gateway and the log line `flow control mask 0 -> 0xff, data stopped`; an unload and load over the serial console restored it. Not located: which of the two boards causes it, and whether an older module or another access point shows it. A long ping between these boards on `0.22.1-t77` (250 pings in 5 min) did not stop.
-
-Not run: the 20 loads a default of `ap_hide_live` needs, a directed probe from a third station, a long ping against another access point.
+**Notes for runs on this board.** The clock starts at the firmware's build date and the board has no clock battery, so the date can be far in the past after a restart; `make` then skips files that look older than the module, so set the date before a build. The SD card writer of `tools/irqfix-test.sh` stood still for 2 s now and then even with the module unloaded: the card or its controller driver, not the module; `CYWFM_STALL_GRACE=N` gives the writer N more seconds.
 
 ### Pi 5: teardown and join scans (`0.22.13-t90`)
 
@@ -540,7 +409,7 @@ Pi 5 (FreeBSD 15.1-RELEASE-p7, GENERIC), module built on the board for `mmcbr`, 
 - **`btc_mode` (3 loads).** All checks passed in 3 of 3 loads: 0 after the load and after the create without a country, 1 after the country and after `up`.
 - **Silent at rest (open, not seen in this run).** On some occasions the Pi 5 stopped answering while idle, with `0.22.11-t88` loaded from `rc.conf` and nothing in the log. The cause is not known.
 
-Not run: `sdiob` (the module compiles against the 15.1 headers; the board's `MMCCAM` kernel is a 15.0 build), the old module against the race on a board, TCP.
+Not run: `sdiob` (the module compiles against the 15.1 headers), the old module against the race on a board, TCP.
 
 ### All boards: debug-on load time (`0.22.10-t87`)
 
@@ -549,10 +418,9 @@ With `hw.cywfm.debug` 1 the per-command debug lines (one per CMD52 or CMD53) are
 | Board | `kldload` wall time | "written in" | read-back | version and board line in `dmesg` |
 | --- | --- | --- | --- | --- |
 | Zero 2 W (3 + 3 loads) | 75.0 s to 4.2 s | 35683 ms to 237 ms | 35680 ms to 235 ms | 0 of 3 to 3 of 3 |
-| Pi 5 (2 + 2 loads) | 103.2 s to 4.3 s | 49736 ms to 215 ms | not recorded | 0 of 2 to 2 of 2 |
 | Pi 4 (new module only, 2 loads, built from `0.22.11-t88`) | 4.4 s | 273 ms | not recorded | 2 of 2 |
 
-The summary line appeared once per load with debug 1 on all three boards and not with debug 0. The download with debug 0 is unchanged (Zero 2 W 234 ms, Pi 5 216 ms). On the Pi 5 the kernel console is the GPIO UART (`kern.console` `ttyu0`); that the old time was console output is inferred from 101.9 s of system time in 103.2 s. Builds: Zero 2 W 0 warnings; Pi 4 `mmcbr` and `sdiob` 0 warnings (`sdiob` compiled only).
+The summary line appeared once per load with debug 1 on the Zero 2 W and the Pi 4 and not with debug 0. The download with debug 0 is unchanged on the Zero 2 W (234 ms). Builds: Zero 2 W 0 warnings; Pi 4 `mmcbr` and `sdiob` 0 warnings (`sdiob` compiled only).
 
 ## Reporting a run on another board
 

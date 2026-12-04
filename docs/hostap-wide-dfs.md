@@ -17,7 +17,7 @@ Facts only, no code taken over. Chanspecs are written as 16-bit hex values; in a
 
 ## 1. Chanspec: the firmware's channel word
 
-**Two layouts.** The firmware states its layout in the answer to `GET_VERSION` (command 1): 1 = the old 802.11n layout, 2 = the 802.11ac layout. Linux reads it before anything else and picks its encoder from it (`brcmf_cfg80211_attach()`, `brcmu_d11_attach()`) **[L]**; OpenBSD the same (`bwfm_preinit()`, `bwfm_chan2spec()`) **[O]**. `cywfm` never reads it and always sends the 802.11ac layout (`cywfmWlChanspec()` in `cywfm_wlkey.c`) **[R]**. That layout works on both chips: joins with `0x100b` (Zero 2 W, Pi 5) and `0xd024` (Pi 5, channel 36), and the Pi 4 firmware itself reported an 80 MHz chanspec with centre 42 while joined as a station (run G2, [hardware.md](hardware.md)) **[R]**. So both firmwares speak layout 2; the read of command 1 (allow-listed in `fw_get`) confirms it.
+**Two layouts.** The firmware states its layout in the answer to `GET_VERSION` (command 1): 1 = the old 802.11n layout, 2 = the 802.11ac layout. Linux reads it before anything else and picks its encoder from it (`brcmf_cfg80211_attach()`, `brcmu_d11_attach()`) **[L]**; OpenBSD the same (`bwfm_preinit()`, `bwfm_chan2spec()`) **[O]**. `cywfm` never reads it and always sends the 802.11ac layout (`cywfmWlChanspec()` in `cywfm_wlkey.c`) **[R]**. That layout works on both chips: joins with `0x100b` (Zero 2 W), and the Pi 4 firmware itself reported an 80 MHz chanspec with centre 42 while joined as a station (run G2, [hardware.md](hardware.md)) **[R]**. So both firmwares speak layout 2; the read of command 1 (allow-listed in `fw_get`) confirms it.
 
 | Bits | 802.11ac layout (type 2) | 802.11n layout (type 1) |
 | --- | --- | --- |

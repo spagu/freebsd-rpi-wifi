@@ -35,8 +35,8 @@ sumsMatch() {	# every line of SHA256 names a file with that sum
 }
 
 printf 'module\n' > "$WORK/fake.ko"
-name=cywfm-9.9.9-test-freebsd-15.0-arm64
-pack() { "$PACKAGE" -k "$WORK/fake.ko" -v 9.9.9-test -r 15.0 -a arm64 "$@"; }
+name=cywfm-9.9.9-test-freebsd-15.1-arm64
+pack() { "$PACKAGE" -k "$WORK/fake.ko" -v 9.9.9-test -r 15.1 -a arm64 "$@"; }
 
 ok "package runs" pack -o "$WORK/a"
 arc=$WORK/a/$name.tar.gz
@@ -83,14 +83,14 @@ ok "firmware mode is 0644" test "$(ls -l "$top/cywfm/SHA256" | cut -c1-10)" = "-
 ok "second archive is byte for byte the first" cmp "$arc" "$WORK/b/$name.tar.gz"
 
 # Refusals.
-no "missing module" "$PACKAGE" -k "$WORK/none.ko" -v 1 -r 15.0 -a arm64 -o "$WORK/c"
-no "version that is no file name" "$PACKAGE" -k "$WORK/fake.ko" -v '1/2' -r 15.0 -a arm64 -o "$WORK/c"
+no "missing module" "$PACKAGE" -k "$WORK/none.ko" -v 1 -r 15.1 -a arm64 -o "$WORK/c"
+no "version that is no file name" "$PACKAGE" -k "$WORK/fake.ko" -v '1/2' -r 15.1 -a arm64 -o "$WORK/c"
 ok "refusals made no archive" test ! -e "$WORK/c"
 
 # The default version is the one the driver reports.
 want=$(sed -n 's/^#define[[:space:]]*CYWFM_VERSION[[:space:]]*"\(.*\)".*/\1/p' "$REPO/driver/cywfm.c")
 ok "driver version found" test -n "$want"
-ok "default version is CYWFM_VERSION" sh -c "'$PACKAGE' -k '$WORK/fake.ko' -r 15.0 -a arm64 -o '$WORK/d' | grep -q 'cywfm-$want-freebsd-15.0-arm64.tar.gz'"
+ok "default version is CYWFM_VERSION" sh -c "'$PACKAGE' -k '$WORK/fake.ko' -r 15.1 -a arm64 -o '$WORK/d' | grep -q 'cywfm-$want-freebsd-15.1-arm64.tar.gz'"
 
 if [ "$fails" -ne 0 ]; then echo "$fails failed"; exit 1; fi
 echo "all ok"
