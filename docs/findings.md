@@ -1,13 +1,13 @@
 # Research findings
 
-What the sources say about the chip's bus, the existing drivers, the firmware files and the start path. Sections 1, 2 and 5 and the tables of section 6 are source reading; items that need the machine are marked **untested**. Board measurements are in section 3 (the `firmware(9)` loading checks), section 4 (the route up to CMD52 on the Pi 4) and the closing paragraphs of section 6 (measured on the Zero 2 W); each says so where it starts. FreeBSD line numbers refer to `releng/15.0` unless stated.
+What the sources say about the chip's bus, the existing drivers, the firmware files and the start path. Sections 1, 2 and 5 and the tables of section 6 are source reading; items that need the machine are marked **untested**. Board measurements are in section 3 (the `firmware(9)` loading checks), section 4 (the route up to CMD52 on the Pi 4) and the closing paragraphs of section 6 (measured on the Zero 2 W); each says so where it starts. FreeBSD file and line numbers are from the FreeBSD source tree; the bus files of section 1 are the same in 15.1, the others were not rechecked against 15.1.
 
-## 1. SDIO in stock FreeBSD 15.0 and 15.1
+## 1. SDIO in stock FreeBSD 15.1
 
 ### The SDIO bus exists only under MMCCAM
 
-- `sdio_if.m`, `sdio_subr.c`, `sdiob.c` are built only with `options MMCCAM` (`sys/conf/files:3105-3107` in `releng/15.0`, 3114-3116 in 15.1). `sdiob` is a CAM peripheral driver (`sdiob.c:1166`) that attaches on devices found by `cam/mmc/mmc_xpt.c`.
-- `mmc.c` and `mmcsd.c` are `optional mmc !mmccam` (`sys/conf/files:2453,2456` in `releng/15.0`, 2462 and 2465 in 15.1): the two stacks cannot coexist. Under MMCCAM the SD card is `sdda0` instead of `mmcsd0` (`mmc_da.c:210,1514`).
+- `sdio_if.m`, `sdio_subr.c`, `sdiob.c` are built only with `options MMCCAM` (`sys/conf/files:3114-3116` in 15.1). `sdiob` is a CAM peripheral driver (`sdiob.c:1166`) that attaches on devices found by `cam/mmc/mmc_xpt.c`.
+- `mmc.c` and `mmcsd.c` are `optional mmc !mmccam` (`sys/conf/files:2462,2465` in 15.1): the two stacks cannot coexist. Under MMCCAM the SD card is `sdda0` instead of `mmcsd0` (`mmc_da.c:210,1514`).
 - A ready configuration exists: `sys/arm64/conf/GENERIC-MMCCAM`.
 - On the target, root mounts from `/dev/ufs/rootfs`, so the root file system survives the rename. Other `fstab` entries were not checked. `mmcsd.ko` is preloaded as a module and must not be loaded under MMCCAM.
 
@@ -42,11 +42,11 @@ What the sources say about the chip's bus, the existing drivers, the firmware fi
 
 ### In-tree `brcm80211`
 
-- Absent in `releng/15.0`. Added in 15.1 through LinuxKPI, not in the default module build, SDIO disabled by default (`BRCMFMAC_SDIO=0`). The LinuxKPI `linux/mmc/*.h` headers are empty placeholders and `sdio.c`/`bcmsdh.c` carry no FreeBSD adaptations: the SDIO path does not compile.
+- Added in 15.1 through LinuxKPI, not in the default module build, SDIO disabled by default (`BRCMFMAC_SDIO=0`). The LinuxKPI `linux/mmc/*.h` headers are empty placeholders and `sdio.c`/`bcmsdh.c` carry no FreeBSD adaptations: the SDIO path does not compile.
 
-### 15.0 versus 15.1
+### Which line numbers are 15.1
 
-`sdiob.c`, `sdio_subr.c`, `sdhci.c` and `bcm2835_sdhci.c` are identical. Differences: the `brcm80211` import, `broken-cd` handling in `mmc_fdt_helpers.c`, a forward declaration in `sdiob.h`, a new `raspberrypi_virtgpio.c`.
+The line numbers quoted for `sdiob.c`, `sdio_subr.c`, `sdhci.c` and `bcm2835_sdhci.c` are those of 15.1. The other files of this section were not rechecked against 15.1.
 
 ### Smallest experiment that should show the chip (**untested**)
 
@@ -64,7 +64,7 @@ Read from the code; nothing was built or run.
 
 - About 31 000 lines of C. For the Pi: `if_bwfm_sdio.c` (4309 lines: attach, backplane, firmware download, watchdog), `bwfm_chip.c` (713), `bwfm_sdpcm.c` (1099), `bwfm.c` (5426: commands, events, scan, join, keys, net80211 glue), `ieee80211_fullmac.c` (2904: generic FullMAC layer, compiled into the module when the kernel lacks it).
 - **It uses the classic `device mmc` stack, not MMCCAM.** Kernel patch 01 (about 1200 lines) adds an SDIO probe to `mmc.c`, a new `sdio_func.c` function layer, a card-interrupt method in `mmcbr_if.m`, and changes `bcm2835_sdhci.c`. All of these are compiled into the kernel: **a rebuilt kernel is required**.
-- Patch 01 applies cleanly to `releng/15.0` (`git apply --check` on the touched files). Patch 02 (net80211; needed for 802.11w and WPA3 only) fails one hunk on 15.0.
+- Patch 01 applied cleanly in a `git apply --check` on the touched files; patch 02 (net80211; needed for 802.11w and WPA3 only) failed one hunk. Neither check was repeated on 15.1.
 - Patch 01 adds a global mutex taken in the SDHCI interrupt handler for both the Wi-Fi and the SD-card controller, and the driver sets the controller IRQ's CPU affinity itself.
 - Patch 02 changes the size of `struct ieee80211vap` (kernel binary interface of every wlan module) and adds a fixed Extended Capabilities element to association requests of all drivers.
 - Power: neither driver nor patches touch `WL_ON` or the power sequence; it relies on the state left by the boot firmware. Nothing in the repository mentions `dtoverlay=mmc` or `config.txt`.
@@ -97,14 +97,14 @@ The repository has moved its files to `debian/added-firmware/` (branch `trixie`)
 - Upstream `linux-firmware` carries 7.45.286 for the generic file name and the same board NVRAM under GPLv2.
 - `LICENCE.cypress` grants reproduction and distribution "in object code form only, solely for use in connection with Cypress integrated circuit products", forbids modification, and is non-transferable. It neither clearly grants nor clearly forbids keeping the files in a public source repository.
 - No FreeBSD port shipping these files was found (the ports listing was truncated, so a miss is possible). `sysutils/rpi-firmware` and the FreeBSD Raspberry Pi images contain no Wi-Fi firmware.
-- `firmware(9)` in 15.0 can load a raw file from `/boot/firmware/<name>` (`sys/kern/subr_firmware.c`, `try_binary_file`), root file system mounted, size limit 8 MB (`debug.firmware_max_size`). Confirmed in the 15.0 sources on the machine and by a load: `firmware_get()` first asks the kernel linker for a module of that name, then reads the raw file in its own task thread. A module event handler may call it: the kernel linker drops its lock around a module's initialisation (`linker_file_sysinit`). `FIRMWARE_GET_NOWARN` suppresses the "could not load firmware image" line of the module lookup; the "could not load binary firmware ... either" line is then printed only when the raw file is also missing (the flag test in `try_binary_file` is inverted relative to its name).
-- A raw file stays in the `firmware(9)` table after its last `firmware_put()`, even with `FIRMWARE_UNLOAD`: `firmware_put()` schedules the unload task only for images that came from a module. The 15.0 sources say so and `vmstat -m` showed 627488 bytes of type `firmware` after the module was unloaded. A reload of `cywfm` therefore uses the copy in memory; a changed file on disk is seen after a reboot.
+- `firmware(9)` can load a raw file from `/boot/firmware/<name>` (`sys/kern/subr_firmware.c`, `try_binary_file`), root file system mounted, size limit 8 MB (`debug.firmware_max_size`). Confirmed in the FreeBSD sources on the machine and by a load: `firmware_get()` first asks the kernel linker for a module of that name, then reads the raw file in its own task thread. A module event handler may call it: the kernel linker drops its lock around a module's initialisation (`linker_file_sysinit`). `FIRMWARE_GET_NOWARN` suppresses the "could not load firmware image" line of the module lookup; the "could not load binary firmware ... either" line is then printed only when the raw file is also missing (the flag test in `try_binary_file` is inverted relative to its name).
+- A raw file stays in the `firmware(9)` table after its last `firmware_put()`, even with `FIRMWARE_UNLOAD`: `firmware_put()` schedules the unload task only for images that came from a module. The FreeBSD sources say so and `vmstat -m` showed 627488 bytes of type `firmware` after the module was unloaded. A reload of `cywfm` therefore uses the copy in memory; a changed file on disk is seen after a reboot.
 
 **Decision taken from this:** the files are in the repository, in `firmware/`, with the vendors' licence texts ([firmware/README.md](../firmware/README.md)). `tools/firmware.list` holds the commit and the SHA-256 of every file; `tools/fetch-firmware.sh` and `tools/prepare-card.ps1` check the sum and take the file from `firmware/` or, when it is missing, from the network. The 43455, 43456 and 43436s files are there; `.gitignore` now excludes only the board-named copies the fetch script makes.
 
 ## 4. A route without rebuilding the kernel (confirmed up to card identification)
 
-Requirement: no kernel rebuild. Reading `releng/15.0` shows a way that needs only a loadable module and the `config.txt` change:
+Requirement: no kernel rebuild. Reading the FreeBSD sources shows a way that needs only a loadable module and the `config.txt` change:
 
 - GENERIC already contains the controller driver and the classic stack (`device sdhci` in `arm64/conf/std.broadcom:31`, `device mmc` in `arm64/conf/std.dev:111`). With `mmcnr` enabled, `sdhci_bcm0` attaches and creates its `mmc0` child (`sdhci.c:705`); `mmc.c` then finds no memory card and stays idle.
 - The controller is driven through the bridge interface `mmcbr_if` (`request`, `update_ios`, `acquire_host`, `release_host`; `bcm2835_sdhci.c:830-834`). These methods find the slot through the instance variables of the requesting child (`sdhci.c:1367,2140,2182,2528`), so a module can issue requests on behalf of the existing `mmc0` device.
@@ -118,7 +118,7 @@ Result on the machine ([hardware.md](hardware.md), Findings 3 and 4): the route 
 
 ## 5. Data transfers through the stock controller
 
-Read from the 15.0 sources, for issuing CMD53 from the module through `mmcbr_request`. GENERIC is built without `MMCCAM` (section 1), so only the non-MMCCAM branches below apply. The transfers described here run in the module ([hardware.md](hardware.md), [test-matrix.md](test-matrix.md)).
+Read from the FreeBSD sources, for issuing CMD53 from the module through `mmcbr_request`. GENERIC is built without `MMCCAM` (section 1), so only the non-MMCCAM branches below apply. The transfers described here run in the module ([hardware.md](hardware.md), [test-matrix.md](test-matrix.md)).
 
 What works for us:
 

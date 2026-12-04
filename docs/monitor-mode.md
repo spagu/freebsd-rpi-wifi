@@ -7,7 +7,7 @@ The first version of this document was written from sources and read-only chip a
 - The diagnostic probe for M3 (section 7) ran on the Zero 2 W (section 7.5), and on no other board.
 - M4 added a monitor interface behind the tunable `hw.cywfm.monitor` (section 8). It ran on the Zero 2 W (`0.22.0-t76`, run zm1). The radiotap change it led to (FCS flag, signal in dBm) ran there too (run zm2, 8.2).
 - On the Pi 4 it ran in run mon3 (`0.22.1-t77`), which showed that the CYW43455 hands frames over in another format, and in run mon4 with the parser for that format (8.11).
-- On the Pi 5 it ran once (8.11). Channel width and the single radiotap channel writer ran on the Pi 4 with `0.22.3-t79` (8.12). The first channel after the create lands on the requested channel on all three boards (8.11).
+- Channel width and the single radiotap channel writer ran on the Pi 4 with `0.22.3-t79` (8.12). The first channel after the create lands on the requested channel on the Pi 4 and the Zero 2 W (8.11).
 
 ## Marks and sources
 
@@ -36,7 +36,7 @@ What the chips do:
 
 - M3 on the Zero 2 W (section 7.5, measured): setting the command passes frames. Command 108 with 1 and 3 was accepted and the module counted frames of other stations over the BCDC channel.
 - M4 feeds those frames to a monitor vap. On the Zero 2 W it works (runs zm1 and zm2, 8.10, measured): `tcpdump` on the monitor interface shows the beacons, probes, control and data frames of the channel, with the signal of each frame.
-- On the Pi 4 it works with the parser for the CYW43455's format (runs mon3 and mon4, 8.11, measured). It also ran on the Pi 5 (8.11).
+- On the Pi 4 it works with the parser for the CYW43455's format (runs mon3 and mon4, 8.11, measured).
 
 The host side is small and known (section 2): the capability bit, a radiotap header, the frames fed to `ieee80211_input_mimo_all()`, and the monitor vap rule.
 
@@ -153,7 +153,7 @@ This list is the state before the monitor interface (section 8) and still holds 
 
 ### (a) True monitor mode: all frames on a channel, with radiotap
 
-- Pi 4 / Pi 5: **Possible on the Pi 4, with a frame format of its own.** The variables `monitor` and `rtap` are unsupported and no `cap` word offers it, but command 107 answers 0 on the Pi 4 (M2) and frames arrive after `SET_MONITOR` (runs mon3 and mon4, 8.11, measured). The Pi 5 gave the same frame format in one run (8.11).
+- Pi 4 / Pi 5: **Possible on the Pi 4, with a frame format of its own.** The variables `monitor` and `rtap` are unsupported and no `cap` word offers it, but command 107 answers 0 on the Pi 4 (M2) and frames arrive after `SET_MONITOR` (runs mon3 and mon4, 8.11, measured).
 - Zero 2 W: **Possible.** The variable `monitor` answers -23 though the build tag names it, but the command `GET_MONITOR` (107) is accepted and answers 0 (M2 **[R]**). M3 answered (section 7.5, measured): `SET_MONITOR` 1 and 3 are accepted and frames of other stations reach the host, as bare 802.11 frames behind a 4-byte BCDC header. M4 answered which channel they come from and how it is set (8.6, 8.10 U7). The escan message is unexplained **[U]**.
 
 Beyond M2, three things needed a chip run: that frames arrive at the host (M3), over which channel and in which format (802.11 frame, firmware receive header, or radiotap), and how the channel is chosen (M4). Linux shows none of them for SDIO. The Zero 2 W and the Pi 4 answered them (sections 7.5, 8.10 and 8.11).
@@ -284,7 +284,7 @@ Build:
 Runs:
 
 - **It ran on the Zero 2 W: run zm1 (`0.22.0-t76`) and run zm2 (the FCS and signal change of 8.2), both measured, results in 8.10.** The FCS change after zm2 (8.3) ran there too (U4).
-- It ran on the Pi 4 (8.11, 8.12), built for `mmcbr` and `sdiob` without a warning, and on the Pi 5 (8.11).
+- It ran on the Pi 4 (8.11, 8.12), built for `mmcbr` and `sdiob` without a warning.
 
 Code and tests:
 
@@ -528,7 +528,7 @@ Run on module `0.22.9-t86` (Zero 2 W, `hw.cywfm.monitor` 1, channel 11; measured
   - Decides: done, zm1: no difference seen between 1 and 3 in frames or counters; what the bits mean stays unread. The poll thread took 0.30 % of a CPU while capturing
 - U10: the Pi 4 and the Pi 5
   - Probe: M3 on each, then U3
-  - Decides: Pi 4 done (8.11, measured): run mon3 with the BARE parser showed a 64-byte header before each frame (every frame read as an association request, 0 beacons, 0 signals); run mon4 with the RXSTS parser: channel 11, 1006 frames in 20 s, 373 beacons decoded, 0 `[|802.11]`, signal on 1006 of 1006, rate on 1002, 2462 MHz on all; channel 36, 2587 frames in 15 s, 138 beacons, signal on 2587, rate on 2585, 5180 MHz on all; FCS right on 1006 of 1006 and 2587 of 2587. Pi 5: below, 8.11
+  - Decides: Pi 4 done (8.11, measured): run mon3 with the BARE parser showed a 64-byte header before each frame (every frame read as an association request, 0 beacons, 0 signals); run mon4 with the RXSTS parser: channel 11, 1006 frames in 20 s, 373 beacons decoded, 0 `[|802.11]`, signal on 1006 of 1006, rate on 1002, 2462 MHz on all; channel 36, 2587 frames in 15 s, 138 beacons, signal on 2587, rate on 2585, 5180 MHz on all; FCS right on 1006 of 1006 and 2587 of 2587. Pi 5: not run on 15.1
 
 ### 8.11 The CYW43455: a receive status header (format RXSTS)
 
@@ -596,20 +596,9 @@ Pi 4, FreeBSD 15.1 GENERIC `mmcbr`, mode 1, no station during the monitor phases
 
 `tcpdump -v` printed no `bad-fcs`. Durations are real: 314 µs on probe responses, 60 µs on most null data, a NAV that varies on RTS and CTS. Counters after both captures: `mon.delivered` 3701 (mgmt 919, ctrl 2441, data 341), `mon.signal` 3701, `mon.no_signal` 0, `mon.ctl14` 883, `mon.ctl10` 0, `mon.beacon_odd` 0, `mon.chan_same` 408, `mon.chan_other` 0, `mon.hdr_short`, `mon.hdr_len`, `mon.hdr_err`, `mon.hdr_chan_other`, `mon.no_mbuf`, `ctl_fw_errors`, `fc_stalls` all 0. Down, destroy and unload clean. The pcaps stay on the board.
 
-#### The Pi 5 (measured)
-
-Pi 5, FreeBSD 15.0 GENERIC, `0.22.11-t88`, mode 1, no station: `mon.format` reads the 64-byte receive status header, as on the Pi 4, and `mon_status` reports `SET_MONITOR` taken. 800 frames requested from `tcpdump` on each channel:
-
-| Capture | Frames | Beacons | ACK / CTS / RTS length | Radiotap frequency | Signal | FCS |
-| --- | --- | --- | --- | --- | --- | --- |
-| channel 11, 12 s | 800 of 800 | 117 | 14 bytes in 119 of 119 / 14 in 147 of 147 / 20 in 151 of 151 | 2462 MHz on 800 | 800 (−77 to −16 dBm) | flag on 800, right on 800 |
-| channel 36, 14 s | 800 of 800 | 91 | 14 in 116 of 116 / 14 in 104 of 104 / 20 in 97 of 97 | 5180 MHz on 800 | 800 (−93 to −29 dBm) | flag on 800, right on 800 |
-
-The frames keep their 4-byte FCS (ACK and CTS 14 bytes), unlike the bare format of the Zero 2 W (10 bytes, 8.2). Counters after both: `mon.delivered` 2426 (management 561, control 1528, data 337), `mon.signal` 2426, `mon.ctl14` 727, `mon.ctl10` 0, `mon.chan_sets` 3, `mon.chan_errors` 0, `mon.chan_other` 0, every `mon.hdr_*` counter 0. After the destroy a station interface joined, ping 10 of 10. One create and destroy cycle; mode 3 was not run.
-
 #### Channel 6 right after create (measured)
 
-`ifconfig wlan0 channel 6 up` right after the create lands on channel 6 in 20 of 20 loads without a country and in 20 of 20 with `country GB` (Pi 4, `0.22.3-t79`), `chan_errors` 0, on the Zero 2 W 10 of 10 and on the Pi 5 10 of 10. On `0.22.11-t88` the Pi 4 repeated it in 20 of 20 loads with `country GB`: chanspec `0x1006`, `chan_table_writes` 1 and `chan_table_moves` 1 each time, `mon.chan_errors` 0. Channel 6 is nearly empty at that place (40 frames in 20 captures of 6 s, no beacon), so the run shows the channel and the counters and little about reception. The create waits for the country task, so the channel is set against the final table ([hostap-net80211.md](hostap-net80211.md), section 1.2).
+`ifconfig wlan0 channel 6 up` right after the create lands on channel 6 in 20 of 20 loads without a country and in 20 of 20 with `country GB` (Pi 4, `0.22.3-t79`), `chan_errors` 0, on the Zero 2 W 10 of 10. On `0.22.11-t88` the Pi 4 repeated it in 20 of 20 loads with `country GB`: chanspec `0x1006`, `chan_table_writes` 1 and `chan_table_moves` 1 each time, `mon.chan_errors` 0. Channel 6 is nearly empty at that place (40 frames in 20 captures of 6 s, no beacon), so the run shows the channel and the counters and little about reception. The create waits for the country task, so the channel is set against the final table ([hostap-net80211.md](hostap-net80211.md), section 1.2).
 
 #### Still open
 
@@ -618,7 +607,7 @@ The frames keep their 4-byte FCS (ACK and CTS 14 bytes), unlike the bare format 
 
 ### 8.12 After mon3 and mon4: radiotap channel, width, radar channels
 
-Written from the mon3 logs and from sources. **[W]** is the 15.1 fetch of section 8; **[F]** is the FreeBSD `15.0-RELEASE` tree (`src.txz`), used for `sbin/ifconfig` and `ieee80211_scan_sw.c`, which the fetch lacks; `ieee80211_radiotap.c`, `ieee80211_ioctl.c` and `ieee80211_node.c` are byte for byte the same in both. **[L]** is Linux `brcmfmac` master. The code below is host-tested and compiled for `mmcbr` and `sdiob` on the Pi 4. Items 1 and 2 ran on the Pi 4 with `0.22.3-t79`.
+Written from the mon3 logs and from sources. **[W]** is the 15.1 fetch of section 8; **[F]** is the FreeBSD source tree read on the board (not rechecked against 15.1), used for `sbin/ifconfig` and `ieee80211_scan_sw.c`, which the fetch lacks; `ieee80211_radiotap.c`, `ieee80211_ioctl.c` and `ieee80211_node.c` are byte for byte the same in both trees. **[L]** is Linux `brcmfmac` master. The code below is host-tested and compiled for `mmcbr` and `sdiob` on the Pi 4. Items 1 and 2 ran on the Pi 4 with `0.22.3-t79`.
 
 #### Item 1: two writers of the radiotap channel
 

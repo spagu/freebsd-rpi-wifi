@@ -1,6 +1,6 @@
 # High-speed bus, 50 MHz
 
-Specification of the switch of the SDIO bus from default speed (4 bits, 25 MHz) to high speed (4 bits, up to 50 MHz), behind `hw.cywfm.bus_hs` (default -1, the board profile; no board's profile turns it on, so it is off unless set to 1: [board-defaults.md](board-defaults.md)). The code is compiled for the `mmcbr` bus layer and has run on the Zero 2 W, the Pi 4 and the Pi 5 (section 9); the Pi 5 runs were made on FreeBSD 15.0 and have not been repeated on 15.1. The `sdiob` layer is compiled and not run.
+Specification of the switch of the SDIO bus from default speed (4 bits, 25 MHz) to high speed (4 bits, up to 50 MHz), behind `hw.cywfm.bus_hs` (default -1, the board profile; no board's profile turns it on, so it is off unless set to 1: [board-defaults.md](board-defaults.md)). The code is compiled for the `mmcbr` bus layer and has run on the Zero 2 W and the Pi 4 (section 9); it has not run on the Pi 5 under 15.1. The `sdiob` layer is compiled and not run.
 
 ## Sources and marks
 
@@ -84,7 +84,7 @@ Why after `chipid`: the CMD52 read that `cywfmBusSetUp()` uses to confirm a bus 
 - The kernel leaves an SDIO-only card at 1 bit, the identification clock and normal timing (`cam/mmc/mmc_xpt.c:641-653`) **[F]**. The module changes the bus only with `hw.cywfm.sdiob_bus=1` ([pi5.md](pi5.md)); high speed needs that too (`bus left to the kernel` otherwise).
 - Capabilities and highest clock come with the current transfer settings: `host_caps`, `host_f_max` (`sdhci.c:2678-2682`) **[F]**.
 - Timing and clock go down together as one `XPT_SET_TRAN_SETTINGS` with `MMC_BT | MMC_CLK` (`cam/cam_ccb.h:1090-1095`) **[F]**; the clock is rounded to the divider (`sdhci.c:2774-2777`) and read back. Under MMCCAM the host control high-speed bit follows the timing, not the clock (`sdhci_cam_update_ios()`, `sdhci.c:2852-2856`) **[F]**, still subject to `DONT_SET_HISPD_BIT`.
-- Code: `cywfmHsHostCaps()` and `cywfmHsHostSet()` in `driver/cywfm_sdiob_cam.c`. Compiled on the Pi 5 against 15.0 `GENERIC-MMCCAM`, 0 warnings; **not run**.
+- Code: `cywfmHsHostCaps()` and `cywfmHsHostSet()` in `driver/cywfm_sdiob_cam.c`. Compiled against the 15.1 headers; **not run**.
 
 ## 6. Settings
 
@@ -106,11 +106,11 @@ Why after `chipid`: the CMD52 read that `cywfmBusSetUp()` uses to confirm a bus 
 | U1 | The cards set SHS. **[R]** Zero 2 W, Pi 4 and Pi 5: yes (section 9) | `hw.cywfm.bus_speed_reg` bit 0, each board |
 | U2 | The Pi 5 Wi-Fi slot has the high-speed capability, and its base clock. **[R]** Capability register `0x55eec832` (high-speed bit set), base clock 200 MHz (section 9) | `sysctl dev.sdhci_acpi.1.slot0.debug.dumpcaps` |
 | U3 | High-speed card timing with the host bit off works at 50 MHz (Zero 2 W) and 41.67 MHz (Pi 4). **[R]** `bus_hs_why` `on`, `bus_hs_fallbacks` 0 and no `rx_errors` under TCP on both | `bus_hs_why` `on`, `bus_hs_fallbacks` 0, then the traffic below without `rx_errors` |
-| U4 | Host control 2 SDR25 at 3.3 V has no effect. **[R]** on the Pi 5 (section 9): the dump was read (host control 2 `0x0001` at 50 MHz, `0x0000` at 25 MHz, host high-speed bit set) and transfers ran without a bus error; open on the Zero 2 W and the Pi 4, where the dump did not appear in the log | `dev.sdhci_bcm.0.slot0.debug.dumpregs` at high speed |
-| U5 | A high-speed card follows 25 MHz in normal timing (fallback, next load). Second half **[R]** on the Zero 2 W and the Pi 5: a load at `bus_hs=0` after one at 1 came up at 25 MHz without an error. The fallback itself never ran: `bus_hs_fallbacks` was 0 in every load on all three boards | force the fallback: none in the code; watch the first fallback that happens, and a load after an unload with `bus_hs=1` |
+| U4 | Host control 2 SDR25 at 3.3 V has no effect. **[R]** on the Pi 5 (section 9, a register read on the board): the dump was read (host control 2 `0x0001` at 50 MHz, `0x0000` at 25 MHz, host high-speed bit set); open on the Zero 2 W and the Pi 4, where the dump did not appear in the log | `dev.sdhci_bcm.0.slot0.debug.dumpregs` at high speed |
+| U5 | A high-speed card follows 25 MHz in normal timing (fallback, next load). Second half **[R]** on the Zero 2 W: a load at `bus_hs=0` after one at 1 came up at 25 MHz without an error. The fallback itself never ran: `bus_hs_fallbacks` was 0 in every load | force the fallback: none in the code; watch the first fallback that happens, and a load after an unload with `bus_hs=1` |
 | U6 | The I/O reset clears EHS | `hw.cywfm.manage_pins=0` load after a `bus_hs=1` load: `bus_speed_reg` bits 3:1 |
 | U7 | `sdiob` route compiles and works | build with `CYWFM_BUS=sdiob`; Pi 5 MMCCAM kernel, `sdiob_bus=1`, `bus_hs=1` |
-| U8 | Wiring of each board holds the clock. **[R]** at 50 MHz on the Pi 5, 41.67 MHz on the Pi 4 and 50 MHz on the Zero 2 W: no bus error in loads, reload cycles and TCP (section 9) | U3 under load and in the reload cycles |
+| U8 | Wiring of each board holds the clock. **[R]** at 41.67 MHz on the Pi 4 and 50 MHz on the Zero 2 W: no bus error in loads, reload cycles and TCP (section 9) | U3 under load and in the reload cycles |
 | U9 | Pi 4: the firmware sets the EMMC clock to 200 MHz on request, without touching EMMC2. Step 1 done **[R]**: the firmware reports EMMC (id 1) at 250 MHz with minimum and maximum both 250 MHz, so 200 MHz is outside the range it reports; EMMC2 (id 12) is a separate clock at 100 MHz. Whether a set is clamped to 250 MHz is open (step 2, not run) | section 10, board check steps 1 and 2 |
 
 ## 8. Measurement plan
@@ -127,21 +127,21 @@ Results go into this file (marks **[U]** become **[R]**) and into [boards.md](bo
 
 ## 9. What the boards report at high speed
 
-**[R]** `mmcbr` route; the Zero 2 W and the Pi 4 on FreeBSD 15.1, the Pi 5 on 15.0. Every load with `bus_hs=1` reported `bus_hs_why` `on`, `bus_hs_set` 1, `bus_speed_reg` 1 (SHS set, no speed selected before the switch) and `bus_hs_fallbacks` 0.
+**[R]** `mmcbr` route; the Zero 2 W and the Pi 4 on FreeBSD 15.1. Every load with `bus_hs=1` reported `bus_hs_why` `on`, `bus_hs_set` 1, `bus_speed_reg` 1 (SHS set, no speed selected before the switch) and `bus_hs_fallbacks` 0.
 
 | Board | Clock reached | Log line | Controller |
 | --- | --- | --- | --- |
 | Zero 2 W | 50 000 000 Hz (200/4) | `bus 4 bit, 50000000 Hz, high speed` | host high-speed bit never set (quirk) |
 | Pi 4 | 41 666 666 Hz (250/6) | `bus 4 bit, 41666666 Hz, high speed` | host high-speed bit never set (quirk); `irq_fix` active in every load |
-| Pi 5 | 50 000 000 Hz (200/4) | `bus 4 bit, 50000000 Hz, high speed` | capability register `0x55eec832` (high-speed bit 21 set, base clock 200 MHz), `200MHz 8bits`; at 50 MHz clock `0x0207`, host control `0x07` (high-speed bit set: no quirk against it), host control 2 `0x0001` (SDR25); at 25 MHz `0x0407`, `0x03`, `0x0000` |
+| Pi 5 | not run | not run | capability register `0x55eec832` (high-speed bit 21 set, base clock 200 MHz), `200MHz 8bits`, read on the board; at 25 MHz clock `0x0407`, host control `0x03`, host control 2 `0x0000` |
 
 - The card sets SHS on all three boards, and high-speed card timing with the host's high-speed bit off works at 50 MHz and 41.67 MHz.
-- No bus error (`rx_errors`, `rx_seq_lost`, `rx_bad_seq`, `ctl_timeouts`, `tx_drop.bus`) in loads, reload cycles with a scan and TCP runs at either clock on all three boards. On the Pi 4 this holds under the SD card writer as well (`irq_hidden` rising).
-- A load at `bus_hs=0` right after one at `bus_hs=1` comes up at 25 MHz without an error (Zero 2 W and Pi 5).
+- No bus error (`rx_errors`, `rx_seq_lost`, `rx_bad_seq`, `ctl_timeouts`, `tx_drop.bus`) in loads, reload cycles with a scan and TCP runs at either clock on the Zero 2 W and the Pi 4. On the Pi 4 this holds under the SD card writer as well (`irq_hidden` rising).
+- A load at `bus_hs=0` right after one at `bus_hs=1` comes up at 25 MHz without an error (Zero 2 W).
 - The firmware download is shorter by about 15 to 30% (it runs in 64-byte commands, so command overhead keeps the gain below a factor of two).
-- TCP gain: at 5 GHz on the Pi 4 the faster clock is worth about a third towards and from the board. On the Zero 2 W at 2.4 GHz transmit rose by about 16% (step 0 of [glom.md](glom.md), section 4.6). At 2.4 GHz on the Pi 4 and the Pi 5 the radio limits and the settings are not separated. On the Pi 5 at 5 GHz channel 36 (current module, measured) TCP towards the board rose from a median of 46.88 to 72.21 Mbit/s (3 runs each) and from 47.44 to 71.55 (6 runs each), about half more. From the board nothing changed (-2 to -3%), and the firmware stopped the flow about twice as often (`flow_stops` 702 against 310 per run). The download with debug off took 147 to 150 ms against 216 to 217 ([boards.md](boards.md#pi-5-control-run-tcp-at-5-ghz-monitor-and-devctl-02211-t88)).
-- Module of this tree, 20 reload cycles per setting with the network (measured): the Zero 2 W with `bus_hs=1` 20 of 20, firmware download 197.4 ms against 237.6 ms on the defaults (about 17% shorter), `rx_errors` and `ctl_timeouts` 0; TCP measured with `nc` and `dd`, from the board a median of 27.57 Mbit/s against 24.23 (every run above every default run), towards the board 23.10 against 21.52 (ranges touching), `flow_stops` per run from the board 308 to 370 against 127 to 183. The Pi 5 with `bus_hs=1` 20 of 20 at 50 MHz, `bus_hs_fallbacks` 0, `rx_errors`, `ctl_timeouts` and `flow_stops` 0; the control run with nothing set was 20 of 20 with the same counters at 0. With `card_intr=1` and `f2_block=1` also set, 20 of 20 loads on the Zero 2 W, `bus_hs_fallbacks` 0, firmware download 195 to 202 ms, from the board a median of 35.1 Mbit/s against 23.5 for the defaults ([board-defaults.md](board-defaults.md#the-three-together-on-the-zero-2-w)); other combinations were not measured.
-- No board profile turns `hw.cywfm.bus_hs` on, until 20 loads with it on the Pi 5's module of this tree (11 ran) and the rest of section 7 are done.
+- TCP gain: at 5 GHz on the Pi 4 the faster clock is worth about a third towards and from the board. On the Zero 2 W at 2.4 GHz transmit rose by about 16% (step 0 of [glom.md](glom.md), section 4.6). At 2.4 GHz on the Pi 4 the radio limits and the settings are not separated.
+- Module of this tree, 20 reload cycles per setting with the network (measured): the Zero 2 W with `bus_hs=1` 20 of 20, firmware download 197.4 ms against 237.6 ms on the defaults (about 17% shorter), `rx_errors` and `ctl_timeouts` 0; TCP measured with `nc` and `dd`, from the board a median of 27.57 Mbit/s against 24.23 (every run above every default run), towards the board 23.10 against 21.52 (ranges touching), `flow_stops` per run from the board 308 to 370 against 127 to 183. With `card_intr=1` and `f2_block=1` also set, 20 of 20 loads on the Zero 2 W, `bus_hs_fallbacks` 0, firmware download 195 to 202 ms, from the board a median of 35.1 Mbit/s against 23.5 for the defaults ([board-defaults.md](board-defaults.md#the-three-together-on-the-zero-2-w)); other combinations were not measured.
+- No board profile turns `hw.cywfm.bus_hs` on, until 20 loads with it on the Pi 5 under 15.1 and the rest of section 7 are done.
 
 Open: U4 on the Zero 2 W and the Pi 4; U6; U7 (`sdiob` route with `sdiob_bus=1`); the first half of U5 (a fallback that actually happens); U9 step 2.
 

@@ -188,14 +188,12 @@ any other board with these chips.
 The driver is built and tested on 15.1-RELEASE.
 The module is built against the kernel sources of the release it runs on,
 and a module built for one release is not loaded on another.
-Earlier versions of the module were also tested on 15.0-RELEASE, which
-covered more of the Pi 5 than has run on 15.1.
+Earlier versions of the module were also tested on 15.0-RELEASE.
 A kernel with
 .Li options MMCCAM
 needs a module built with
 .Li CYWFM_BUS=sdiob .
-That build compiles, attaches and reads the chip ID on the Pi 5, and does not
-start the firmware.
+That build is compiled for 15.1 and not run on 15.1.
 .Pp
 The 5 GHz band is not available on the Zero 2 W: its chip has no 5 GHz radio.
 .Sh LOADER TUNABLES
@@ -363,7 +361,7 @@ write outside 0 to 10 is refused with
 .Er EINVAL ;
 a loader tunable outside it is read as 0.
 Live.
-Measured on the Zero 2 W, the Pi 4 and the Pi 5.
+Measured on the Zero 2 W and the Pi 4.
 The decision is host-tested.
 .El
 .Pp
@@ -462,14 +460,7 @@ Setting 0 with
 or in
 .Xr loader.conf 5
 restores the behaviour of the earlier default.
-Measured on the Pi 5 as station against an access point without WMM: a
-median of 4.9 s to connected with 1 (20 loads) against 15.6 s with 0 (10
-loads).
-Measured on the Pi 5 against a consumer router: 24 loads,
-.Va join_ie_differs
-0 in 24 of 24, so the rejoin never acted; 24 of 24 loads joined and 240 of
-240 pings were answered.
-Not measured with the default 1: the Zero 2 W and the Pi 4 as stations.
+Not measured on 15.1 with the default 1.
 .It Va sdiob_bus , sdiob_block
 Kernels with
 .Li options MMCCAM
@@ -487,7 +478,7 @@ code.
 802.11w, management frame protection.
 Default 0.
 Value 0 passed a WPA2 regression on the Zero 2 W.
-Value 1 ran in part on the Pi 4, the Zero 2 W and the Pi 5, against an access
+Value 1 ran in part on the Pi 4 and the Zero 2 W, against an access
 point that does not offer 802.11w; on the Pi 4 also against a 5 GHz network
 that offers it, with the group key in slot 4 or 5, also over a rekey.
 A network that requires protected management frames was not tried.
@@ -499,13 +490,11 @@ No profile turns it on, so \-1 is off on every board.
 An explicit \-1 meant on in earlier versions and means
 .Dq by the profile .
 Run on the Zero 2 W (14 loads and TCP in both directions at 50 MHz without a
-bus error), on the Pi 4 (41.67 MHz, 34 loads, TCP on both bands) and, in part,
-on the Pi 5 (50 MHz, 12 loads and 10 reload cycles without a bus error; the
-TCP runs do not separate the settings).
+bus error) and on the Pi 4 (41.67 MHz, 34 loads, TCP on both bands).
 .It Va glom_rx
 Aggregated receive frames.
 Default 0.
-Run on the Pi 4, the Zero 2 W and the Pi 5; two loads on the Pi 4 with the
+Run on the Pi 4 and the Zero 2 W; two loads on the Pi 4 with the
 frame order tracker counted no lost or repeated number.
 .It Va f2_block
 Block-mode CMD53 for function 2, on the classic MMC stack only.
@@ -551,7 +540,7 @@ network, the interrupt counters rose and the log held no SD card error line.
 .It Va bus_sleep , bus_sleep_idle_ms , bus_sleep_check_ms
 Let the chip sleep when the bus is idle.
 Defaults 0, 50 and 100.
-Run on the Pi 4 and the Pi 5; the chip of the Zero 2 W has no save/restore
+Run on the Pi 4; the chip of the Zero 2 W has no save/restore
 engine and stays awake.
 With the check interval at 10000 and
 .Va card_intr
@@ -560,7 +549,7 @@ at 0 the Pi 4 answered 87 and 100 of 100 pings in two loads, at an average of
 .It Va arp_offload , nd_offload , pkt_filter , keepalive_ms
 Firmware offloads, station mode only.
 All default 0.
-Run on the Pi 4, the Pi 5 and the Zero 2 W.
+Run on the Pi 4 and the Zero 2 W.
 The firmware of the CYW43455 has no ND offload: it answers
 .Dq unsupported ,
 the module says so once and sends no more.
@@ -677,7 +666,7 @@ must come before the other arguments of
 .Cm create .
 Other values count as 0, and net80211 then refuses the mode with
 .Dq MONITOR mode not supported .
-Run on the Zero 2 W, the Pi 4 and the Pi 5.
+Run on the Zero 2 W and the Pi 4.
 Default 0.
 Read at load.
 .It Va ap_* , ap2_* , iface_create_ver
@@ -743,8 +732,8 @@ With
 at 1 the times do not include a console line per command.
 Measured with
 .Va debug
-at 1: the write took 35683 ms on the Zero 2 W and 49736 ms on the Pi 5 before
-that change, and 237 ms and 215 ms after it.
+at 1: the write took 35683 ms on the Zero 2 W before
+that change and 237 ms after it.
 .It Va hw.cywfm.link_rssi , hw.cywfm.link_noise , hw.cywfm.link_rate , hw.cywfm.link_chan
 Link statistics in state
 .Li RUN :
@@ -787,7 +776,7 @@ net80211 starts a station scan again while it finds no network to join, and
 one
 .Xr ifconfig 8
 .Cm up scan
-raised it by 4 or 5 on the Pi 5 (measured).
+raised it by 4 or 5 (measured on the board).
 The module logs
 .Dq scan N ended
 only on an error or with
@@ -848,7 +837,7 @@ while the recovery is not armed, that is, before the bring-up reached
 .Li net80211
 and after the stop began, and a value above 5 with
 .Er EINVAL .
-Run by injection on the Zero 2 W, the Pi 4 and the Pi 5.
+Run by injection on the Zero 2 W and the Pi 4.
 Of the real faults only the trap has been provoked on a board, the Pi 4.
 .It Va hw.cywfm.fw_get
 Write a firmware variable name to read it and log it; read the variable for
@@ -958,8 +947,7 @@ at 1,
 .Va rx_seq_back
 and
 .Va rx_seq_overflow
-stayed 0 in 12 of 12 TCP transfers on the Pi 4 and in 3 of 3 loads on the
-Pi 5.
+stayed 0 in 12 of 12 TCP transfers on the Pi 4.
 The overflow path ran only in host tests.
 .Va rx_errors ,
 .Va ev_bad
@@ -982,13 +970,12 @@ Needs
 .Va hw.cywfm.assoc_info
 1.
 The check reads the elements of the request from byte 0.
-Run on the Pi 4, the Pi 5 and the Zero 2 W.
+Run on the Pi 4 and the Zero 2 W.
 .It Va hw.cywfm.join_ie_rejoins
 Associations that
 .Va hw.cywfm.join_ie_rejoin
 1 left and joined again, at most one per join request.
 Each one is logged.
-Measured on the Pi 5: once in 10 of 10 loads.
 .It Va hw.cywfm.join_seq_bursts
 Probe bursts of
 .Va hw.cywfm.join_seq_burst
@@ -1481,7 +1468,7 @@ for
 .Li stuck .
 A restart whose start failed ends as
 .Li DOWN .
-All of this ran on the Zero 2 W, the Pi 4 and the Pi 5 (measured), with
+All of this ran on the Zero 2 W and the Pi 4 (measured), with
 faults injected through
 .Va hw.cywfm.fault_inject .
 On the Pi 4 all five classes restart, 25 of 25 with
@@ -1490,17 +1477,6 @@ at 1, and went down as the text says, 25 of 25 with it at 0.
 The restart limit held 3 of 3, a restart cut short by
 .Va stop_after
 10 of 10, and an unload within 1 s of the injection 20 of 20.
-On the Pi 5 the classes
-.Li bus
-and
-.Li frames
-went down with the chip not power-cycled, 10 of 10, and
-.Li trap ,
-.Li silent
-and
-.Li stall
-restarted, 15 of 15.
-The devctl notifications were captured on the Pi 5 for two injected faults.
 The decision and the text are host-tested.
 A real trap has run on the Pi 4, not on the Pi 5.
 The real
@@ -1582,8 +1558,7 @@ open key for WEP, no rekey, no TCP), WPA/WPA2 mixed with TKIP in both elements
 DFS channels (never run), and
 a second interface beside the station (never run);
 .It
-WEP and WPA-PSK with TKIP as a station: one join each on the Pi 5, none on the
-other boards;
+WEP and WPA-PSK with TKIP as a station: none on any board under 15.1;
 .It
 802.11w against a network that requires it;
 .It
@@ -1591,9 +1566,7 @@ power saving: the mode ran on three boards and costs latency, and on the Pi 4
 also pings and TCP rate; the power drawn was not measured;
 .El
 .Pp
-Access point mode ran twice, on the Zero 2 W at 2.4 GHz with a Pi 5 as client
-and once with the Pi 5 as access point
-(open network).
+Access point mode ran on the Zero 2 W at 2.4 GHz with a client.
 The Pi 4 ran as access point without any client
 (0.22.3-t79): open,
 WPA2-PSK at 2.4 and 5 GHz, mixed WPA/WPA2 and a hidden SSID started; nothing
@@ -1651,18 +1624,13 @@ On the Pi 4 the first join after a load often fails: it timed out in 5 of 10
 loads on a home network that starts at 5 GHz, and a retry joined.
 The cause is not found.
 .Pp
-The Zero 2 W loses frames it transmits to the Pi 5: 18 to 20 percent of 300
-pings towards the client with the Zero as access point, and 6 to 9 percent
-with the Pi 5 as access point and the Zero as client (the lost frames were the
-Zero's in both directions); the cause is not found.
+The Zero 2 W loses frames it transmits to a client at close range: 18 to 20
+percent of 300 pings towards the client with the Zero as access point; the
+cause is not found.
 .Pp
 On the Zero 2 W, the access point answers only 50 to 100 pings of 1000 bytes
 or more per second from the board; the same sizes and rates to another
 machine arrive in full.
-.Pp
-On the Pi 5, a silent firmware after a reload was seen in one run.
-It did not recur in 6 repeats of that case nor in 23 in-place reloads, and
-the cause is not found.
 .Pp
 Write a firmware variable to
 .Va hw.cywfm.fw_get

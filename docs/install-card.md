@@ -2,7 +2,7 @@
 
 A stock FreeBSD image has no driver for the Wi-Fi chip, so a board started from it has no Wi-Fi. This guide adds the `cywfm` module, the chip's firmware files and your network's name and passphrase to the card from another computer, running FreeBSD, Linux or Windows. No compiler is needed on the board: the module comes built from [release/](../release/README.md).
 
-Boards: Raspberry Pi 4 Model B and Raspberry Pi Zero 2 W. Image: FreeBSD 15.1-RELEASE arm64 `RPI`. Network: WPA2-PSK. The driver is built and tested on 15.1; it was tested on 15.0 earlier.
+Boards: Raspberry Pi 4 Model B and Raspberry Pi Zero 2 W. Image: FreeBSD 15.1-RELEASE arm64 `RPI`. Network: WPA2-PSK. The driver is built and tested on 15.1.
 
 ## What your computer can do
 
@@ -117,11 +117,11 @@ Not joining? On the board: `sysctl hw.cywfm.stage` (`net80211` when the module i
 
 ## What has been run
 
-- `tools/prepare-card.sh` and `tools/card-install.sh`: `tests/test_card.sh`, with directories standing in for the two partitions. Host part on Linux; all 69 checks, installation included, on FreeBSD 15.0 arm64 (an earlier run).
-- `tools/prepare-card.ps1`: on Windows PowerShell 5.1 against a folder, both boards, with the download and with `-FirmwareDir`; the files it wrote matched their sums and `install.sh` was byte-identical to the source. On a real card (Windows, 16 GB card in a USB reader): the 15.0 `RPI` image written raw and compared with the image afterwards, identical apart from the disk signature Windows adds to the first sector and the `System Volume Information` folder it creates on the FAT partition; Windows gave the FAT partition a drive letter by itself; the script, run as in step 3 for the Zero 2 W, wrote `cywfm/` and removed `dtoverlay=mmc`, which the stock 15.0 `config.txt` does contain. The boot from that card and steps 4 and 5 on it: not run.
+- `tools/prepare-card.sh` and `tools/card-install.sh`: `tests/test_card.sh`, with directories standing in for the two partitions. Host part on Linux; not run on FreeBSD 15.1.
+- `tools/prepare-card.ps1`: on Windows PowerShell 5.1 against a folder, both boards, with the download and with `-FirmwareDir`; the files it wrote matched their sums and `install.sh` was byte-identical to the source. On a real card (Windows, 16 GB card in a USB reader): the `RPI` image written raw and compared with the image afterwards, identical apart from the disk signature Windows adds to the first sector and the `System Volume Information` folder it creates on the FAT partition; Windows gave the FAT partition a drive letter by itself; the script, run as in step 3 for the Zero 2 W, wrote `cywfm/` and removed `dtoverlay=mmc`, which the stock `config.txt` does contain. These card checks were not repeated with the 15.1 image. The boot from that card and steps 4 and 5 on it: not run.
 - `make install`, `install-module`, `install-man` and the uninstall targets, and the manual page: `tests/test_man.sh` on Linux with a temporary `DESTDIR` and `mandoc -Tlint` (cross references to pages of a FreeBSD host not checked there). **Not run on FreeBSD:** the `kldxref` call of the install target, the compressed page in the `man(1)` search path, `man cywfm`.
 - The `rc.conf` lines are those of the boots in [boards.md](boards.md) (Zero 2 W, the released module) and [hardware.md](hardware.md) (Pi 4).
-- **Not run:** the whole guide on a freshly written card, on either board. The partition names in step 3 (`s1`, `s2a`), the mount point `/boot/efi`, the accounts and `sshd` come from the FreeBSD 15.0 release scripts (read in source) (`release/tools/arm.subr`, `release/arm64/RPI.conf`). The module file in `release/` is the one in `/boot/modules` of all three boards on 15.1; each boots from `rc.conf` onto Wi-Fi with it (measured, [release/README.md](../release/README.md)). Not run with a copy that `prepare-card` wrote to a card.
+- **Not run:** the whole guide on a freshly written card, on either board. The partition names in step 3 (`s1`, `s2a`), the mount point `/boot/efi`, the accounts and `sshd` come from the FreeBSD release scripts (read in source, not rechecked against 15.1) (`release/tools/arm.subr`, `release/arm64/RPI.conf`). The module file in `release/` is the one in `/boot/modules` of all three boards on 15.1; each boots from `rc.conf` onto Wi-Fi with it (measured, [release/README.md](../release/README.md)). Not run with a copy that `prepare-card` wrote to a card.
 - Pi 4: read the warning about the interrupt shared with the SD card in the [README](../README.md) first.
 
 ## Undo

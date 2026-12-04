@@ -1,8 +1,8 @@
 # Raspberry Pi 5: seeing a boot or a restart that hangs
 
-Three times the Pi 5 went down without a trace: two one-shot `GENERIC-MMCCAM` boots that loaded the module past the chip ID, and one `shutdown -r now` of GENERIC ([pi5.md](pi5.md#the-other-route-sdiob-on-a-kernel-with-options-mmccam)). This page answers, from sources and from read-only looks at the running board, what can be made visible next time without new wiring. Nothing here was booted, loaded or restarted.
+The Pi 5 can go down without a trace, as in a `shutdown -r now` that does not come back ([pi5.md](pi5.md)). This page answers, from sources and from read-only looks at the running board, what can be made visible next time without new wiring. Nothing here was booted, loaded or restarted.
 
-Sources: FreeBSD 15.0-RELEASE, commit `7aedc8de6446ad5a10d553b926423c689f0a3363` (the board runs `releng/15.0-n280995-7aedc8de6446`). Files under `sys/` were read from the tree on the board, the others (`stand/`, `usr.sbin/`, `share/man/`, and `sys/` files not unpacked there) from the FreeBSD git mirror at that commit. Each statement is marked **[src]** (read in source, file:lines) or **[board]** (read on the running GENERIC kernel).
+Sources: the FreeBSD tree at commit `7aedc8de6446ad5a10d553b926423c689f0a3363`, not rechecked against 15.1. Files under `sys/` were read from the tree on the board, the others (`stand/`, `usr.sbin/`, `share/man/`, and `sys/` files not unpacked there) from the FreeBSD git mirror at that commit. Each statement is marked **[src]** (read in source, file:lines) or **[board]** (read on the running GENERIC kernel).
 
 ## 1. The USB serial adapter as a console
 

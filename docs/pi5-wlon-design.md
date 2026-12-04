@@ -19,7 +19,7 @@ The owner's answers to the questions this review left open. They are final for t
 Every statement carries its kind:
 
 - **source**: read in source, with file and line, or in a document, with section and page;
-- **board**: read on the board (Pi 5 Model B 8 GB, FreeBSD 15.0-RELEASE GENERIC, UEFI firmware v0.3, read-only commands);
+- **board**: read on the board (Pi 5 Model B 8 GB, GENERIC, UEFI firmware v0.3, read-only commands);
 - **assumption**: not established.
 
 Sources used:
@@ -27,7 +27,7 @@ Sources used:
 - the CYW43455 data sheet, document 002-15051 Rev. \*O, revised 2019-03-22, 121 pages (a third-party copy, SHA-256 `9f340afc…814b6c`; the vendor's own download was not reached, and whether a later revision exists was not checked);
 - Raspberry Pi Linux `rpi-6.12.y` at `8f5f2e15`;
 - the UEFI firmware's platform tree at the v0.3 pointer `8e1779b5`;
-- FreeBSD 15.0-RELEASE `sys/`, the tree on the board (not rechecked against 15.1);
+- FreeBSD `sys/`, the tree on the board (not rechecked against 15.1);
 - this repository;
 - `rp1fan` at `82bd4a1`.
 
@@ -82,17 +82,17 @@ Sources used:
 | Revision code `d04170`: new-style flag (bit 23), type 0x17 (bits 4-11) = Pi 5, revision 1.0, 8 GB, Sony UK. Type 0x18 = CM5, 0x19 = Pi 500 and 500+, 0x1a = CM5 Lite | source: Raspberry Pi documentation, "Raspberry Pi revision codes" |
 | No GPIO device: no `dev.gpio`, no `/dev/gpioc*`. No device holds memory at `0x107d5xxxxx` (`devinfo -u`). The only UART is `uart0`, the PL011 console at `0x107d001000`; nothing attaches to `uarta` at `0x107d50c000`, so FreeBSD has no Bluetooth host here | board: `devinfo -rv`, `devinfo -u`, `sysctl -N dev` |
 | The DSDT (1185 lines) has one `OperationRegion` over GPIO, `SDC0`'s at `0x107D517C00` (GIO_AON). Nothing covers `0x107D508500`. There is no device for a power button; `acpi0: Power Button (fixed)` is the FADT fixed button, and `PM1a_EVT_BLK` is 0 | board: `acpidump -dt`, `dmesg` |
-| Nothing in FreeBSD 15.0 or in a local checkout of `main` matches `brcmstb-gpio`, `bcm7445-gpio`, `bcm2712` or `BRCM5D12` outside `contrib` | source: search of both `sys/` trees |
+| Nothing in the FreeBSD `sys/` tree on the board or in a local checkout of `main` matches `brcmstb-gpio`, `bcm7445-gpio`, `bcm2712` or `BRCM5D12` outside `contrib` | source: search of both `sys/` trees |
 | `rp1fan` (loaded on the board) maps with `pmap_mapdev_attr` the SoC AVS monitor page at `0x107d542000`, which it only reads (temperature at +0x200), and RP1 blocks at `0x1f00000000` + offsets (system, clocks, PWM1, RP1 pin control and pads of bank 2). It writes only RP1 registers. GIO is the page at `0x107d508000`, another page, and RP1's GPIO 45 is a pin of RP1, not of the SoC's GIO. The two modules share no register and no word | source: `rpi5-fan/driver/rp1fan_reg.h` lines 18-26, 66-70; `rp1fan_map.c` lines 24-58; `rp1fan_hw.c` line 109; board: `kldstat`, `rp1fan: RP1 at 0x1f00000000` |
 | Neither module enters either module's mapping in a resource manager, so neither sees the other: `rp1fan` uses `pmap_mapdev_attr` directly | source: as above |
 
-**So:** on this board under FreeBSD 15.0, no OS driver writes GIO bank 0, and the firmware's runtime code does not go through its GPIO library. The VPU firmware is the only other possible writer. Whether it writes bank 0 at run time is not known.
+**So:** on this board, no driver in the FreeBSD tree read writes GIO bank 0, and the firmware's runtime code does not go through its GPIO library. The VPU firmware is the only other possible writer. Whether it writes bank 0 at run time is not known.
 
 ## 3. The FreeBSD side
 
 | Statement | Kind |
 | --- | --- |
-| On arm64, `bus_space_map` is `generic_bs_map` → `pmap_mapdev_attr(pa, size, VM_MEMATTR_DEVICE)`. A module can map any physical range this way; neither path records an owner | source: 15.0 `sys/arm64/arm64/bus_machdep.c` lines 96-110; `sys/arm64/include/pmap.h` lines 155, 163 |
+| On arm64, `bus_space_map` is `generic_bs_map` → `pmap_mapdev_attr(pa, size, VM_MEMATTR_DEVICE)`. A module can map any physical range this way; neither path records an owner | source: `sys/arm64/arm64/bus_machdep.c` lines 96-110; `sys/arm64/include/pmap.h` lines 155, 163 |
 | Ownership lives in the resource managers. Nexus's `mem_rman` covers the whole address space. A child of nexus that asks for an explicit range gets it through `bus_generic_rman_alloc_resource`, which refuses an overlap with a range already allocated | source: `sys/arm64/arm64/nexus.c` lines 169-175, 201-263 |
 | An ACPI device's memory resource goes through `resource_list_alloc`, which passes it to the parent (nexus). A system resource (`PNP0C02`) range is reserved from nexus by `acpi_sysres_alloc` and sub-allocated from `acpi_rman_mem`. So a later ACPI or GPIO driver that allocates the GIO range meets an allocation made in nexus's `mem_rman` and fails, instead of sharing it silently | source: `sys/dev/acpica/acpi.c` lines 1480-1553, 1318-1330, 1339 |
 | AML in an `OperationRegion` is mapped by the ACPI OS layer without any resource manager, so a reservation does not protect against a future firmware's AML that writes GIO | assumption (the OS layer was not read for this) |
@@ -122,7 +122,7 @@ The module touches the block only if all of these hold, in this order. At the fi
 
 Guards 0-4 are pure functions in `driver/cywfm_wlonrule.c`, host-tested in `tests/test_wlonrule.c`. Guards 5 and 6 and the writes are in `driver/cywfm_gio.c`. The profile fields `gioBase` (`0x107d508500`) and `gioWlOnPin` (28) are in `driver/cywfm_board.c`; `gioBase` 0 means none, so the other profiles needed no change.
 
-**The reservation (checked when building, from the 15.0 sources on the board).** `nexus_alloc_resource()` with an explicit range calls `bus_generic_rman_alloc_resource()`, which reserves the range in nexus's `mem_rman` for the child and, with `RF_ACTIVE`, activates it; `nexus_activate_resource()` maps it with `pmap_mapdev_attr()`. Neither path checks that the child is attached, so a child that no driver attaches to can hold the range. The module adds the child `cywfm_gio` with `BUS_ADD_CHILD(nexus0)`, marks it quiet and disabled (so a driver loaded later does not probe it), allocates the range, and releases the range and deletes the child **at the end of the same stage**, not at unload. The range is held for about 350 ms per load in mode 2 and for two reads in mode 1. Nexus allocates a small ivar structure for each child and does not free it when the child is deleted (its own comment says so), so each load with mode 1 or 2 that gets that far leaves one such structure behind. That was accepted as smaller than keeping the child for the life of the module.
+**The reservation (checked when building, from the FreeBSD sources on the board; not rechecked against 15.1).** `nexus_alloc_resource()` with an explicit range calls `bus_generic_rman_alloc_resource()`, which reserves the range in nexus's `mem_rman` for the child and, with `RF_ACTIVE`, activates it; `nexus_activate_resource()` maps it with `pmap_mapdev_attr()`. Neither path checks that the child is attached, so a child that no driver attaches to can hold the range. The module adds the child `cywfm_gio` with `BUS_ADD_CHILD(nexus0)`, marks it quiet and disabled (so a driver loaded later does not probe it), allocates the range, and releases the range and deletes the child **at the end of the same stage**, not at unload. The range is held for about 350 ms per load in mode 2 and for two reads in mode 1. Nexus allocates a small ivar structure for each child and does not free it when the child is deleted (its own comment says so), so each load with mode 1 or 2 that gets that far leaves one such structure behind. That was accepted as smaller than keeping the child for the life of the module.
 
 ### The tunable
 
@@ -220,7 +220,7 @@ After every step the line is high: the module never leaves it low (decision 4), 
 - The values of bank 0's DATA and IODIR on this board, and so the state of `BT_ON` (step 2 of the test plan reads them).
 - Whether the VPU firmware touches GIO bank 0 at run time.
 - The Pi 5's VDDIO and sleep-clock wiring for the chip (no board schematic of this part was read).
-- Whether an unattached nexus child can hold the memory reservation: the 15.0 sources say yes (section 4); it has not run.
+- Whether an unattached nexus child can hold the memory reservation: the FreeBSD sources read say yes (section 4); it has not run.
 
 ### The alternative: a firmware change
 
