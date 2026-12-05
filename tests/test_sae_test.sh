@@ -128,7 +128,8 @@ modelOnLoad
 HOOK
 	cp "$S/onset.fw" "$S/onset"
 	cat > "$S/onunload" <<'HOOK'
-echo "Dec  1 10:00:09 generic kernel: cywfm: auth_status 3 written, errno 0" >> $CYWFM_SYSLOG
+. $S/model.sh
+modelAuthStatus
 HOOK
 	echo none > "$S/sysctl.hw.cywfm.fault"
 	echo 0 > "$S/sysctl.hw.cywfm.ctl_fw_errors"
@@ -466,6 +467,10 @@ has "B4: summary" "$LOG" "summary: B4 load 2: exit 0, sae_tx 1, no halt, a recor
 has "B5: destroy" "$LOG" "B5 destroy during a held authentication: status 0, auth_status line, no panic: passed 2 of 2"
 has "B5: unload" "$LOG" "B5 unload during a held authentication: status 0, auth_status line, no panic: passed 2 of 2"
 has "B5: hold" "$S/probe.calls" "hold 30"
+has "B5: debug on" "$S/sysctl.set" "hw.cywfm.debug=1"
+has "B5: debug back off" "$S/sysctl.set" "hw.cywfm.debug=0"
+has "B3: join_ie before" "$LOG" "B3 before: join_ie_differs"
+has "B4: join_ie after" "$LOG" "B4 load 2 after: join_ie_differs"
 has "dump: the dump file holds the hex lines" "$LOG.dump" "03 00 01 00 aa bb cc dd ee ff"
 hasNot "dump: the log has no hex dump" "$LOG" "03 00 01 00 aa bb"
 for f in "$LOG" "$OUT" "$LOG.reload"; do
@@ -497,6 +502,17 @@ rm -f "$S/onunload"
 ap "B5"
 same "B5 without an auth_status line: exit status 1" "$?" 1
 has "B5 without an auth_status line: 0 of 2" "$LOG" "B5 destroy during a held authentication: status 0, auth_status line, no panic: passed 0 of 2"
+reset
+touch "$S/debugignored"
+ap "B5"
+same "B5 without debug: exit status 1" "$?" 1
+has "B5 without debug: 0 of 2" "$LOG" "B5 destroy during a held authentication: status 0, auth_status line, no panic: passed 0 of 2"
+reset
+touch "$S/debugignored"
+echo 5 > "$S/authfail"
+ap "B5"
+same "B5 without debug, a failed write: exit status 0" "$?" 0
+has "B5 without debug, a failed write: 2 of 2" "$LOG" "B5 destroy during a held authentication: status 0, auth_status line, no panic: passed 2 of 2"
 reset
 cat >> "$S/onunload" <<'HOOK'
 echo "Dec  1 10:00:09 generic kernel: panic: page fault" >> $CYWFM_SYSLOG

@@ -39,8 +39,8 @@
 # (default off) restarts the board then, for a board that has a console
 # and an owner who accepts it; a Pi 5 must not be restarted by a script.
 #
-# With CYWFM_NET=1 the "counters:" line of a cycle also has the module's sae_* counters
-# when it has them (tools/sae-test.sh reads them).
+# With CYWFM_NET=1 the "counters:" line of a cycle also has the module's
+# sae_* counters when it has them (tools/sae-test.sh reads them).
 #
 # Every cycle also logs one "join-summary:" line: start, module version,
 # result of the first join, attempts, attempt and time of the first
