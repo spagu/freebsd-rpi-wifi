@@ -22,7 +22,6 @@
 #define	CYWFM_WL_SUITE_LEN	4	/* OUI and type */
 #define	CYWFM_WL_AKM_8021X	1	/* default when the element has none */
 #define	CYWFM_WL_AKM_PSK_SHA256	6
-#define	CYWFM_WL_AKM_SAE	8
 #define	CYWFM_WL_RSN_MFPR	0x0040	/* RSN capabilities */
 #define	CYWFM_WL_RSN_MFPC	0x0080
 

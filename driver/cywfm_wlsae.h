@@ -160,6 +160,7 @@ struct cywfmWlSaeCnt {
 	uint32_t	txRefused;	/* TX refused before the firmware */
 	uint32_t	status;		/* "auth_status" writes */
 	uint32_t	txStatus;	/* events 189 */
+	uint32_t	statusSkipped;	/* leave's auth_status skipped */
 };
 
 struct cywfmWlSaeEntry {

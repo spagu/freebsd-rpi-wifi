@@ -59,7 +59,8 @@
  * cywfm_wlsae.c before its "join" command.  Leaving AUTH or any joined
  * state first ends an external authentication still in progress
  * (cywfmSaeLeave(), before the DISASSOC).  Any other SAE element is refused
- * with the reason in the line.  Not compiled, not run on a board.
+ * with the reason in the line.  Compiled for mmcbr and sdiob; the SAE join
+ * path is not run (no WPA3 access point yet).
  *
  * With hw.cywfm.join_ie_rejoin 1 (the default) a WPA or WPA2 association
  * whose request carried another element than wpa_supplicant's
@@ -330,12 +331,12 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 		}
 		if (cywfmMfp != 0)
 			sec.wpaAuth = rsnAuth;
-		/* External SAE: authentication type 3, the state armed below. */
+		/* External SAE: authentication type 3, armed below. */
 		saeJoin = rsnAuth == CYWFM_WL_WPA_SAE;
 		if (saeJoin)
 			sec.auth = CYWFM_WL_AUTH_SAE;
 	}
-	since =getsbinuptime() - cywfmJoinLast;
+	since = getsbinuptime() - cywfmJoinLast;
 	if (cywfmJoinLast != 0 && since < SBT_1S)
 		pause_sbt("cywfmj", SBT_1S - since, 0, 0);
 	cywfmJoinDiagBefore(sc);

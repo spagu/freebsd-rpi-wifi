@@ -120,6 +120,7 @@
 #define	CYWFM_WL_WEP104_LEN	13
 #define	CYWFM_WL_WPA2_PSK_SHA256 0x8000
 #define	CYWFM_WL_WPA_SAE	0x40000	/* WPA3_AUTH_SAE_PSK [U] */
+#define	CYWFM_WL_AKM_SAE	8	/* RSN AKM type of SAE */
 
 /* Values of the "mfp" variable. */
 #define	CYWFM_WL_MFP_NONE	0

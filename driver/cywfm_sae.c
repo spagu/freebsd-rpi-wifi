@@ -26,7 +26,9 @@
  * poll thread never takes it.  The counters are read-only statics: their
  * sysctls need no cywfmLifeSx gate.
  *
- * Compiled for both buses, run on neither yet.
+ * Compiled for mmcbr and sdiob.  Run on a board: the load and unload with
+ * sae=0 and sae=1.  Not run: events 187 and 188, mgmt_frame and
+ * auth_status (no WPA3 access point yet).
  */
 
 #include <sys/param.h>
@@ -68,8 +70,9 @@
 MALLOC_DECLARE(M_CYWFM);
 
 CTASSERT(CYWFM_SAE_MGMT_REQ_MAX <= CYWFM_CTL_TX_MAX - CYWFM_BCDC_HDR_LEN);
-/* The notice is the whole routing message payload: it fits one mbuf. */
-CTASSERT(sizeof(struct cywfmXaNotify) < MLEN);
+/* The routing message, header and notice, fits one mbuf. */
+CTASSERT(sizeof(struct if_announcemsghdr) + sizeof(struct cywfmXaNotify) <=
+    MLEN);
 
 int cywfmSae = 0;
 SYSCTL_DECL(_hw_cywfm);
@@ -101,6 +104,9 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_tx_refused, CTLFLAG_RD,
     "TX requests refused before they reached the firmware");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_status, CTLFLAG_RD,
     &cywfmSaeSt.cnt.status, 0, "auth_status writes");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_status_skipped, CTLFLAG_RD,
+    &cywfmSaeSt.cnt.statusSkipped, 0,
+    "auth_status writes of a leave skipped, a command still in flight");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_tx_status, CTLFLAG_RD,
     &cywfmSaeSt.cnt.txStatus, 0, "Events 189, the status of a mgmt_frame");
 
@@ -135,23 +141,56 @@ cywfmSaeRefusal(void)
 }
 
 /*
- * At the events stage (cywfmEventMask(), once per load): with sae=1 and
+ * Enable events 187 to 189 through "event_msgs_ext" (read with the header
+ * as input, write "set mask").
+ */
+static int
+cywfmSaeEmxApply(struct cywfmSoftc *sc)
+{
+	uint8_t in[CYWFM_WL_SAE_EMX_HDR];
+	uint8_t ans[CYWFM_WL_SAE_EMX_LEN], out[CYWFM_WL_SAE_EMX_LEN];
+	size_t len, inLen, outLen;
+	int error;
+
+	(void)cywfmWlSaeEmxGet(in, sizeof(in), &inLen);
+	error = cywfmVarGetIn(sc, CYWFM_SAE_VAR_EMX, in, inLen, ans,
+	    sizeof(ans), &len);
+	if (error == 0 && cywfmWlSaeEmxSet(ans, len, out, sizeof(out),
+	    &outLen) != CYWFM_WL_SAE_OK)
+		error = EINVAL;
+	if (error == 0)
+		error = cywfmVarSet(sc, CYWFM_SAE_VAR_EMX, out, outLen);
+	return (error);
+}
+
+/*
+ * At the events stage (cywfmEventMask(), after every write of
+ * "event_msgs"): with sae=1 and
  * mfp=1, read "cap" for the word sae_ext, then enable events 187 to 189
- * through "event_msgs_ext" (read with the header as input, write "set
- * mask").  Any failure leaves the capability off with one line; the stage
- * completes either way.
+ * through "event_msgs_ext".  Any failure leaves the capability off with
+ * one line; the stage completes either way.  The first call probes; each
+ * later one, with the capability on, applies the extension again, since
+ * whether the firmware keeps the bits from 144 up across a write of
+ * "event_msgs" is not known.
  */
 void
 cywfmSaeEventsInit(struct cywfmSoftc *sc)
 {
-	uint8_t cap[CYWFM_SAE_CAP_LEN], in[CYWFM_WL_SAE_EMX_HDR];
-	uint8_t ans[CYWFM_WL_SAE_EMX_LEN], out[CYWFM_WL_SAE_EMX_LEN];
+	uint8_t cap[CYWFM_SAE_CAP_LEN];
 	enum cywfmWlSaeGate gate;
-	size_t len, inLen, outLen;
+	size_t len;
 	int error;
 
-	if (cywfmSaeProbed)
+	if (cywfmSaeProbed) {
+		/* event_msgs was written again: the extension may be gone. */
+		if (atomic_load_acq_int(&cywfmSaeCap) != 0 &&
+		    (error = cywfmSaeEmxApply(sc)) != 0) {
+			printf("cywfm: sae: event_msgs_ext not re-applied, "
+			    "errno %d, external SAE off\n", error);
+			atomic_store_rel_int(&cywfmSaeCap, 0);
+		}
 		return;
+	}
 	cywfmSaeProbed = true;
 	gate = cywfmWlSaeGate(cywfmSae != 0, cywfmMfp != 0, true);
 	if (gate == CYWFM_WL_SAE_GATE_OFF)
@@ -173,14 +212,7 @@ cywfmSaeEventsInit(struct cywfmSoftc *sc)
 		    CYWFM_WL_SAE_GATE_NO_ROUTE), CYWFM_WL_SAE_CAP_WORD);
 		return;
 	}
-	(void)cywfmWlSaeEmxGet(in, sizeof(in), &inLen);
-	error = cywfmVarGetIn(sc, CYWFM_SAE_VAR_EMX, in, inLen, ans,
-	    sizeof(ans), &len);
-	if (error == 0 && cywfmWlSaeEmxSet(ans, len, out, sizeof(out),
-	    &outLen) != CYWFM_WL_SAE_OK)
-		error = EINVAL;
-	if (error == 0)
-		error = cywfmVarSet(sc, CYWFM_SAE_VAR_EMX, out, outLen);
+	error = cywfmSaeEmxApply(sc);
 	if (error != 0) {
 		printf("cywfm: sae: event_msgs_ext refused, errno %d, external "
 		    "SAE stays off\n", error);
@@ -218,8 +250,15 @@ cywfmSaeEvent(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e, int slot)
 	struct ieee80211vap *vap;
 	enum cywfmWlSaeRx rx;
 
-	if (slot != CYWFM_IF_PRIMARY)
+	if (slot != CYWFM_IF_PRIMARY) {
+		if (e->ev.type == CYWFM_E_EXT_AUTH_REQ ||
+		    e->ev.type == CYWFM_E_EXT_AUTH_FRAME) {
+			mtx_lock(&cywfmSaeMtx);
+			cywfmSaeSt.cnt.rxDropped++;
+			mtx_unlock(&cywfmSaeMtx);
+		}
 		return;
+	}
 	mtx_lock(&cywfmSaeMtx);
 	switch (e->ev.type) {
 	case CYWFM_E_EXT_AUTH_REQ:
@@ -255,8 +294,10 @@ cywfmSaeEvent(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e, int slot)
  * The vap leaves AUTH or any joined state (cywfmAssocNewState(), net80211's
  * task, before the DISASSOC, no lock held).  In ACTIVE: LEAVING, wait for
  * a command in flight (at most ctl_timeout_ms and a little more), then
- * auth_status "fail", IDLE, and an abort record for userland.  A refused
- * write is logged and the leave goes on.  Any other state just ends.
+ * auth_status "fail", IDLE, and an abort record for userland.  A command
+ * still in flight after the deadline skips the write (counted in
+ * sae_status_skipped).  A refused write is logged and the leave goes on.
+ * Any other state just ends.
  */
 void
 cywfmSaeLeave(struct cywfmSoftc *sc, if_t ifp)
@@ -266,7 +307,7 @@ cywfmSaeLeave(struct cywfmSoftc *sc, if_t ifp)
 	struct cywfmXaNotify note;
 	sbintime_t deadline, now;
 	size_t len = 0, ssidLen;
-	bool queued;
+	bool queued, busy;
 	int error;
 
 	mtx_lock(&cywfmSaeMtx);
@@ -282,13 +323,24 @@ cywfmSaeLeave(struct cywfmSoftc *sc, if_t ifp)
 	memcpy(bssid, cywfmSaeSt.bssid, sizeof(bssid));
 	ssidLen = cywfmSaeSt.ssidLen;
 	memcpy(ssid, cywfmSaeSt.ssid, sizeof(ssid));
+	busy = cywfmSaeSt.inFlight;
+	if (busy)
+		cywfmSaeSt.cnt.statusSkipped++;
 	mtx_unlock(&cywfmSaeMtx);
-	(void)cywfmWlSaeAuthStatus(buf, sizeof(buf), false, bssid, ssid,
-	    ssidLen, NULL, &len);
-	error = cywfmVarSet(sc, CYWFM_SAE_VAR_STATUS, buf, len);
-	if (error != 0 || cywfmDebug)
-		printf("cywfm: sae: leave: auth_status written, errno %d\n",
-		    error);
+	if (busy) {
+		/* A write racing a mgmt_frame may halt the firmware. */
+		printf("cywfm: sae: leave: command still in flight, "
+		    "auth_status skipped\n");
+	} else {
+		(void)cywfmWlSaeAuthStatus(buf, sizeof(buf), false, bssid,
+		    ssid, ssidLen, NULL, &len);
+		error = cywfmVarSet(sc, CYWFM_SAE_VAR_STATUS, buf, len);
+		if (error != 0)
+			printf("cywfm: sae: leave: auth_status fail: "
+			    "errno %d\n", error);
+		else if (cywfmDebug)
+			printf("cywfm: sae: leave: auth_status fail written\n");
+	}
 	mtx_lock(&cywfmSaeMtx);
 	queued = cywfmWlSaeLeaveEnd(&cywfmSaeSt, &note);
 	mtx_unlock(&cywfmSaeMtx);
@@ -330,6 +382,9 @@ cywfmSaeReqCaps(struct ieee80211vap *vap __unused, struct ieee80211req *ireq)
 /*
  * RECV: the oldest record, and its frame.  The buffer is allocated before
  * the lock, the copy out after it; a copyout that fails loses the record.
+ * A buffer too small gives EMSGSIZE and keeps the record on the ring;
+ * sys_ioctl() copies the request back only on success, so no size comes
+ * back: userland sizes the buffer from CAPS (record, header, bodyMax).
  */
 static int
 cywfmSaeReqRecv(struct ieee80211vap *vap __unused, struct ieee80211req *ireq)
@@ -349,7 +404,7 @@ cywfmSaeReqRecv(struct ieee80211vap *vap __unused, struct ieee80211req *ireq)
 		error = ENOENT;
 		break;
 	case CYWFM_WL_SAE_RECV_SMALL:
-		ireq->i_len = (uint16_t)need;
+		/* i_len is not copied out on an error: it carries no size. */
 		error = EMSGSIZE;
 		break;
 	default:
@@ -494,11 +549,12 @@ out:
 	return (error);
 }
 
-/* The private requests; Moving to numbers agreed in net80211 changes this. */
+/* The private requests; moving to numbers agreed in net80211 changes this. */
 static const struct {
 	u_long		cmd;
 	uint16_t	type;
-	int		(*handler)(struct ieee80211vap *, struct ieee80211req *);
+	int		(*handler)(struct ieee80211vap *,
+			    struct ieee80211req *);
 } cywfmSaeReqs[] = {
 	{ SIOCG80211, CYWFM_XA_IOC_CAPS, cywfmSaeReqCaps },
 	{ SIOCG80211, CYWFM_XA_IOC_RECV, cywfmSaeReqRecv },

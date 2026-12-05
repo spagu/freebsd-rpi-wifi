@@ -2,7 +2,7 @@
 
 What the module does so that a `wpa_supplicant` with external SAE can use the Pi 4 and Pi 5 chips once FreeBSD userland gains that path. The analysis behind it is in [net80211-design.md](net80211-design.md), section 9 ("The two routes", "What userland lacks for external SAE"). The step plan and the board procedure are in [wpa3-sae-plan.md](wpa3-sae-plan.md).
 
-Nothing here is implemented or compiled yet. Each claim carries one of these marks:
+Status: the driver side is compiled for `mmcbr` and `sdiob` on all three boards. Steps B1 and B2 ran on the Pi 5 and the Zero 2 W (`sae=0` and `sae=1`, 20 cycles each, pass). Events 187 and 188, the `mgmt_frame` and `auth_status` paths and the join with AKM 8 have not run, because no WPA3 access point has been available. Each claim carries one of these marks:
 
 - *measured*: a chip answer recorded in net80211-design.md section 9;
 - *source*: read in the file named, with its line or function (the module, the FreeBSD tree, `hostap` as in `contrib/wpa`, OpenBSD `bwfm(4)`);
@@ -13,8 +13,9 @@ Nothing here is implemented or compiled yet. Each claim carries one of these mar
 - Station mode, primary interface, AKM 8 (SAE with SHA-256), hunting-and-pecking only. `extsae_pwe` (hash-to-element) is unsupported on 7.45.286 (*measured*).
 - AKM 24 (SAE-EXT-KEY), 9 and 25 (FT) stay refused. No accepted source gives a `wpa_auth` value for them, and the chip's `cap` has no word for them (*measured*).
 - Pi 4 and Pi 5: firmware 7.45.286, whose `cap` lists `sae_ext` (*measured* on the Pi 4; the Pi 5 loads the same file). The Zero 2 W firmware has no route: `mgmt_frame`, `auth_status` and `extauth_enable` are unsupported there, and `event_msgs_ext` is refused (*measured*).
-- Behind `hw.cywfm.sae`, default 0. With 0 the module behaves as now. The join refuses an SAE element with "WPA3-SAE is not supported" (`driver/cywfm_assoc.c` 306-312, `cywfmWlAkmSae()` in `driver/cywfm_wlkey.c` 210-214, *source*), and the private requests below go on to net80211, which refuses an unknown request with `EINVAL` (board step B1 checks it).
-- 802.11w is the existing `hw.cywfm.mfp` path (*source*: `driver/cywfm_keys.c` 257-309, `driver/cywfm_assoc.c` 318-351). `sae=1` takes effect only together with `mfp=1`.
+- Behind `hw.cywfm.sae`, default 0. With 0 the module behaves as now. The join refuses an SAE element with "WPA3-SAE is not supported" (`driver/cywfm_assoc.c` 319-326, `cywfmWlAkmSae()` in `driver/cywfm_wlkey.c` 210-214, *source*), and the private requests below go on to net80211, which refuses an unknown request with `EINVAL` (board step B1 checks it).
+- 802.11w is the existing `hw.cywfm.mfp` path (*source*: `driver/cywfm_keys.c` 267-309, `driver/cywfm_assoc.c` 332-369). `sae=1` takes effect only together with `mfp=1`.
+- An external authentication that the firmware starts itself while the state is `DONE` or the vap is in RUN (a re-authentication, a roam) is refused as `NOT_ACTIVE`: the event is counted in `sae_rx_dropped`, nothing goes up and nothing is written.
 
 ## 1. Place in the module
 
@@ -25,7 +26,7 @@ Nothing here is implemented or compiled yet. Each claim carries one of these mar
 | `driver/cywfm_sae.c` (new) | Kernel glue: switch and counters, the lock, the event handlers, the private requests, the routing message, reset and stop. |
 | `driver/cywfm_wlkey.c` | `cywfmWlRsnSecurity()` gets an argument "SAE allowed"; with it, AKM 8 returns `wpa_auth` `0x40000` instead of `CYWFM_WL_UNSUPPORTED`. The function is extended, not copied. |
 | `driver/cywfm_assoc.c` | `cywfmAssocSend()`: for an accepted AKM 8, `extauth_enable` 1, authentication type 3, and the state machine armed. `cywfmAssocNewState()`: leaving AUTH ends an external authentication in progress. |
-| `driver/cywfm_evhandlers.c` | Three table entries (187, 188, 189) with a new flag `sae`; `cywfmEventMask()` writes `event_msgs_ext` once when the capability is on. |
+| `driver/cywfm_evhandlers.c` | Three table entries (187, 188, 189) with a new flag `sae`; `cywfmEventMask()` writes `event_msgs_ext` after every write of `event_msgs` once the capability is on (whether the firmware keeps the bits from 144 up across that write is not known, so it is applied again). |
 | `driver/cywfm_keys.c` | `cywfmKeysIoctl()` hands the private `i_type` numbers to `cywfm_sae.c` before `ieee80211_ioctl()`, as it already does for the IGTK. |
 | `driver/cywfm_country.c` | One flag: a `country` write succeeded since the load (a guard for `mgmt_frame`, section 5). |
 | `driver/cywfm.c` | `cywfmSaeReset()` in `cywfmStaticsReset()`, `cywfmSaeStop()` in `cywfmStop()`, `CYWFM_VERSION`. |
@@ -54,7 +55,7 @@ Requests go down through the ioctl path of the vap: `SIOCG80211` and `SIOCS80211
 Reasons:
 
 - `driver_bsd.c` already has both ends. It sends `SIOCG80211` and `SIOCS80211` through `bsd_get80211()` and `bsd_set80211()`, and its routing socket handler `bsd_wireless_event_receive()` dispatches `RTM_IEEE80211` by `ifan_what` (*source*: `contrib/wpa/src/drivers/driver_bsd.c` on `main`, about lines 84-140 and 553-605). That switch has no `default`, so a `wpa_supplicant` or `hostapd` without the patch ignores the new message. The patch adds cases and opens no new descriptor.
-- The module already wraps the vap's ioctl handler, inside the gate that keeps the vap alive for the call (`driver/cywfm_keys.c` 332-373, *source*). No kernel patch is needed.
+- The module already wraps the vap's ioctl handler, inside the gate that keeps the vap alive for the call (`driver/cywfm_keys.c` 333-381, *source*). No kernel patch is needed.
 - `rt_ieee80211msg()` is what net80211's own notifications use, and its `what` takes any number. It copies the payload into a plain mbuf from `m_get()` and does not check the length against that mbuf's size (*source*: `sys/net/rtsock.c`, `rt_ieee80211msg()`, `releng/15.1`). An Authentication frame does not always fit: an SAE commit for group 21 is longer than an mbuf without a cluster. The routing message therefore carries only an 8-byte notice, and the frame comes with a request. The module checks the notice size against `MLEN` at compile time.
 - devctl(4) was not taken. Its messages are text and devd is its one reader, so `wpa_supplicant` would have to parse strings and depend on devd to get binary frames. A character device was not taken either: it needs node lifetime and poll or kqueue code in the module, and a second descriptor in `wpa_supplicant`.
 
@@ -66,7 +67,7 @@ All numbers live in this one header. net80211 uses `ifan_what` 100 to 116 (`sys/
 | --- | --- | --- | --- |
 | `CYWFM_XA_RTM` | `0xcf00` (`ifan_what`) | up | `struct cywfmXaNotify`: version, kind, sequence number |
 | `CYWFM_XA_IOC_CAPS` | `0xcf00` (`SIOCG80211`) | get | `struct cywfmXaCaps`: version, flags (`CYWFM_XA_CAP_SAE`: AKM 8 usable), largest frame body |
-| `CYWFM_XA_IOC_RECV` | `0xcf01` (`SIOCG80211`) | get | the oldest record: `struct cywfmXaRecord`, followed by the frame for a received one; `ENOENT` when none is left; `EMSGSIZE`, with `i_len` set to the size needed, when the buffer is too short |
+| `CYWFM_XA_IOC_RECV` | `0xcf01` (`SIOCG80211`) | get | the oldest record: `struct cywfmXaRecord`, followed by the frame for a received one; `ENOENT` when none is left; `EMSGSIZE` when the buffer is too short, the record stays on the ring and no size comes back (`sys_ioctl()` copies the request out only on success). The buffer must hold `sizeof(struct cywfmXaRecord)`, 24 and the `bodyMax` of `CAPS` bytes |
 | `CYWFM_XA_IOC_TX` | `0xcf02` (`SIOCS80211`) | set | one Authentication frame, 24-byte header and body, as `send_mlme()` receives it |
 | `CYWFM_XA_IOC_STATUS` | `0xcf03` (`SIOCS80211`) | set | `struct cywfmXaStatus`: status code, BSSID, SSID, PMKID, and whether the PMKID is valid |
 
@@ -74,7 +75,7 @@ All numbers live in this one header. net80211 uses `ifan_what` 100 to 116 (`sys/
 
 Each structure starts with `CYWFM_XA_VERSION` (1); a request with another version gets `EINVAL`.
 
-Privilege: every set request and `RECV` check `PRIV_NET80211_VAP_MANAGE`, the privilege net80211 checks for `SIOCS80211` and the IGTK path checks too (`driver/cywfm_keys.c` 285, 300). `CAPS` needs none. A request on a vap that is not a station, or not the primary interface, gets `EOPNOTSUPP`.
+Privilege: every set request and `RECV` check `PRIV_NET80211_VAP_MANAGE`, the privilege net80211 checks for `SIOCS80211` and the IGTK path checks too (`driver/cywfm_keys.c` 285, 301). `CAPS` needs none. A request on a vap that is not a station, or not the primary interface, gets `EOPNOTSUPP`.
 
 ### How a `wpa_supplicant` patch would use it
 
@@ -117,9 +118,9 @@ With `sae=1` and the capability off, or with `mfp=0`, the refusal stays. Its log
 
 ### Events
 
-The handlers run in the event dispatch task (`driver/cywfm_evhandlers.c` 248-268, *source*).
+The handlers run in the event dispatch task (`cywfmEvDispatch()`, `driver/cywfm_evhandlers.c` 260-279, *source*).
 
-- 187 in `ARMED` or `ACTIVE`: state `ACTIVE` with a new generation, a kind-1 record and a notice. The event's address is the BSSID; if it is all zero, the armed BSSID is used. Event data of 60 bytes or more is read with the `auth_status` layout: flags, peer, SSID length at offset 8, SSID, PMKID (the 60-byte size is *measured*, the field order [U]). Flags 2 (abort, `WL_EXTAUTH_ABORT` in the WHD header, [U]) give a kind-1 record with action abort and the state `ARMED`. Shorter data means start. In any other state the event is counted and dropped.
+- 187 in `ARMED` or `ACTIVE`: state `ACTIVE` with a new generation, a kind-1 record and a notice. The event's address is the BSSID; if it is all zero, the armed BSSID is used. Event data of 60 bytes or more is read with the `auth_status` layout: flags, peer, SSID length at offset 8, SSID, PMKID (the 60-byte size is *measured*, the field order [U]). Flags 2 (abort, `WL_EXTAUTH_ABORT` in the WHD header, [U]) give a kind-1 record with action abort and the state `ARMED`. Shorter data means start. In any other state, and on an interface that is not the primary one (events 187 and 188), the event is counted in `sae_rx_dropped` and dropped.
 - 188 in `ACTIVE`: the frame is located by its contents, at the first even offset from 0 to 64 where the frame control is `0x00b0`, the transmitter and the BSSID equal the active BSSID, and the authentication algorithm is 3. The header in front of the frame is [U]. Board step B4 records the offset found; from then on the module tries only that one. A match goes into the ring as a kind-2 record, followed by a notice. No match, a frame over the size limit or a full ring: the frame is counted and dropped, with one line under `hw.cywfm.debug`.
 - 189: counted (`sae_tx_status`), its status logged under `hw.cywfm.debug`, not passed up. `sme.c` does not read the transmit status on this path ("What userland lacks", item 3).
 
@@ -144,7 +145,7 @@ The state must be `ACTIVE` and the BSSID the active one (else `ENOTCONN` or `EIN
 
 ### End, timeout, abort
 
-No new timer. The join timeout of 8 s (`CYWFM_JOIN_TIMEOUT_MS`, `driver/cywfm_assoc.c` 121) also bounds an external authentication, and the firmware keeps its own `sae_external_auth_timeout` (the name is in the file, *measured*; probe P1 reads it, nothing writes it). When the vap leaves AUTH for anything but RUN with the state `ACTIVE`, `cywfmAssocNewState()` works in net80211's task, before the existing `DISASSOC`. It sets the state to `LEAVING` and waits for a command in flight (`msleep()` on the lock, at most `ctl_timeout_ms` plus 100 ms). Then it writes `auth_status` with flags 3, logs a refusal if there is one and carries on, sets the state to `IDLE`, and queues a kind-1 record with action abort for userland.
+No new timer. The join timeout of 8 s (`CYWFM_JOIN_TIMEOUT_MS`, `driver/cywfm_assoc.c` 130) also bounds an external authentication, and the firmware keeps its own `sae_external_auth_timeout` (the name is in the file, *measured*; probe P1 reads it, nothing writes it). When the vap leaves AUTH for anything but RUN with the state `ACTIVE`, `cywfmAssocNewState()` works in net80211's task, before the existing `DISASSOC`. It sets the state to `LEAVING` and waits for a command in flight (`msleep()` on the lock, at most `ctl_timeout_ms` plus 100 ms). Then it writes `auth_status` with flags 3, logs a refusal if there is one and carries on (if a command is still in flight after that wait, the write is skipped, counted in `sae_status_skipped` and logged once, because a write racing a `mgmt_frame` may halt the firmware), sets the state to `IDLE`, and queues a kind-1 record with action abort for userland.
 
 ### Locks and threads
 
@@ -172,7 +173,7 @@ No com or vap method is added or replaced. The vap stays in AUTH during the exte
 | `sae_requests`, `sae_aborts` | read-only | events 187 taken as start, as abort |
 | `sae_rx`, `sae_rx_dropped` | read-only | Authentication frames passed up, dropped |
 | `sae_tx`, `sae_tx_refused` | read-only | `mgmt_frame` writes, `TX` requests refused before the firmware |
-| `sae_status`, `sae_tx_status` | read-only | `auth_status` writes, events 189 |
+| `sae_status`, `sae_status_skipped`, `sae_tx_status` | read-only | `auth_status` writes, writes of a leave skipped because a command was still in flight, events 189 |
 
 Text for [sysctl.md](sysctl.md) and `man/cywfm.4`: "`sae` (default 0): 1 lets the module run WPA3-SAE joins whose authentication `wpa_supplicant` performs (external authentication), on firmware whose `cap` lists `sae_ext`, with `mfp` 1. FreeBSD's `wpa_supplicant` cannot do this yet; the switch only prepares the module. With 0 an SAE join is refused as before." The man page also gets a short paragraph that names the private requests and refers to this document, with `.Xr wpa_supplicant 8`.
 
@@ -187,7 +188,7 @@ Pure functions without kernel headers, host test `tests/test_wlsae.c`, at least 
 - `mgmt_frame`: every refusal of the `TX` check, the header fields at their offsets, the body copied without the 802.11 header.
 - `auth_status`: success and fail flags, with and without PMKID, the SSID length clamp, exactly 60 bytes.
 - state machine: `IDLE`, `ARMED`, `ACTIVE`, `LEAVING`, `DONE` against every event, a new generation on a repeated start, a BSSID mismatch on `STATUS`, the in-flight flag.
-- ring: push, pop, full (drop counted), oldest first, the `EMSGSIZE` size, wrap-around.
+- ring: push, pop, full (drop counted), oldest first, `EMSGSIZE` with the record kept, wrap-around.
 - ABI header: size and offsets of every structure in `cywfm_extauth.h`.
 
 `tests/test_wlkey.c` gets the cases of `cywfmWlRsnSecurity()` with SAE allowed (AKM 8 with MFPR, with MFPC only, with neither; AKM 24, 9 and 25 still refused) and keeps the refusal when SAE is not allowed.

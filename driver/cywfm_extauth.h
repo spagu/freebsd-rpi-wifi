@@ -17,9 +17,13 @@
  *
  *   CAPS    get  i_data: struct cywfmXaCaps, i_len its size
  *   RECV    get  i_data: a buffer; i_len its size in, the bytes written
- *                out (ENOENT: none left; EMSGSIZE: i_len is the size
- *                needed).  The oldest record: struct cywfmXaRecord, then
- *                for a received frame (kind 2) the frame, header and body.
+ *                out (ENOENT: none left).  The oldest record: struct
+ *                cywfmXaRecord, then for a received frame (kind 2) the
+ *                frame, header and body.  The buffer must hold
+ *                sizeof(struct cywfmXaRecord) + CYWFM_XA_HDR_LEN + bodyMax
+ *                of CAPS; a smaller one gets EMSGSIZE with the record kept,
+ *                and no size (the kernel copies i_len back only on
+ *                success).
  *   TX      set  i_data: one Authentication frame, 24-byte header and
  *                body; i_len the frame length
  *   STATUS  set  i_data: struct cywfmXaStatus
@@ -91,7 +95,7 @@ struct cywfmXaRecord {
 	uint8_t		ssidLen;
 	uint32_t	seq;
 	uint16_t	len;		/* bytes of frame after the record */
-	uint16_t	freq;		/* MHz of the join's channel, 0: unknown */
+	uint16_t	freq;		/* MHz of the join, 0: unknown */
 	uint32_t	akm;		/* CYWFM_XA_AKM_SAE */
 	uint8_t		bssid[CYWFM_XA_ADDR_LEN];
 	uint8_t		reserved[2];

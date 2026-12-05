@@ -177,6 +177,9 @@ printCaps(void)
 	    "nothing offered", caps.bodyMax);
 }
 
+/* Set by printRecord() for a kind 1 record with action start. */
+static bool sawStart;
+
 static void
 printRecord(const uint8_t *buf, size_t size)
 {
@@ -184,6 +187,8 @@ printRecord(const uint8_t *buf, size_t size)
 	char addr[24];
 	size_t i, body;
 
+	if (r->kind == CYWFM_XA_KIND_REQUEST && r->action == CYWFM_XA_ACT_START)
+		sawStart = true;
 	if (r->kind != CYWFM_XA_KIND_FRAME) {
 		/* Not a line with "recv" and "frame": a start or an abort. */
 		printf("request: seq %u, action %s, ssid length %u, bssid %s, "
@@ -352,7 +357,6 @@ sendTx(const uint8_t *bssid)
 	return (error);
 }
 
-
 static int
 sendStatus(const uint8_t *bssid, const char *ssid, uint16_t status)
 {
@@ -432,6 +436,14 @@ startJoin(const char *ssid, const uint8_t *bssid)
 		return (error);
 	memset(&mlme, 0, sizeof(mlme));
 	mlme.im_op = IEEE80211_MLME_ASSOC;
+	/*
+	 * The BSSID, as driver_bsd.c sets it: setmlme_assoc_sta() takes
+	 * im_macaddr as the scan entry to join (mlmelookup() matches it
+	 * against se_macaddr, then the SSID), sys/net80211/ieee80211_ioctl.c
+	 * 1543-1556 and 1570-1590 (ieee80211_ioctl_setmlme() passes it at
+	 * 1650); a zero address finds no entry and gives ENOENT.
+	 */
+	memcpy(mlme.im_macaddr, bssid, ETHER_ADDR_LEN);
 	mlme.im_ssid_len = (uint8_t)strlen(ssid);
 	memcpy(mlme.im_ssid, ssid, mlme.im_ssid_len);
 	len = sizeof(mlme);
@@ -444,9 +456,13 @@ waitStart(int seconds)
 {
 	time_t end = time(NULL) + seconds;
 
-	while (time(NULL) < end)
-		if (waitNotice(POLL_MS) && drain() > 0)
+	sawStart = false;
+	while (time(NULL) < end) {
+		if (waitNotice(POLL_MS))
+			(void)drain();
+		if (sawStart)
 			return (true);
+	}
 	return (false);
 }
 
