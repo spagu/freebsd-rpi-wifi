@@ -289,6 +289,11 @@ sv() {
 	sysctl -n "hw.cywfm.$1" 2>/dev/null
 }
 
+# Information, not pass/fail: the join_ie counters, before or after a join.
+joinIeInfo() {
+	blStep "$1: join_ie_differs $(sv join_ie_differs), join_ie_rejoins $(sv join_ie_rejoins)"
+}
+
 # A line of the probe's output with the network name removed.
 plain() {
 	S=$ssid awk 'BEGIN { s = ENVIRON["S"] }
@@ -684,7 +689,9 @@ stepB3() {
 	sysctl hw.cywfm.debug=1 >/dev/null 2>&1
 	sysctl hw.cywfm.ev_dump=8 >/dev/null 2>&1
 	mark=$(syslogMark)
+	joinIeInfo "B3 before"
 	runProbe join wlan0 "$ssid" "$bssid" fail "$joinSecs"
+	joinIeInfo "B3 after"
 	recBool B3 "probe join fail ran through (exit 0)" $([ "$probeRc" = 0 ] && echo 1 || echo 0) "status $probeRc: $(probeText)"
 	recBool B3 "sae_requests 1" $([ "$(sv sae_requests)" = 1 ] && echo 1 || echo 0) "read $(sv sae_requests)"
 	recBool B3 "sae_status 1" $([ "$(sv sae_status)" = 1 ] && echo 1 || echo 0) "read $(sv sae_status)"
@@ -707,8 +714,10 @@ stepB4() {
 		sysctl hw.cywfm.debug=1 >/dev/null 2>&1
 		sysctl hw.cywfm.ev_dump=8 >/dev/null 2>&1
 		mark=$(syslogMark)
+		joinIeInfo "B4 load $n before"
 		runProbe join wlan0 "$ssid" "$bssid" badcommit "$joinSecs"
 		sleep 6
+		joinIeInfo "B4 load $n after"
 		recvN=$(grep -ci "$recvRe" "$work/probe.txt")
 		blStep "B4 load $n: $(grep -i "$recvRe" "$work/probe.txt" | head -2 | tr '\n' '|' | cut -c1-140)"
 		okLoad=0
@@ -733,6 +742,8 @@ stepB5() {
 				n=$((n + 1))
 				continue
 			fi
+			# The driver logs auth_status on an error or with debug only.
+			sysctl hw.cywfm.debug=1 >/dev/null 2>&1
 			mark=$(syslogMark)
 			"$probe" join wlan0 "$ssid" "$bssid" hold "$joinSecs" > "$work/probe.out" 2>&1 &
 			probePid=$!
@@ -751,6 +762,7 @@ stepB5() {
 			wait "$probePid" 2>/dev/null
 			authN=$(sinceMark | grep -c 'auth_status')
 			panicN=$(sinceMark | grep -cE 'panic|Fatal trap')
+			sysctl hw.cywfm.debug=0 >/dev/null 2>&1
 			blStep "B5 $how $n: started $started, status $hrc, auth_status lines $authN, panic lines $panicN"
 			[ "$started" -ge 1 ] && [ "$hrc" = 0 ] && [ "$authN" -ge 1 ] && [ "$panicN" = 0 ] && good=$((good + 1))
 			if kldstat -q -m cywfm; then

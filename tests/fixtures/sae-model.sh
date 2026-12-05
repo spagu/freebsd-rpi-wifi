@@ -119,3 +119,16 @@ fwAnswer() {
 		modelLog "fw_get $(cat "$sum")" ;;
 	esac
 }
+
+# What the driver logs when wlan0 goes away during an external authentication:
+# the auth_status line on an error ($S/authfail holds the errno) or with
+# hw.cywfm.debug=1.  $S/debugignored makes the write of debug have no effect.
+modelAuthStatus() {
+	d=$(grep '^hw.cywfm.debug=' "$S/sysctl.set" 2>/dev/null | tail -1)
+	[ ! -f "$S/debugignored" ] || d=
+	if [ -f "$S/authfail" ]; then
+		echo "Dec  1 10:00:09 generic kernel: cywfm: auth_status fail: errno $(cat "$S/authfail")" >> "$CYWFM_SYSLOG"
+	elif [ "$d" = hw.cywfm.debug=1 ]; then
+		echo "Dec  1 10:00:09 generic kernel: cywfm: auth_status written, errno 0" >> "$CYWFM_SYSLOG"
+	fi
+}
