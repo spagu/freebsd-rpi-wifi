@@ -1,12 +1,12 @@
 <h1 align="center">freebsd-rpi-wifi</h1>
 
-<p align="center"><b>cywfm</b>: on-board Wi-Fi for Raspberry Pi under FreeBSD.</p>
+<p align="center"><b>cywfm</b>: FullMAC driver for the on-board Wi-Fi (Broadcom/Cypress chip on SDIO) of the Raspberry Pi under FreeBSD.</p>
 
 <p align="center">
   <img alt="FreeBSD 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
   <img alt="Raspberry Pi 4 Model B, 5 Model B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-4%20B%20%C2%B7%205%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
   <img alt="Wi-Fi: WPA2-PSK" src="https://img.shields.io/badge/Wi--Fi-WPA2--PSK-0A7EA4?style=flat-square&labelColor=1f2328">
-  <img alt="Version 0.22.13-t90" src="https://img.shields.io/badge/version-0.22.13--t90-3D7EBB?style=flat-square&labelColor=1f2328">
+  <img alt="Version 0.22.14-t91" src="https://img.shields.io/badge/version-0.22.14--t91-3D7EBB?style=flat-square&labelColor=1f2328">
   <img alt="Host test coverage 100%" src="https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328">
   <img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328">
 </p>
@@ -146,6 +146,7 @@ Each is switched on with a loader tunable and leaves the module as it is when of
 | Firmware offloads | `hw.cywfm.arp_offload`, `nd_offload`, `pkt_filter`, `keepalive_ms` | the firmware answers ARP and neighbour discovery, filters received frames and sends keep-alives ([doc](docs/fw-offloads.md)) |
 | Power save | `hw.cywfm.pm` | 802.11 power save in the firmware ([doc](docs/sysctl.md)) |
 | 802.11w | `hw.cywfm.mfp` | protected management frames ([doc](docs/net80211-design.md)) |
+| WPA3-SAE, driver side | `hw.cywfm.sae` | passes the SAE exchange between the firmware and a `wpa_supplicant` with external SAE (Pi 4 and Pi 5 chips); FreeBSD 15.1 has no such `wpa_supplicant` yet, so WPA3 joins do not work ([doc](docs/wpa3-sae.md)) |
 | Hidden SSID without a restart | `hw.cywfm.ap_hide_live` | access point: `ifconfig wlan0 hidessid` on a running network takes effect without restarting it ([doc](docs/sysctl.md)) |
 | Monitor interface | `hw.cywfm.monitor` | `wlanmode monitor` with radiotap headers for `tcpdump(1)`; run on the Zero 2 W and the Pi 4 ([doc](docs/monitor-mode.md)) |
 | Access point start retry | `hw.cywfm.ap_up_retry` | starts again an interface-up that net80211 dropped; on by default, 0 switches it off; run on the Pi 4 and the Zero 2 W ([doc](docs/hostap-net80211.md)) |

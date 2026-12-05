@@ -1,6 +1,6 @@
 # WPA3-SAE: step plan and board procedure
 
-The plan for the design in [wpa3-sae.md](wpa3-sae.md). The change carries version `0.22.14-t91`, the next number after `0.22.13-t90` on `main`; if another change takes `t91` first, it takes the next free number.
+The plan for the design in [wpa3-sae.md](wpa3-sae.md). The change carries version `0.22.14-t91`.
 
 ## Probes before the code (no module change)
 

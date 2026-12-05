@@ -2,7 +2,7 @@
 
 What the module does so that a `wpa_supplicant` with external SAE can use the Pi 4 and Pi 5 chips once FreeBSD userland gains that path. The analysis behind it is in [net80211-design.md](net80211-design.md), section 9 ("The two routes", "What userland lacks for external SAE"). The step plan and the board procedure are in [wpa3-sae-plan.md](wpa3-sae-plan.md).
 
-Status: the driver side is compiled for `mmcbr` and `sdiob` on all three boards. Steps B1 and B2 ran on the Pi 5 and the Zero 2 W (`sae=0` and `sae=1`, 20 cycles each, pass). Events 187 and 188, the `mgmt_frame` and `auth_status` paths and the join with AKM 8 have not run, because no WPA3 access point has been available. Each claim carries one of these marks:
+Status: the driver side is compiled for `mmcbr` and `sdiob` on all three boards. Steps B1 and B2 ran on the Pi 5 and the Zero 2 W (`sae=0` and `sae=1`, 20 cycles each, measured). On the Pi 5 the build after review joined 20 of 20 with `sae_cap` 1, but `sae_rx_dropped` rose in 3 of those 20 cycles (section 10); the Pi 4 did not run. Events 187 and 188, the `mgmt_frame` and `auth_status` paths and the join with AKM 8 have not run, because no WPA3 access point has been available. Each claim carries one of these marks:
 
 - *measured*: a chip answer recorded in net80211-design.md section 9;
 - *source*: read in the file named, with its line or function (the module, the FreeBSD tree, `hostap` as in `contrib/wpa`, OpenBSD `bwfm(4)`);
@@ -202,3 +202,9 @@ Pure functions without kernel headers, host test `tests/test_wlsae.c`, at least 
 - Unload or `wlan0 destroy` during an external authentication: the vap delete moves the vap to INIT, which takes the leave path (`auth_status` fail, then `DISASSOC`). The gate waits for a `TX` or `STATUS` in progress, and `cywfmSaeStop()` clears the ring. Board step B5 runs this.
 - Partial start: every stop step works on a state that was never armed.
 - No userland listener: `rt_ieee80211msg()` builds no message when the routing socket has no listener (*source*: `rt_makeifannouncemsg()`). Records wait in the ring, new ones are dropped and counted once it is full, and the join times out as a WPA2 join would.
+
+## 10. Open observation: an SAE event on a WPA2 network
+
+Measured on the Pi 5 (module `0.22.14-t91`, step B2 with `sae=1` and `mfp=1`, 20 cycles on a WPA2-PSK network, [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91)). In 3 of the 20 cycles `sae_rx_dropped` rose to 1. Each time the board was joining again after a flow control stall. The firmware sent event 187 or 188 although no external authentication was running, and the module dropped the event and counted it, as section 9 says (read in source). Which of the two events it was is not known, because the counter does not separate them, and neither is why the firmware sent one on a WPA2 network. The WPA2 joins still completed. The same run had one cycle without kernel log lines, with address and ping fine; the reason is not known.
+
+What it settles: an event outside an exchange does occur on the Pi 5's firmware, so the refusal in the state machine is reached on a board. What it leaves open: whether the same events arrive on the Pi 4, and what they carry. Step B3 with `hw.cywfm.ev_dump` on a WPA3 network shows the event number and data.

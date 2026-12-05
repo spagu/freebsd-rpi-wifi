@@ -1,6 +1,6 @@
 # Test matrix
 
-Every feature of `cywfm` against every board and kernel it is tested on. The tree is module version `0.22.13-t90` (README badge). The main tables are for FreeBSD 15.1, RELEASE, arm64: each column is one board on that release, and another release gets its own column or replaces these. Measured: the tree was built on the Pi 4, the Zero 2 W and the Pi 5 for `mmcbr` (15.1-RELEASE-p7), `-Werror`, 0 warnings, the same `cywfm.ko` on all three (SHA-256 starting `f4bbd475`), and run on each (runs b22, d29 and e19). The Pi 5 `sdiob` build was compiled against the 15.1 headers and not loaded. The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board and kernel it is tested on. The tree is module version `0.22.14-t91` (README badge). The main tables are for FreeBSD 15.1, RELEASE, arm64: each column is one board on that release, and another release gets its own column or replaces these. Measured at `0.22.13-t90`: the tree was built on the Pi 4, the Zero 2 W and the Pi 5 for `mmcbr` (15.1-RELEASE-p7), `-Werror`, 0 warnings, the same `cywfm.ko` on all three (SHA-256 starting `f4bbd475`), and run on each (runs b22, d29 and e19). The Pi 5 `sdiob` build was compiled against the 15.1 headers and not loaded. The runs of `0.22.14-t91` are the external SAE steps B1 and B2 on the Pi 5 and the Zero 2 W (runs e20 and d30); every other cell is from the runs named in the run key. The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
 
 Runs behind the tables, by module version:
 
@@ -76,7 +76,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Rejoin on a differing element (`join_ie_rejoin`) | ◐ | ◐ | · |
 | 802.11w (`mfp=1`) | ◐ | ◐ | · |
 | WPA3-SAE probes: `sae_ext` in `cap`, `event_msgs_ext`, `wpa_auth` 0x40000 (`tools/sae-test.sh` P1 to P3) | · | · | · |
-| WPA3-SAE driver side, off by default: `sae=0` regression, `sae=1` without a WPA3 network, refused `TX`; on the Zero 2 W the result "no firmware route" (`tools/sae-test.sh` B1, B2) | · | · | · |
+| WPA3-SAE driver side, off by default: `sae=0` regression, `sae=1` without a WPA3 network, refused `TX`; on the Zero 2 W the result "no firmware route" (`tools/sae-test.sh` B1, B2) | · | ✓ | ◐ |
 | WPA3-SAE request event, `mgmt_frame` and teardown inside an external authentication (`tools/sae-test.sh` B3 to B5; needs a WPA3 access point) | · | · | · |
 | Power save (`pm`) | ◐ | ◐ | · |
 | **Diagnostics** | | | |
@@ -194,7 +194,12 @@ Cells whose newest run is below `0.22` carry no note: the records of those runs 
   - TCP rate and drop classes (Pi 4 only): towards the board on channel 36 a median of 38.62 Mbit/s over 3 runs; `tx_drop.queue_full` and its three classes 0, `flow_stops` 0. The classes are ◐ because no drop occurred for them to classify.
   - `btc_mode` ✓: 3 of 3 loads per board. The value was 0 after the load, 1 after the country was set on the Pi 4 and the Pi 5, and 1 already after the create on the Zero 2 W.
   - Reload without restart on the Pi 5 ✓: 20 of 20 cycles with the network, ping 150 of 150 in the last.
+- P5 15.1 and Z 15.1 WPA3-SAE driver side (e20 and d30, `0.22.14-t91`, `mmcbr`; [Pi 5](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91), [Zero 2 W](boards.md#zero-2-w-external-sae-steps-b1-and-b2-02214-t91)); 0 panics, hangs and board restarts on both. The row is steps B1 and B2 of `tools/sae-test.sh` without a WPA3 network:
+  - Zero 2 W ✓, measured: `sae=0` 20 of 20 cycles; `sae=1` with `mfp=1` 20 of 20, `sae_cap` 0 and the `no firmware route` line, which is the expected result on that firmware.
+  - Pi 5 ◐, measured: `sae=0` 20 of 20 on two builds; `sae=1` 20 of 20 on the first build. On the build after review 20 of 20 with `sae_cap` 1, `event_msgs_ext` written once per load and a `TX` outside an exchange refused. Partial because `sae_rx_dropped` rose to 1 in 3 of those 20 cycles, each during a re-join after a flow control stall on the WPA2 network (the firmware sent event 187 or 188 with no exchange running; the module dropped and counted it), and one cycle had no kernel log lines although the address and ping were fine.
+  - Pi 4 `·`: no serial console during this work, so no run. The probe row (P1 to P3) is `·` on all three boards, and so is the row for B3 to B5: no WPA3 access point was available.
 - Code of `0.22.0` and later that did not run:
+  - `0.22.14-t91`: host-tested; compiled for `mmcbr` on the three boards and for `sdiob`. Run: steps B1 and B2 on the Pi 5 and the Zero 2 W. Not run: the Pi 4, steps P1 to P3 and B3 to B5, the exchange with a WPA3 access point, `sdiob`.
   - `0.22.13-t90` (with the `0.22.12-t90` changes): host-tested (100% of lines and branches in `driver/cywfm_wlgate.c`, `driver/cywfm_wlscan.c` and `driver/cywfm_data.c`); built and run on all three boards for `mmcbr`; the Pi 5 `sdiob` build compiled only. Not run: `join_seq_burst`, the delayed first join on the Zero 2 W, the unload against readers (`tools/unload-gate-test.sh`), TCP on the Zero 2 W and the Pi 5, the old module against the race on a board, `join_ie_rejoin` as default on the Pi 4 and the Zero 2 W against an access point without WMM, `sdiob`.
   - `0.22.11-t88`: host-tested (100% of lines and branches in `driver/cywfm_sdpcmseq.c` and `driver/cywfm_seqring.c`); built on the Pi 4 for `mmcbr` and `sdiob` and on the Pi 5 against the 15.1 sources, 0 warnings; run on the Pi 4 (`mmcbr`, b20 and b21) and on the Pi 5 at boot only (e18). Not built at this version on the Zero 2 W. Not run: on the Pi 5 under 15.1 everything beyond the boot, the join and three pings; aggregated receive at 5 GHz on the Pi 4, the tracker's overflow path on a board (`rx_seq_overflow` never rose; host tests only), `sdiob`.
   - `0.22.10-t87`: built on the Zero 2 W, 0 warnings, and run on the Zero 2 W (d27); `mmcbr` and `sdiob` built on the Pi 4, 0 warnings (`sdiob` compiled only), with the Pi 4's debug-on load measured on the build of `0.22.11-t88`. The `CYWFM_RESTORE_BOOT=1` of `tools/reload-test.sh` ran on the Zero 2 W after a TERM in the middle of a cycle (1 of 1). Host-tested (`tests/test_reload_test.sh`), not run on a board: with `CYWFM_NET=1` the script waits `CYWFM_NET_WAIT` seconds (default 120) for an address after the restore, then logs what it waited for and exits 1 without restarting the board; with `CYWFM_NET_REBOOT=1` it restarts the board instead.
@@ -262,6 +267,8 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | b22 | P4 15.1 | `0.22.13-t90` (`mmcbr`) | [boards.md](boards.md#pi-4-teardown-join-scans-and-tcp-02213-t90): 20 reload cycles with the network, 30 first joins at delays of 2, 8 and 30 s, teardown race R, W and S (20 loads each), `btc_mode` in 3 loads, TCP towards the board on channel 36 in 3 runs |
 | d29 | Z 15.1 | `0.22.13-t90` | [boards.md](boards.md#zero-2-w-teardown-and-reload-02213-t90): 20 reload cycles with the network and a scan, teardown race R, W and S, `btc_mode` in 3 loads |
 | e19 | P5 15.1 | `0.22.13-t90` (`mmcbr`) | [boards.md](boards.md#pi-5-teardown-and-join-scans-02213-t90): dump device set, 20 reload cycles with the network, 30 first joins at delays of 2, 8 and 30 s, teardown race R, W and S, `btc_mode` in 3 loads |
+| d30 | Z 15.1 | `0.22.14-t91` (`mmcbr`) | [boards.md](boards.md#zero-2-w-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 and B2, 20 cycles each |
+| e20 | P5 15.1 | `0.22.14-t91` (`mmcbr`, two builds) | [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 (20 cycles on each build) and B2 (20 cycles on each build) |
 
 ## Evidence by feature
 
@@ -283,25 +290,26 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 - **Country claim, channel table, `ap_up_retry`:** b16, b17 (Pi 4); d22, d23 (Zero 2 W).
 - **Request element check, `join_ie_rejoin`:** b17, d22 with a matching element; the rejoin itself has no run on 15.1. **First join and `join_wait_ms`:** b18 (Pi 4). **First join after a load, with a capture:** b20, b21 (Pi 4), d26, d27, d28 (Zero 2 W).
 - **Self-test:** b7, d5.
+- **WPA3-SAE driver side, B1 and B2:** d30 (Zero 2 W), e20 (Pi 5). No run of the Pi 4 or of B3 to B5.
 - **Destroy while ioctls run, `btc_mode` steps:** b22, d29, e19. **No scan during a join, first join at a fixed delay:** b22 and e19 (Pi 4 and Pi 5). **TCP rate script and drop classes:** b22 (Pi 4).
 - **Error recovery:** b19 (Pi 4), d25 (Zero 2 W). **Board defaults:** b19 (the card interrupt default, 20 loads against `card_intr=0`), d25 (four settings, TCP), d27 (three together).
 - **Access point:** d13, d14, d16, d17, d20 on the Zero 2 W (access point side only); the Pi 4 as access point (b13, b16): the BSS started and stopped, no client joined; d21 for the later joins. [hostap-test-plan.md](hostap-test-plan.md) sections 9 and 10.
 - **`ap_hide_live`, no open BSS after `hostapd` stops:** d16, b12, b13, d20, b16.
-- **Pi 5 on 15.1:** e18 (boot from `rc.conf`, board profile, firmware start, WPA2-PSK join, DHCP, 3 pings) and e19 (reload, delayed first joins, the teardown race, `btc_mode`). Every other cell of the column is `·`, ◐ or n/a.
+- **Pi 5 on 15.1:** e18 (boot from `rc.conf`, board profile, firmware start, WPA2-PSK join, DHCP, 3 pings) and e19 (reload, delayed first joins, the teardown race, `btc_mode`) and e20 (external SAE steps B1 and B2). Every other cell of the column is `·`, ◐ or n/a.
 - **Never run (`·`):** 40 and 80 MHz and DFS channels as an access point, the second interface ([hostap-wide-dfs.md](hostap-wide-dfs.md), [hostap-dfs.md](hostap-dfs.md), [multi-vap.md](multi-vap.md)); WEP and TKIP join as a station on the Pi 4 and the Zero 2 W; scan of TKIP-only, WEP and mixed-TKIP networks and an open-network join on all three boards under 15.1; any client of the Pi 4 as access point; the card-install script; `pi5_wl_on`; `join_seq_burst`; a real trap on the Zero 2 W, the real `bus`, `frames` and `stall` faults.
 
 ## What the table shows
 
-The two tables hold 72 feature rows and 3 configurations: 216 cells. The six rows without code (five known limits and one not implemented) are not counted.
+The two tables hold 75 feature rows and 3 configurations: 225 cells. The six rows without code (five known limits and one not implemented) are not counted.
 
 | Result | Cells |
 | --- | --- |
-| ✓ run and passed | 70 |
-| ◐ partly run | 40 |
+| ✓ run and passed | 71 |
+| ◐ partly run | 41 |
 | ✗ run and failed | 0 |
-| · code in the module, never run there | 94 |
+| · code in the module, never run there | 101 |
 | n/a | 12 |
 
-Per configuration, ✓ / ◐ / ✗ / ·: P4 15.1 29 / 20 / 0 / 20; Z 15.1 32 / 18 / 0 / 15; P5 15.1 9 / 2 / 0 / 59. The n/a cells per configuration: 3, 7 and 2.
+Per configuration, ✓ / ◐ / ✗ / ·: P4 15.1 29 / 20 / 0 / 23; Z 15.1 33 / 18 / 0 / 17; P5 15.1 9 / 3 / 0 / 61. The n/a cells per configuration: 3, 7 and 2.
 
-110 cells have a run behind them. Of the 72 rows, 13 have no ✓ or ◐ in any column. The Pi 5 column has the boot, the WPA2-PSK join, DHCP, three pings, the reload, the delayed first joins, the teardown race and `btc_mode`; everything else on it is still to run. Counted from the tables by script.
+112 cells have a run behind them. Of the 75 rows, 15 have no ✓ or ◐ in any column. The Pi 5 column has the boot, the WPA2-PSK join, DHCP, three pings, the reload, the delayed first joins, the teardown race, `btc_mode` and the external SAE steps B1 and B2; everything else on it is still to run. Counted from the tables by script.

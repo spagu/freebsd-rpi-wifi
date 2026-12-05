@@ -332,6 +332,15 @@ Zero 2 W (FreeBSD 15.1-RELEASE-p7, GENERIC), module built on the board, `-Werror
 
 Not run: the delayed first join (`tools/first-join-delay.sh`) and `join_seq_burst`.
 
+### Zero 2 W: external SAE, steps B1 and B2 (`0.22.14-t91`)
+
+Zero 2 W (FreeBSD 15.1, GENERIC), module for `mmcbr`, country GB, `tools/sae-test.sh` steps B1 and B2.
+
+- **B1, `sae=0` (20 cycles).** 20 of 20. Measured.
+- **B2, `sae=1` and `mfp=1` (20 cycles).** 20 of 20, with `sae_cap` 0 and one `no firmware route` line per load: the firmware has no `sae_ext` word in `cap`. Measured.
+
+Not run: B3 to B5 (the firmware has no route and no WPA3 access point was available).
+
 ## A report from a board the module does not know
 
 `tools/board-report.sh` answers, from the device tree, what a profile in `driver/cywfm_board.c` needs. It loads no module, changes no pin and reads no device register.
@@ -411,6 +420,18 @@ Pi 5 (FreeBSD 15.1-RELEASE-p7, GENERIC), module built on the board for `mmcbr`, 
 - **Silent at rest (open, not seen in this run).** On some occasions the Pi 5 stopped answering while idle, with `0.22.11-t88` loaded from `rc.conf` and nothing in the log. The cause is not known.
 
 Not run: `sdiob` (the module compiles against the 15.1 headers), the old module against the race on a board, TCP.
+
+### Pi 5: external SAE, steps B1 and B2 (`0.22.14-t91`)
+
+Pi 5 (FreeBSD 15.1, GENERIC), module for `mmcbr`, country GB, `tools/sae-test.sh` steps B1 and B2 of [wpa3-sae-plan.md](wpa3-sae-plan.md). Two builds ran: the first (SHA-256 `0a10e0e725d566af656f9b9ca89a7c1c03cdcbbfb80cc8a09f0848e5f6bcab34`) and the one after the review fixes (SHA-256 `8bb250d46c53d90ee34f08cb6ef88488a6354cc6904db3fb46d63cafce0c9118`). The network was WPA2-PSK; no WPA3 access point was available.
+
+- **B1, `sae=0` (20 cycles per build).** 20 of 20 on both builds. Measured.
+- **B2, `sae=1` and `mfp=1`, first build.** 20 of 20 cycles. Measured.
+- **B2, build after review.** 20 of 20 cycles joined, with `sae_cap` 1, `event_msgs_ext` written once per load, and a `TX` outside an exchange refused. Measured.
+- **`sae_rx_dropped` 1 in 3 of the 20 cycles.** Each time the board was joining again after a flow control stall on the WPA2 network. The firmware sent event 187 or 188 with no exchange running, and the module dropped and counted it, as it does for an event outside an exchange (read in source, [wpa3-sae.md](wpa3-sae.md)). Which of the two events it was is not known, and neither is why the firmware sends one on a WPA2 network. Open.
+- **One cycle without kernel log lines.** Address and ping were fine in that cycle; the reason for the missing lines is not known. Open.
+
+Not run: B3 to B5 (they need a WPA3 access point), the exchange itself, `sdiob`.
 
 ### All boards: debug-on load time (`0.22.10-t87`)
 
