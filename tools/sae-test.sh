@@ -36,7 +36,7 @@
 #       0, sae_tx 1, no halt after 6 s, a received record printed.
 #   B5  (WPA3 network) `join ... hold`, then `ifconfig wlan0 destroy` in
 #       CYWFM_SAE_LOADS loads and `kldunload cywfm` in as many: every one
-#       returns 0 within CYWFM_SAE_LIMIT s, an auth_status line, no panic.
+#       returns 0 within CYWFM_SAE_LIMIT s, an "auth_status fail" line, no panic.
 #
 # Pass and fail.  Each check has a count of loads or cycles passed over a
 # count run.  A step PASSES when every check passed all, FAILS when one
@@ -760,7 +760,7 @@ stepB5() {
 			fi
 			kill "$probePid" 2>/dev/null
 			wait "$probePid" 2>/dev/null
-			authN=$(sinceMark | grep -c 'auth_status')
+			authN=$(sinceMark | grep -c 'auth_status fail')
 			panicN=$(sinceMark | grep -cE 'panic|Fatal trap')
 			sysctl hw.cywfm.debug=0 >/dev/null 2>&1
 			blStep "B5 $how $n: started $started, status $hrc, auth_status lines $authN, panic lines $panicN"

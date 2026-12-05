@@ -127,8 +127,8 @@ modelAuthStatus() {
 	d=$(grep '^hw.cywfm.debug=' "$S/sysctl.set" 2>/dev/null | tail -1)
 	[ ! -f "$S/debugignored" ] || d=
 	if [ -f "$S/authfail" ]; then
-		echo "Dec  1 10:00:09 generic kernel: cywfm: auth_status fail: errno $(cat "$S/authfail")" >> "$CYWFM_SYSLOG"
+		echo "Dec  1 10:00:09 generic kernel: cywfm: sae: leave: auth_status fail: errno $(cat "$S/authfail")" >> "$CYWFM_SYSLOG"
 	elif [ "$d" = hw.cywfm.debug=1 ]; then
-		echo "Dec  1 10:00:09 generic kernel: cywfm: auth_status written, errno 0" >> "$CYWFM_SYSLOG"
+		echo "Dec  1 10:00:09 generic kernel: cywfm: sae: leave: auth_status fail written" >> "$CYWFM_SYSLOG"
 	fi
 }
