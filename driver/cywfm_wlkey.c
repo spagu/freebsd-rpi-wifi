@@ -22,6 +22,7 @@
 #define	CYWFM_WL_SUITE_LEN	4	/* OUI and type */
 #define	CYWFM_WL_AKM_8021X	1	/* default when the element has none */
 #define	CYWFM_WL_AKM_PSK_SHA256	6
+#define	CYWFM_WL_AKM_SAE	8
 #define	CYWFM_WL_RSN_MFPR	0x0040	/* RSN capabilities */
 #define	CYWFM_WL_RSN_MFPC	0x0080
 
@@ -210,7 +211,7 @@ static bool
 cywfmWlAkmSae(unsigned akm)
 {
 
-	return (akm == 8 || akm == 9 || akm == 24 || akm == 25);
+	return (akm == CYWFM_WL_AKM_SAE || akm == 9 || akm == 24 || akm == 25);
 }
 
 /*
@@ -275,11 +276,13 @@ cywfmWlRsnFields(const uint8_t *ie, size_t len, struct cywfmWlRsnFields *f)
 
 /*
  * The wpa_auth and mfp values of a WPA2 join from the RSN element
- * wpa_supplicant gave (rules in cywfm_wlkey.h).
+ * wpa_supplicant gave (rules in cywfm_wlkey.h).  saeAllowed: AKM 8 is
+ * a join with external authentication (wpa_auth CYWFM_WL_WPA_SAE); the
+ * other SAE AKMs are refused either way.
  */
 enum cywfmWlResult
-cywfmWlRsnSecurity(const uint8_t *ie, size_t len, uint32_t *wpaAuth,
-    uint32_t *mfp)
+cywfmWlRsnSecurity(const uint8_t *ie, size_t len, bool saeAllowed,
+    uint32_t *wpaAuth, uint32_t *mfp)
 {
 	struct cywfmWlRsnFields f;
 	enum cywfmWlResult res;
@@ -287,10 +290,11 @@ cywfmWlRsnSecurity(const uint8_t *ie, size_t len, uint32_t *wpaAuth,
 	res = cywfmWlRsnFields(ie, len, &f);
 	if (res != CYWFM_WL_OK)
 		return (res);
-	if (cywfmWlAkmSae(f.akm))
+	if (cywfmWlAkmSae(f.akm) && !(saeAllowed && f.akm == CYWFM_WL_AKM_SAE))
 		return (CYWFM_WL_UNSUPPORTED);
-	*wpaAuth = f.akm == CYWFM_WL_AKM_PSK_SHA256 ?
-	    CYWFM_WL_WPA2_PSK_SHA256 : CYWFM_WL_WPA2_PSK;
+	*wpaAuth = f.akm == CYWFM_WL_AKM_SAE ? CYWFM_WL_WPA_SAE :
+	    f.akm == CYWFM_WL_AKM_PSK_SHA256 ? CYWFM_WL_WPA2_PSK_SHA256 :
+	    CYWFM_WL_WPA2_PSK;
 	*mfp = (f.caps & CYWFM_WL_RSN_MFPR) != 0 ? CYWFM_WL_MFP_REQUIRED :
 	    (f.caps & CYWFM_WL_RSN_MFPC) != 0 ? CYWFM_WL_MFP_CAPABLE :
 	    CYWFM_WL_MFP_NONE;

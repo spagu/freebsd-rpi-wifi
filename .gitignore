@@ -75,6 +75,7 @@ tests/test_wlonrule
 tests/test_fcstall
 tests/test_fault
 tests/test_state
+tests/test_wlsae
 
 # Claude Code agent worktrees
 .claude/

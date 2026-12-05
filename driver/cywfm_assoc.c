@@ -304,7 +304,7 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	 * out, so a WPA2 join sends what it sent before.
 	 */
 	if (r->sec == CYWFM_WL_SEC_WPA2 && r->ie[0] == IEEE80211_ELEMID_RSN) {
-		res = cywfmWlRsnSecurity(r->ie, ieLen, &rsnAuth, &mfp);
+		res = cywfmWlRsnSecurity(r->ie, ieLen, false, &rsnAuth, &mfp);
 		if (res == CYWFM_WL_UNSUPPORTED) {
 			printf("cywfm: join: WPA3-SAE is not supported "
 			    "(docs/net80211-design.md, section 9)\n");
