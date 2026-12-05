@@ -75,6 +75,9 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Request element check (`join_ie_differs`) | ◐ | ◐ | · |
 | Rejoin on a differing element (`join_ie_rejoin`) | ◐ | ◐ | · |
 | 802.11w (`mfp=1`) | ◐ | ◐ | · |
+| WPA3-SAE probes: `sae_ext` in `cap`, `event_msgs_ext`, `wpa_auth` 0x40000 (`tools/sae-test.sh` P1 to P3) | · | · | · |
+| WPA3-SAE driver side, off by default: `sae=0` regression, `sae=1` without a WPA3 network, refused `TX`; on the Zero 2 W the result "no firmware route" (`tools/sae-test.sh` B1, B2) | · | · | · |
+| WPA3-SAE request event, `mgmt_frame` and teardown inside an external authentication (`tools/sae-test.sh` B3 to B5; needs a WPA3 access point) | · | · | · |
 | Power save (`pm`) | ◐ | ◐ | · |
 | **Diagnostics** | | | |
 | `fw_get` probes | ✓ | ✓ | · |
