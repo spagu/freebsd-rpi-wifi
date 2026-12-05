@@ -20,6 +20,8 @@
 #define	CYWFM_WL_RSN_MIN	2	/* RSN: version at least */
 #define	CYWFM_WL_WPA_MIN	6	/* WPA: OUI, type, version */
 #define	CYWFM_WL_CAPS_LEN	2
+#define	CYWFM_WL_PMKID_CNT	2	/* PMKID count field */
+#define	CYWFM_WL_PMKID_LIST	(CYWFM_WL_PMKID_CNT + 16)	/* one PMKID */
 
 static const uint8_t cywfmWlWpaHead[CYWFM_WL_WPA_MIN] = {
 	0x00, 0x50, 0xf2, 0x01, 0x01, 0x00
@@ -102,6 +104,32 @@ cywfmWlReqCaps(const uint8_t *el, size_t len, size_t *off)
 	return (f.caps);
 }
 
+/*
+ * AKM 8: the request carries the PMKID the firmware found in its cache
+ * (count 1 and 16 bytes) where the element given has none (nothing, or a
+ * count of 0), and nothing else differs.  Not a difference to repair:
+ * hostapd takes the PMKID in message 2 from the PMK it derived.
+ */
+static bool
+cywfmWlReqIePmkidOnly(const uint8_t *air, size_t len, const uint8_t *given,
+    size_t givenLen, size_t capsOff)
+{
+	struct cywfmWlRsnFields f;
+	size_t tail = capsOff + CYWFM_WL_CAPS_LEN;
+
+	if (cywfmWlRsnFields(given, givenLen, &f) != CYWFM_WL_OK ||
+	    f.akm != CYWFM_WL_AKM_SAE || f.capsOff != capsOff ||
+	    len != tail + CYWFM_WL_PMKID_LIST ||
+	    (givenLen != tail && givenLen != tail + CYWFM_WL_PMKID_CNT))
+		return (false);
+	/* Byte 1, the element length, differs by the list. */
+	if (memcmp(air + 2, given + 2, tail - 2) != 0)
+		return (false);
+	if (givenLen != tail && (given[tail] != 0 || given[tail + 1] != 0))
+		return (false);
+	return (air[tail] == 1 && air[tail + 1] == 0);
+}
+
 void
 cywfmWlReqIeCompare(const uint8_t *given, size_t givenLen,
     const uint8_t *req, size_t reqLen, bool cut, struct cywfmWlReqIeCmp *c)
@@ -127,6 +155,11 @@ cywfmWlReqIeCompare(const uint8_t *given, size_t givenLen,
 	c->airCaps = cywfmWlReqCaps(air, len, &airOff);
 	if (len == givenLen && memcmp(air, given, len) == 0) {
 		c->kind = CYWFM_WL_REQIE_SAME;
+		return;
+	}
+	if (airOff != 0 && cywfmWlReqIePmkidOnly(air, len, given, givenLen,
+	    airOff)) {
+		c->kind = CYWFM_WL_REQIE_SKIP;
 		return;
 	}
 	/* Both RSN with the field at one place, equal around it. */

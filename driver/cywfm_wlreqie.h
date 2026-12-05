@@ -82,7 +82,8 @@ enum cywfmWlReqIe {
 	CYWFM_WL_REQIE_OTHER,		/* other bytes, or the length, differ */
 	CYWFM_WL_REQIE_NONE,		/* no RSN or WPA element sent */
 	CYWFM_WL_REQIE_BAD,		/* the request elements do not parse */
-	CYWFM_WL_REQIE_SKIP		/* none given (open, WEP): not checked */
+	CYWFM_WL_REQIE_SKIP		/* not checked: none given (open, WEP),
+					   or AKM 8 with only a PMKID added */
 };
 
 struct cywfmWlReqIeCmp {

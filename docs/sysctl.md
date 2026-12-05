@@ -67,10 +67,11 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `leave_wait_ms` | 0 | wait after that `DISASSOC` before the next command, 0 to 2000 ms; diagnostic; *live* |
 | `join_wait_ms` | 0 | wait after a join's `UP` before the join is sent, 0 to 2000 ms; diagnostic; the join of the `join_ie_rejoin` rejoin waits at least 1000 ms, the larger of the two; no help for the first join on the Pi 4 (measured, 20 loads); *live* |
 | `join_ie_rejoin` | 1 | 1: a WPA or WPA2 association whose request carried another RSN or WPA element than `wpa_supplicant`'s is not reported; the station leaves, waits for the link down of the association left (at most 1000 ms) and 500 ms more, and sends the same join once more, at least 1000 ms after the join's `UP`; the second association is reported whatever its request holds, and no second rejoin comes before an association is reported; never for open or WEP; needs `assoc_info` 1; *live*; not measured on 15.1 with the default 1: the Zero 2 W and the Pi 4 as stations; 0 in `loader.conf` or with `sysctl` restores the earlier behaviour |
-| `join_seq_burst` | 0 | 1: a probe burst of 1 to 16 probe requests on the join's channel before the first join after a load, then the join; the sequence counter of the 43455 restarts at each load and the burst is meant to move it; read at load, writable later but the first join is used up by then; compiled and host-tested, never run on a board |
+| `join_seq_burst` | 0 | 1: a probe burst of 1 to 16 probe requests on the join's channel before the first join after a load, then the join; the sequence counter of the 43455 restarts at each load and the burst is meant to move it; read at load, writable later but the first join is used up by then; compiled and host-tested, never run on a board; design input: [join-seq-scan.md](join-seq-scan.md) |
 | `join_counters` | 0 | 1: log the firmware's frame counters that changed during each join; diagnostic; *live* |
 | `init_set` | 0 | diagnostic: a mask of settings other drivers send at start; read at load |
 | `mfp` | 0 | 1: offer 802.11w (management frame protection); read at load |
+| `sae` | 0 | 1: WPA3-SAE joins with external authentication, when the firmware has the route and `mfp` is 1; 0: refused; read at load; compiled for both buses; run with 1 on the Pi 5 and the Zero 2 W without a WPA3 network, the external authentication itself not run ([wpa3-sae.md](wpa3-sae.md)) |
 | `country` | empty | two-letter country code sent at load, before the channel list is read; wins over the firmware's own country in net80211's regdomain |
 | `link_ms` | 1000 | interval of the link statistics read in state `RUN` (0 off, at most 60000 ms); *live* |
 | `recover` | 0 | automatic restarts allowed per load after a fatal fault, 0 to 10; 0: none, the interface goes down with one log line; a `sysctl` write outside 0 to 10 is refused with `EINVAL`, a loader tunable outside it is read as 0; *live*; measured on the Zero 2 W and the Pi 4 |
@@ -192,6 +193,10 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
   Compiled on the Zero 2 W (FreeBSD 15.1). 0 passed a WPA2 regression there (4 of 4 cycles, no `mfp` sent).
 
   1 ran on the Zero 2 W and the Pi 4. The join line reads `mfp 1` with `ieee80211w=1` whatever the access point offers (part 1). The Pi 4 installed the IGTK in slot 4 or 5 against a 5 GHz network that offers 802.11w. A network that requires 802.11w was not tried ([net80211-design.md](net80211-design.md), section 9).
+
+- `sae`: 1 prepares the module for a `wpa_supplicant` with external SAE, which FreeBSD 15.1 does not have. It needs `mfp` 1 and a firmware whose `cap` answer lists `sae_ext` (the Pi 4 and Pi 5 chips; the Zero 2 W firmware has no route and logs one `no firmware route` line). With 0 a join with an SAE element is refused. The private interface is in `driver/cywfm_extauth.h` and [wpa3-sae.md](wpa3-sae.md).
+
+  Measured with 1 and no WPA3 network: the Pi 5 (43455, firmware 7.45.286) accepted `event_msgs_ext` for events 187 to 189 and reported `sae_cap` 1; the Zero 2 W (43436s) has no `sae_ext` and reported `sae_cap` 0. With 0 the behaviour is unchanged (20 of 20 load cycles on both boards). On the Pi 5 `sae_rx_dropped` rose to 1 in 3 of 20 cycles, each during a re-join on the WPA2 network ([wpa3-sae.md](wpa3-sae.md), section 10). The external authentication itself has not run.
 
 - `country`: net80211 then reports regdomain `DEBUG` and these letters, and the module claims no other country at attach. Without it the module claims the firmware's own country in net80211's regdomain, as `ath(4)` does, so `ifconfig wlan0 create` without `country` applies no FCC/US default and `ifconfig wlan0` shows the firmware's country and no FCC transmit power. `country_claim` (read-only) tells which: 0 none (the firmware's country is not readable), 1 from `country`, 2 from the firmware's country, 3 the firmware's code has no number in net80211 (nothing claimed; `ifconfig` sets its default at create). Read-only after load: use `ifconfig wlan0 country XX` with the interface down. Measured: load without tunables, `country_claim` 2 on the Pi 4 and the Pi 5 (regdomain from the firmware's US), 3 on the Zero 2 W ([hostap-net80211.md](hostap-net80211.md), section 1.2).
 
@@ -473,6 +478,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Monitor probe (run on the Zero 2 W) | `mon_status`, `mon_sets`, `mon_on`, `mon_rx.refused`, `mon_rx.not_bcdc`, `mon_rx.not_ours`, `mon_rx.bytes`, `mon_rx.unlogged` |
 | Monitor interface (run on the Zero 2 W, the Pi 4 and the Pi 5) | `mon.delivered`, `mon.mgmt`, `mon.ctrl`, `mon.data`, `mon.ext`, `mon.bytes`, `mon.len_max`, and the others listed in the notes |
 | Pi 5 power line (compiled, never run) | `pi5_wl_on_state` |
+| External SAE (compiled, authentication never run) | `sae_cap`, `sae_requests`, `sae_aborts`, `sae_rx`, `sae_rx_dropped`, `sae_tx`, `sae_tx_refused`, `sae_status`, `sae_status_skipped`, `sae_tx_status` |
 | Bluetooth coexistence | `btc_mode` |
 | Error recovery (run on the Zero 2 W and the Pi 5) | `fault`, `restarts` |
 
@@ -485,6 +491,8 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 - Chip: `cores` gives ID, name, revision, register and wrapper base per core. `erom` prints with `sysctl -x` in the form of the test fixture.
 
 - Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked. With `debug` 1 these times no longer include a console line per command. Measured with `debug` 1, before and after the console lines were left out: the Zero 2 W wrote the image in 35683 ms before and 237 ms after, and the Pi 4 took 273 ms; the same load ran from 75.0 s to 4.2 s on the Zero 2 W. With `debug` 0 the time did not change on the Zero 2 W (234 ms).
+
+- External SAE: `sae_cap` is 1 when external SAE is on for this load. `sae_requests` counts events 187 taken as the start of SAE and `sae_aborts` those taken as an abort. `sae_rx` counts authentication frames passed up and `sae_rx_dropped` SAE events and records dropped. `sae_tx` counts `mgmt_frame` writes and `sae_tx_refused` transmit requests refused before they reached the firmware. `sae_status` counts `auth_status` writes and `sae_status_skipped` those of a leave that were skipped because a command was still in flight. `sae_tx_status` counts events 189, the status of a `mgmt_frame`. All are 0 without `sae` 1 ([wpa3-sae.md](wpa3-sae.md)).
 
 - Poll and frames: `rx_glom` counts aggregated frames and dropped ones.
 

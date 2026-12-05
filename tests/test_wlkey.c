@@ -9,9 +9,9 @@
  * without a channel, the SET_SSID variant, security settings (open,
  * WPA, WPA2, static WEP with each authentication type), the RSN and WPA
  * element check, wpa_auth and mfp from the RSN element (AKM, 802.11w
- * bits, truncated elements, SAE refused), key entries (pairwise, group,
- * TKIP, WEP-40, WEP-104, IGTK, delete), the disassociation parameter and
- * the multicast list.  Every field is checked at its offset, every byte
+ * bits, truncated elements, SAE refused, AKM 8 allowed when asked), key
+ * entries (pairwise, group, TKIP, WEP-40, WEP-104, IGTK, delete), the
+ * disassociation parameter and the multicast list.  Every field is checked at its offset, every byte
  * outside the fields is zero.  WEP keys are made-up constants.
  */
 
@@ -267,34 +267,34 @@ testRsnSecurity(void)
 
 	/* WPA2-PSK without 802.11w: what every join sent before. */
 	len = rsnIe(ie, 2, 0);
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) == CYWFM_WL_OK);
 	CHECK(wpa == CYWFM_WL_WPA2_PSK && mfp == CYWFM_WL_MFP_NONE);
 	/* 802.11w capable, then required; PSK-SHA256. */
 	len = rsnIe(ie, 2, 0x0080);
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) == CYWFM_WL_OK);
 	CHECK(wpa == 0x80 && mfp == CYWFM_WL_MFP_CAPABLE);
 	len = rsnIe(ie, 6, 0x00c0);
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) == CYWFM_WL_OK);
 	CHECK(wpa == 0x8000 && mfp == CYWFM_WL_MFP_REQUIRED);
 	/* The SAE AKMs are refused. */
 	len = rsnIe(ie, 8, 0x00c0);
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) ==
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) ==
 	    CYWFM_WL_UNSUPPORTED);
 	ie[19] = 9;
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) ==
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) ==
 	    CYWFM_WL_UNSUPPORTED);
 	ie[19] = 24;
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) ==
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) ==
 	    CYWFM_WL_UNSUPPORTED);
 	ie[19] = 25;
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) ==
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) ==
 	    CYWFM_WL_UNSUPPORTED);
 	/* An AKM of another OUI is not SAE: WPA2 values, as before. */
 	len = rsnIe(ie, 8, 0);
 	ie[16] = 0x00;
 	ie[17] = 0x50;
 	ie[18] = 0xf2;
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) == CYWFM_WL_OK);
 	CHECK(wpa == 0x80 && mfp == 0);
 	/* Two pairwise ciphers, two AKMs: the first AKM counts. */
 	{
@@ -305,54 +305,99 @@ testRsnSecurity(void)
 			0x80, 0, 0, 0
 		};
 
-		CHECK(cywfmWlRsnSecurity(two, sizeof(two), &wpa, &mfp) ==
+		CHECK(cywfmWlRsnSecurity(two, sizeof(two), false, &wpa, &mfp) ==
 		    CYWFM_WL_OK);
 		CHECK(wpa == 0x8000 && mfp == CYWFM_WL_MFP_CAPABLE);
 	}
 	/* Fields left out at the end take their defaults. */
 	len = rsnIe(ie, 2, 0x00c0);
 	ie[1] = 18;		/* no capabilities */
-	CHECK(cywfmWlRsnSecurity(ie, 20, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, 20, false, &wpa, &mfp) == CYWFM_WL_OK);
 	CHECK(wpa == 0x80 && mfp == 0);
 	ie[1] = 12;		/* no AKM: 802.1X */
-	CHECK(cywfmWlRsnSecurity(ie, 14, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, 14, false, &wpa, &mfp) == CYWFM_WL_OK);
 	CHECK(wpa == 0x80 && mfp == 0);
 	ie[1] = 6;		/* no pairwise list */
-	CHECK(cywfmWlRsnSecurity(ie, 8, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, 8, false, &wpa, &mfp) == CYWFM_WL_OK);
 	ie[1] = 2;		/* version only */
-	CHECK(cywfmWlRsnSecurity(ie, 4, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(cywfmWlRsnSecurity(ie, 4, false, &wpa, &mfp) == CYWFM_WL_OK);
 	/* A field cut in the middle. */
 	ie[1] = 19;
-	CHECK(cywfmWlRsnSecurity(ie, 21, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 21, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[1] = 17;
-	CHECK(cywfmWlRsnSecurity(ie, 19, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 19, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[1] = 13;
-	CHECK(cywfmWlRsnSecurity(ie, 15, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 15, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[1] = 11;
-	CHECK(cywfmWlRsnSecurity(ie, 13, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 13, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[1] = 7;
-	CHECK(cywfmWlRsnSecurity(ie, 9, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 9, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[1] = 4;
-	CHECK(cywfmWlRsnSecurity(ie, 6, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 6, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[1] = 1;
-	CHECK(cywfmWlRsnSecurity(ie, 3, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 3, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	/* No AKM in a present AKM list; wrong version; other element. */
 	len = rsnIe(ie, 2, 0);
 	ie[14] = 0;
 	ie[1] = 14;
-	CHECK(cywfmWlRsnSecurity(ie, 16, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 16, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	len = rsnIe(ie, 2, 0);
 	ie[2] = 2;
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[2] = 1;
 	ie[0] = 221;
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	ie[0] = 48;
-	CHECK(cywfmWlRsnSecurity(ie, 1, &wpa, &mfp) == CYWFM_WL_BAD_IE);
-	CHECK(cywfmWlRsnSecurity(ie, len - 1, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, 1, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, len - 1, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
 	/* A pairwise count larger than the element. */
 	ie[8] = 9;
-	CHECK(cywfmWlRsnSecurity(ie, len, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) == CYWFM_WL_BAD_IE);
+}
+
+/* SAE allowed: AKM 8 gives wpa_auth 0x40000, the others stay refused. */
+static void
+testRsnSae(void)
+{
+	uint8_t ie[64];
+	uint32_t wpa = 99, mfp = 99;
+	size_t len;
+
+	_Static_assert(CYWFM_WL_WPA_SAE == 0x40000, "wpa_auth of SAE");
+	_Static_assert(CYWFM_WL_AUTH_SAE == 3, "authentication type of SAE");
+	len = rsnIe(ie, 8, 0x00c0);
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(wpa == CYWFM_WL_WPA_SAE && mfp == CYWFM_WL_MFP_REQUIRED);
+	len = rsnIe(ie, 8, 0x0080);
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(wpa == CYWFM_WL_WPA_SAE && mfp == CYWFM_WL_MFP_CAPABLE);
+	len = rsnIe(ie, 8, 0);
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(wpa == CYWFM_WL_WPA_SAE && mfp == CYWFM_WL_MFP_NONE);
+	/* FT over SAE, SAE-EXT-KEY and its FT variant stay refused. */
+	ie[19] = 9;
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) ==
+	    CYWFM_WL_UNSUPPORTED);
+	ie[19] = 24;
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) ==
+	    CYWFM_WL_UNSUPPORTED);
+	ie[19] = 25;
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) ==
+	    CYWFM_WL_UNSUPPORTED);
+	/* The other AKMs are as without it. */
+	len = rsnIe(ie, 2, 0x0080);
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(wpa == CYWFM_WL_WPA2_PSK && mfp == CYWFM_WL_MFP_CAPABLE);
+	len = rsnIe(ie, 6, 0x00c0);
+	CHECK(cywfmWlRsnSecurity(ie, len, true, &wpa, &mfp) == CYWFM_WL_OK);
+	CHECK(wpa == CYWFM_WL_WPA2_PSK_SHA256);
+	/* Not allowed: the refusal stays. */
+	len = rsnIe(ie, 8, 0x00c0);
+	CHECK(cywfmWlRsnSecurity(ie, len, false, &wpa, &mfp) ==
+	    CYWFM_WL_UNSUPPORTED);
+	/* A damaged element is damaged either way. */
+	CHECK(cywfmWlRsnSecurity(ie, len - 1, true, &wpa, &mfp) ==
+	    CYWFM_WL_BAD_IE);
 }
 
 /* the AKM, the capabilities and where they sit. */
@@ -562,6 +607,7 @@ main(void)
 	testSecurity();
 	testIe();
 	testRsnSecurity();
+	testRsnSae();
 	testRsnFields();
 	testKeys();
 	testWepKeys();

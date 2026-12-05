@@ -78,7 +78,10 @@
  * names the one AKM it chose.  PSK (00-0f-ac:2) keeps wpa_auth 0x80,
  * PSK-SHA256 (:6) takes 0x8000; the SAE AKMs (:8, :9, :24, :25) are
  * refused, because no wpa_supplicant of FreeBSD 15 can run SAE through
- * this driver (docs/net80211-design.md, section 9).  The "mfp" value
+ * this driver (docs/net80211-design.md, section 9), except AKM 8 when the
+ * caller allows SAE (external authentication, docs/wpa3-sae.md): wpa_auth
+ * 0x40000 and authentication type 3 (both from the Infineon Wi-Fi Host
+ * Driver headers, [U] until a chip takes them).  The "mfp" value
  * follows the RSN capabilities: MFPR 2 (required), MFPC 1 (capable),
  * else 0.  Fields the element leaves out take the defaults of
  * 802.11-2020 9.4.2.24: AKM 802.1X (:1), capabilities 0.  The walk
@@ -116,6 +119,8 @@
 #define	CYWFM_WL_WEP40_LEN	5	/* key bytes */
 #define	CYWFM_WL_WEP104_LEN	13
 #define	CYWFM_WL_WPA2_PSK_SHA256 0x8000
+#define	CYWFM_WL_WPA_SAE	0x40000	/* WPA3_AUTH_SAE_PSK [U] */
+#define	CYWFM_WL_AKM_SAE	8	/* RSN AKM type of SAE */
 
 /* Values of the "mfp" variable. */
 #define	CYWFM_WL_MFP_NONE	0
@@ -143,7 +148,8 @@ enum cywfmWlSec {
 enum cywfmWlAuth {
 	CYWFM_WL_AUTH_OPEN = 0,		/* open system */
 	CYWFM_WL_AUTH_SHARED = 1,	/* shared key, WEP only */
-	CYWFM_WL_AUTH_AUTO = 2		/* the firmware tries both */
+	CYWFM_WL_AUTH_AUTO = 2,		/* the firmware tries both */
+	CYWFM_WL_AUTH_SAE = 3		/* WL_AUTH_SAE [U], external SAE */
 };
 
 /* Fields of an RSN element (cywfmWlRsnFields()). */
@@ -184,7 +190,7 @@ enum cywfmWlResult cywfmWlIe(bool handshake, const uint8_t *ie, size_t len,
 enum cywfmWlResult cywfmWlRsnFields(const uint8_t *ie, size_t len,
 	    struct cywfmWlRsnFields *f);
 enum cywfmWlResult cywfmWlRsnSecurity(const uint8_t *ie, size_t len,
-	    uint32_t *wpaAuth, uint32_t *mfp);
+	    bool saeAllowed, uint32_t *wpaAuth, uint32_t *mfp);
 enum cywfmWlResult cywfmWlKey(uint8_t *buf, size_t bufSize, uint32_t index,
 	    enum cywfmWlAlgo algo, const uint8_t *key, size_t keyLen,
 	    const uint8_t *peer, bool primary, bool ap, size_t *outLen);

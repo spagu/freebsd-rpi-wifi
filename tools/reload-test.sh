@@ -39,6 +39,9 @@
 # (default off) restarts the board then, for a board that has a console
 # and an owner who accepts it; a Pi 5 must not be restarted by a script.
 #
+# With CYWFM_NET=1 the "counters:" line of a cycle also has the module's
+# sae_* counters when it has them (tools/sae-test.sh reads them).
+#
 # Every cycle also logs one "join-summary:" line: start, module version,
 # result of the first join, attempts, attempt and time of the first
 # success, from the syslog (tools/join-summary.sh; format in
@@ -328,7 +331,7 @@ netCycle() {
 	[ -z "$gw" ] || wait "$pingPid"
 	pingPid=
 	step "cycle $i: silent $silent; pings: $(grep 'packets transmitted' "$pings"); flood: $(grep 'packets transmitted' "$flood")"
-	step "cycle $i: counters: $(sysctl hw.cywfm | grep -E '\.(fc_mask|flow_stops|flow_starts|rx_packets|tx_packets|tx_queued|rx_errors|ctl_timeouts|mailbox|queue_full|scan_busy|scan_join_cancels): ' | sed 's/hw.cywfm.//' | tr '\n' ' ')"
+	step "cycle $i: counters: $(sysctl hw.cywfm | grep -E '\.(fc_mask|flow_stops|flow_starts|rx_packets|tx_packets|tx_queued|rx_errors|ctl_timeouts|mailbox|queue_full|scan_busy|scan_join_cancels|sae_[a-z_]+): ' | sed 's/hw.cywfm.//' | tr '\n' ' ')"
 	if [ -n "$tcpHost" ]; then
 		tcpRun tx ""
 		tcpRun rx -R

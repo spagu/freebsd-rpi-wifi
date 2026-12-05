@@ -47,6 +47,7 @@ SRCS+=	cywfm_wlchan.c cywfm_wide.c cywfm_widechan.c
 SRCS+=	cywfm_wldfs.c cywfm_apdfs.c cywfm_apdfsprep.c
 SRCS+=	cywfm_wlif.c cywfm_wlifmap.c cywfm_wlmvap.c cywfm_wlstate.c
 SRCS+=	cywfm_offload.c cywfm_offloadfw.c cywfm_wlofl.c
+SRCS+=	cywfm_sae.c cywfm_wlsae.c
 SRCS+=	bus_if.h device_if.h ofw_bus_if.h
 
 .if ${CYWFM_BUS} == "sdiob"

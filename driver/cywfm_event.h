@@ -108,6 +108,15 @@
 #define	CYWFM_E_ESCAN_RESULT	69
 #define	CYWFM_E_CSA_COMPLETE_IND 80	/* AP: the firmware switched channel */
 
+/*
+ * External SAE (docs/wpa3-sae.md, cywfm_wlsae.h): beyond the 144 bits of
+ * "event_msgs", enabled through "event_msgs_ext".  The numbers are the
+ * Infineon Wi-Fi Host Driver's [U]: the chip decides.
+ */
+#define	CYWFM_E_EXT_AUTH_REQ	187	/* start or abort of an authentication */
+#define	CYWFM_E_EXT_AUTH_FRAME	188	/* an Authentication frame received */
+#define	CYWFM_E_EXT_AUTH_TXSTAT	189	/* status of a "mgmt_frame" transmit */
+
 /* Event status values. */
 #define	CYWFM_E_STATUS_SUCCESS	0
 #define	CYWFM_E_STATUS_ABORT	4

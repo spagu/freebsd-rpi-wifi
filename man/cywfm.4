@@ -482,6 +482,38 @@ Value 1 ran in part on the Pi 4 and the Zero 2 W, against an access
 point that does not offer 802.11w; on the Pi 4 also against a 5 GHz network
 that offers it, with the group key in slot 4 or 5, also over a rekey.
 A network that requires protected management frames was not tried.
+.It Va sae
+External SAE for WPA3.
+Default 0.
+Needs
+.Va mfp
+1 and a firmware whose
+.Li cap
+answer lists
+.Li sae_ext ,
+which the Pi 4 and Pi 5 chips do.
+The Zero 2 W firmware has no route, and the module logs one
+.Dq no firmware route
+line.
+Value 1 prepares the module for a
+.Xr wpa_supplicant 8
+that runs SAE with the authentication frames passed through the driver.
+.Fx 15.1
+has no such
+.Xr wpa_supplicant 8 .
+The private interface is in
+.Pa driver/cywfm_extauth.h
+and
+.Pa docs/wpa3-sae.md .
+With 0 a join with an SAE element is refused.
+Value 1 ran on the Pi 5 and the Zero 2 W without a WPA3 network: the Pi 5
+(43455) accepted
+.Li event_msgs_ext
+for events 187 to 189 and reported
+.Va sae_cap
+1, the Zero 2 W (43436s) reported 0.
+The external authentication itself was not run.
+Value 0 behaved as before, 20 of 20 load cycles on each board.
 .It Va bus_hs
 High-speed bus, 50 MHz on the Zero 2 W and at most 41.67 MHz on the Pi 4.
 Default \-1: the board profile decides.
@@ -976,6 +1008,35 @@ Associations that
 .Va hw.cywfm.join_ie_rejoin
 1 left and joined again, at most one per join request.
 Each one is logged.
+.It Va hw.cywfm.sae_cap
+1 when external SAE is on for this load:
+.Va hw.cywfm.sae
+1, and the firmware lists
+.Li sae_ext
+and accepted the events.
+.It Va hw.cywfm.sae_requests
+Events 187 taken as the start of SAE.
+.It Va hw.cywfm.sae_aborts
+Events 187 taken as an abort.
+.It Va hw.cywfm.sae_rx
+Authentication frames passed up.
+.It Va hw.cywfm.sae_rx_dropped
+SAE events and records dropped.
+.It Va hw.cywfm.sae_tx
+Writes of
+.Li mgmt_frame .
+.It Va hw.cywfm.sae_tx_refused
+Transmit requests refused before they reached the firmware.
+.It Va hw.cywfm.sae_status
+Writes of
+.Li auth_status .
+.It Va hw.cywfm.sae_status_skipped
+Writes of
+.Li auth_status
+that a leave skipped because a command was still in flight.
+.It Va hw.cywfm.sae_tx_status
+Events 189, the status of a
+.Li mgmt_frame .
 .It Va hw.cywfm.join_seq_bursts
 Probe bursts of
 .Va hw.cywfm.join_seq_burst
@@ -1599,7 +1660,12 @@ CCMP in both elements joined 1 of 1.
 With TKIP in both, the earlier scans never listed the network;
 after the scan change it was listed 3 of 3 and not joined.
 .Pp
-There is no code for WPA3-SAE, P2P, scheduled scans, wake on
+WPA3-SAE is not usable with the base
+.Xr wpa_supplicant 8 :
+the driver side is behind
+.Va hw.cywfm.sae ,
+and the userland that would use it is missing.
+There is no code for P2P, scheduled scans, wake on
 wireless, aggregated transmit frames, or a card interrupt on kernels with
 .Li options MMCCAM .
 .Pp

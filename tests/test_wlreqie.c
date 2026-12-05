@@ -41,6 +41,11 @@ static const uint8_t rsnGiven[] = {
 	48, 20, 1, 0, 0x00, 0x0f, 0xac, 4, 1, 0, 0x00, 0x0f, 0xac, 4,
 	1, 0, 0x00, 0x0f, 0xac, 2, 0x00, 0x00
 };
+/* WPA3: SAE (AKM 8), CCMP, capabilities MFPC; no PMKID list. */
+static const uint8_t saeGiven[] = {
+	48, 20, 1, 0, 0x00, 0x0f, 0xac, 4, 1, 0, 0x00, 0x0f, 0xac, 4,
+	1, 0, 0x00, 0x0f, 0xac, 8, 0x80, 0x00
+};
 static const uint8_t wpaGiven[] = {
 	221, 22, 0x00, 0x50, 0xf2, 1, 1, 0, 0x00, 0x50, 0xf2, 2,
 	1, 0, 0x00, 0x50, 0xf2, 2, 1, 0, 0x00, 0x50, 0xf2, 2
@@ -358,6 +363,99 @@ testCompare(void)
 	CHECK(c.kind == CYWFM_WL_REQIE_BAD);
 }
 
+/* AKM 8: a PMKID in the request alone is no difference. */
+static void
+testSaePmkid(void)
+{
+	struct cywfmWlReqIeCmp c;
+	uint8_t req[160], el[64], g[64];
+	size_t len;
+
+	memcpy(el, saeGiven, sizeof(saeGiven));
+	el[1] = 20 + 18;
+	el[22] = 1;
+	el[23] = 0;
+	memset(el + 24, 0xab, 16);
+	/* Given with no count: skipped, the capabilities read. */
+	len = request(req, el, 40);
+	cywfmWlReqIeCompare(saeGiven, sizeof(saeGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_SKIP);
+	CHECK(c.airCaps == 0x0080 && c.givenCaps == 0x0080);
+	CHECK(!cywfmWlReqIeDiffers(c.kind));
+	/* Given with a count of 0: skipped too. */
+	memcpy(g, saeGiven, sizeof(saeGiven));
+	g[1] = 22;
+	g[22] = 0;
+	g[23] = 0;
+	cywfmWlReqIeCompare(g, 24, req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_SKIP);
+	/* Given with a count of 1: not the case. */
+	g[22] = 1;
+	cywfmWlReqIeCompare(g, 24, req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* Given with a second count byte set. */
+	g[22] = 0;
+	g[23] = 1;
+	cywfmWlReqIeCompare(g, 24, req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* The capabilities differ as well. */
+	el[20] = 0xc0;
+	len = request(req, el, 40);
+	cywfmWlReqIeCompare(saeGiven, sizeof(saeGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	el[20] = 0x80;
+	/* Two PMKIDs on air. */
+	el[1] = 20 + 34;
+	el[22] = 2;
+	len = request(req, el, 56);
+	cywfmWlReqIeCompare(saeGiven, sizeof(saeGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* A count of 0 on air with a list length. */
+	el[1] = 20 + 18;
+	el[22] = 0;
+	len = request(req, el, 40);
+	cywfmWlReqIeCompare(saeGiven, sizeof(saeGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* Another cipher on air. */
+	el[22] = 1;
+	el[13] = 2;
+	len = request(req, el, 40);
+	cywfmWlReqIeCompare(saeGiven, sizeof(saeGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	el[13] = 4;
+	/* PSK given: the PMKID is a difference (checked above too). */
+	memcpy(g, rsnGiven, sizeof(rsnGiven));
+	len = request(req, el, 40);
+	cywfmWlReqIeCompare(g, sizeof(rsnGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* Given not readable. */
+	g[2] = 2;
+	cywfmWlReqIeCompare(g, sizeof(saeGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* Given without the capabilities field. */
+	memcpy(g, saeGiven, 20);
+	g[1] = 18;
+	cywfmWlReqIeCompare(g, 20, req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* Given with a stray byte after the count of 0. */
+	memcpy(g, saeGiven, sizeof(saeGiven));
+	g[1] = 23;
+	g[22] = 0;
+	g[23] = 0;
+	g[24] = 0;
+	cywfmWlReqIeCompare(g, 25, req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* A count of 257 on air. */
+	el[22] = 1;
+	el[23] = 1;
+	len = request(req, el, 40);
+	cywfmWlReqIeCompare(saeGiven, sizeof(saeGiven), req, len, false, &c);
+	CHECK(c.kind == CYWFM_WL_REQIE_OTHER);
+	/* And no rejoin for the skipped kind. */
+	CHECK(cywfmWlRejoinWant(&(struct cywfmWlRejoin){ 0, false }, true,
+	    CYWFM_WL_SEC_WPA2, CYWFM_WL_REQIE_SKIP, 1) == CYWFM_WL_REJOIN_NO);
+}
+
 static void
 testNames(void)
 {
@@ -611,6 +709,7 @@ main(void)
 	testFind();
 	testMeasured();
 	testCompare();
+	testSaePmkid();
 	testNames();
 	testRejoinWant();
 	testRejoinLate();
