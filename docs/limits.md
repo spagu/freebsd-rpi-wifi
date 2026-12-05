@@ -4,7 +4,7 @@ What the module cannot do, what is not written and what has not passed on a boar
 
 ## Known limits
 
-- **WPA3-SAE:** FreeBSD has no SAE for this kind of driver ([net80211-design.md](net80211-design.md), section 9).
+- **WPA3-SAE:** the driver side is present behind `hw.cywfm.sae` (Pi 4 and Pi 5 chips); the userland that would use it, a `wpa_supplicant` with external SAE, is missing on FreeBSD 15.1, and the Zero 2 W firmware has no route ([wpa3-sae.md](wpa3-sae.md), [net80211-design.md](net80211-design.md), section 9).
 - **P2P (Wi-Fi Direct):** FreeBSD has no interface for it ([p2p.md](p2p.md)).
 - **Scheduled scans and wake on wireless:** not available on FreeBSD on these boards ([fw-offloads.md](fw-offloads.md)).
 - **Kernels with `options MMCCAM`:** the second bus layer does not start the firmware ([pi5.md](pi5.md)).

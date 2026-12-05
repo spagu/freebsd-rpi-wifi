@@ -448,7 +448,7 @@ After the status, the association and the 4-way handshake run as for WPA2-PSK, w
 
 **4. net80211 / ioctl plumbing.** The new numbers belong in `sys/net80211/ieee80211_ioctl.h`, so that `driver_bsd.c` can use them with any driver. In the kernel net80211 would only pass them: two requests down to a driver method (or to the driver's own ioctl handler) and two messages up, which the driver posts (as `ieee80211_notify_*` does for the existing messages). A capability bit that a driver sets when it offers external authentication (an `IEEE80211_C_*` or `IEEE80211_FEXT_*` flag, visible through `IEEE80211_IOC_DEVCAPS` (98); `IEEE80211_IOC_DRIVER_CAPS` (36) is gone, `ieee80211_ioctl.h` on `main` line 657 says "36 was IEEE80211_IOC_DRIVER_CAPS", and `driver_bsd.c` reads the capabilities with `IEEE80211_IOC_DEVCAPS`, `wpa_driver_bsd_get_capa()` 1572-1640 on `main`) lets `driver_bsd.c` decide item 2. A SoftMAC driver would not use any of it: there net80211 builds the Authentication frames, and SAE in net80211 itself is a separate and larger change. Prior art for the names and layout: `b1nc0d3x/bwfm-driver` defines `RTM_IEEE80211_EXTAUTH`, `RTM_IEEE80211_MGMT_RX`, `IEEE80211_IOC_MGMT_TX` and `IEEE80211_IOC_EXTAUTH_STATUS` in its own layer (section 9 table above); they are not in FreeBSD.
 
-**5. What the module would then do (Pi 4 and Pi 5 only; the Zero 2 W firmware has no route).** From the chip reads above and the Linux `brcmfmac/cyw` code; nothing of this is implemented:
+**5. What the module would then do (Pi 4 and Pi 5 only; the Zero 2 W firmware has no route).** From the chip reads above and the Linux `brcmfmac/cyw` code; implemented behind `hw.cywfm.sae` (default 0; [wpa3-sae.md](wpa3-sae.md)). It is compiled on three boards for both bus layers and run with `sae` 1 on the Pi 5 and the Zero 2 W without a WPA3 network. The Pi 5 (43455, 7.45.286) accepted `event_msgs_ext` for events 187 to 189 and reported `sae_cap` 1; the Zero 2 W (43436s) has no `sae_ext`, reported `sae_cap` 0 and logged one "no firmware route" line; with `sae` 0 the behaviour is unchanged (20 of 20 load cycles on both boards). The external authentication itself has not run:
 
 - set the capability bit of item 4 when `cap` lists `sae_ext`;
 - before a join with AKM 8: `extauth_enable` 1, `wpa_auth` `0x40000`, `mfp` 2 (the refusal "WPA3-SAE is not supported" in `cywfmWlRsnSecurity()` goes); `extsae_pwe` for hash-to-element is unsupported on 7.45.286, so hunting-and-pecking only, unless a later firmware answers it;
@@ -486,7 +486,7 @@ OpenBSD `bwfm(4)` sends `mfp` 0 on every join and has no SAE and no IGTK path (`
 - `driver/cywfm_keys.c`: `hw.cywfm.mfp`, BIP among the hardware ciphers, the ioctl wrapper and the IGTK queue entry.
 - `driver/cywfm_ctl.c`: `hw.cywfm.fw_get` reads up to 448 bytes and logs a text longer than the sysctl shows whole, so the `cap` answer (about 300 bytes) can be read from `dmesg`.
 
-Not implemented, because nothing on FreeBSD 15 could use it: the external SAE events, `mgmt_frame`, `auth_status`, `event_msgs_ext`, `extsae_pwe`.
+Behind `hw.cywfm.sae`: the external SAE events, `mgmt_frame`, `auth_status` and `event_msgs_ext` ([wpa3-sae.md](wpa3-sae.md)); no userland on FreeBSD 15.1 uses them. Not implemented: `extsae_pwe`, which 7.45.286 does not support.
 
 ### Kernel patch
 
