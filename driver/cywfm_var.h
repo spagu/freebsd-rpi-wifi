@@ -151,6 +151,7 @@ struct firmware;
 struct ieee80211com;
 struct ieee80211_node;
 struct ieee80211vap;
+struct ieee80211req;
 struct ifnet;
 struct taskqueue;
 struct cywfmTrapRec;
@@ -681,6 +682,7 @@ int	cywfmCtlCallIf(struct cywfmSoftc *sc, uint8_t ifIdx, uint32_t cmd,
 	    bool set, const uint8_t *data, size_t dataLen, size_t msgLen,
 	    uint8_t *out, size_t outSize, size_t *outLen, int32_t *status);
 bool	cywfmCtlReady(struct cywfmSoftc *sc);
+int	cywfmCtlTimeout(void);
 int	cywfmCtlCall(struct cywfmSoftc *sc, uint32_t cmd, bool set,
 	    const uint8_t *data, size_t dataLen, size_t msgLen, uint8_t *out,
 	    size_t outSize, size_t *outLen, int32_t *status);
@@ -764,6 +766,22 @@ void	cywfmCountryAttach(struct ieee80211com *ic);
 void	cywfmCountryDrain(void);
 int8_t	cywfmCountryRegPower(uint16_t freq);
 void	cywfmCountryDetach(struct cywfmSoftc *sc);
+bool	cywfmCountryWritten(void);
+
+/* cywfm_sae.c: external SAE (docs/wpa3-sae.md) */
+extern int	cywfmSae;		/* hw.cywfm.sae */
+bool	cywfmSaeAllowed(void);
+const char *cywfmSaeRefusal(void);
+void	cywfmSaeEventsInit(struct cywfmSoftc *sc);
+void	cywfmSaeArm(const uint8_t *ssid, size_t ssidLen,
+	    const uint8_t *bssid, unsigned chan);
+void	cywfmSaeEvent(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e,
+	    int slot);
+void	cywfmSaeLeave(struct cywfmSoftc *sc, if_t ifp);
+bool	cywfmSaeIoctl(struct ieee80211vap *vap, u_long cmd,
+	    struct ieee80211req *ireq, int slot, int *error);
+void	cywfmSaeReset(void);
+void	cywfmSaeStop(void);
 
 /* cywfm_scan.c */
 void	cywfmScanAttach(struct ieee80211com *ic);

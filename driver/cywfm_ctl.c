@@ -136,6 +136,14 @@ cywfmCtlAnswer(struct cywfmSoftc *sc, const uint8_t *buf, size_t len)
 	mtx_unlock(&sc->pollMtx);
 }
 
+/* hw.cywfm.ctl_timeout_ms limited to 1-10000. */
+int
+cywfmCtlTimeout(void)
+{
+
+	return (MIN(MAX(cywfmCtlTimeoutMs, 1), CYWFM_CTL_TIMEOUT_MAX));
+}
+
 /* Wait for the answer until the deadline.  sc->pollMtx held. */
 static int
 cywfmCtlWait(struct cywfmSoftc *sc)
@@ -143,7 +151,7 @@ cywfmCtlWait(struct cywfmSoftc *sc)
 	sbintime_t deadline, now;
 	int ms;
 
-	ms = MIN(MAX(cywfmCtlTimeoutMs, 1), CYWFM_CTL_TIMEOUT_MAX);
+	ms = cywfmCtlTimeout();
 	deadline = sbinuptime() + SBT_1MS * ms;
 	while (!sc->ctlDone && cywfmCtlOpen(sc)) {
 		now = sbinuptime();

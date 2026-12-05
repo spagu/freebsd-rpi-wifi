@@ -29,6 +29,12 @@
  * TKIP Michael failures: MIC_ERROR is in the station mask, so it
  * arrives in both roles, and goes to net80211 for the vap of its slot
  * (cywfm_mic.c).
+ *
+ * External SAE (docs/wpa3-sae.md): events 187 to 189 lie beyond the 144
+ * bits of "event_msgs".  Their entries are marked sae and stay out of that
+ * mask; cywfmSaeEventsInit(), called at the end of cywfmEventMask(), enables
+ * them through "event_msgs_ext" once per load, when hw.cywfm.sae is 1 and
+ * the firmware has the route.  The handler is cywfm_sae.c.
  */
 
 #include <sys/param.h>
@@ -65,13 +71,15 @@ static cywfmEvHandler cywfmEvAssoc, cywfmEvAp, cywfmEvScanResult,
 
 /*
  * Events the driver handles; ap: only in the mask while a BSS runs;
- * iface: only once a second interface was asked for.
+ * iface: only once a second interface was asked for; sae: beyond the bits
+ * of "event_msgs", enabled through "event_msgs_ext" (cywfm_sae.c).
  */
 static const struct {
 	uint32_t	type;
 	cywfmEvHandler	*handler;
 	bool		ap;
 	bool		iface;
+	bool		sae;
 } cywfmEvTable[] = {
 	{ CYWFM_E_LINK, cywfmEvAssoc },
 	{ CYWFM_E_SET_SSID, cywfmEvAssoc },
@@ -95,6 +103,9 @@ static const struct {
 	{ CYWFM_E_DFS_AP_RESUME, cywfmEvAp, true },
 	{ CYWFM_E_CSA_COMPLETE_IND, cywfmEvAp, true },	/* channel switch */
 	{ CYWFM_E_IF, cywfmEvIf, false, true },
+	{ CYWFM_E_EXT_AUTH_REQ, cywfmSaeEvent, false, false, true },
+	{ CYWFM_E_EXT_AUTH_FRAME, cywfmSaeEvent, false, false, true },
+	{ CYWFM_E_EXT_AUTH_TXSTAT, cywfmSaeEvent, false, false, true },
 };
 
 /* True when the vap is an access point; event task, no lock held. */
@@ -289,9 +300,9 @@ cywfmEventMask(struct cywfmSoftc *sc, bool ap)
 		before += bitcount32(mask[i]);
 	memset(mask, 0, sizeof(mask));
 	for (i = 0, on = 0; i < nitems(cywfmEvTable); i++)
-		if (!cywfmEvTable[i].ap && (!cywfmEvTable[i].iface ||
-		    sc->evIfOn) && cywfmEventMaskSet(mask, sizeof(mask),
-		    cywfmEvTable[i].type))
+		if (!cywfmEvTable[i].ap && !cywfmEvTable[i].sae &&
+		    (!cywfmEvTable[i].iface || sc->evIfOn) &&
+		    cywfmEventMaskSet(mask, sizeof(mask), cywfmEvTable[i].type))
 			on++;
 	if (ap) {
 		(void)cywfmEventMaskAp(mask, sizeof(mask));
@@ -304,5 +315,7 @@ cywfmEventMask(struct cywfmSoftc *sc, bool ap)
 	printf("cywfm: event mask: %zu events on (firmware had %u)%s%s\n",
 	    on, before, ap ? ", access point" : "",
 	    sc->evIfOn ? ", interface events" : "");
+	/* The events past the mask above, once per load (hw.cywfm.sae). */
+	cywfmSaeEventsInit(sc);
 	return (0);
 }

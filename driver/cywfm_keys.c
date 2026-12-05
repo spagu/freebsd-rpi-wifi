@@ -340,7 +340,11 @@ cywfmKeyApMlme(const struct ieee80211req *ireq)
  * first and refuses with ENXIO once the destroy has closed the gate, without
  * reading the vap; cywfmWlVapDelete() waits until cywfmWlIoExit(), the last
  * thing this function does, has run for every call in progress.  The drain
- * uses only the country task, and data is the ioctl's own copy.
+ * uses only the country task, and data is the ioctl's own copy.  The private
+ * requests of external SAE (SIOCG80211 and SIOCS80211 with i_type 0xcf00 to
+ * 0xcf03, cywfm_extauth.h) go to cywfmSaeIoctl() first, inside the gate, as
+ * the IGTK does below: they may sleep in a firmware command and take only
+ * cywfmSaeMtx, a leaf lock, with no driver lock held.
  */
 static int
 cywfmKeysIoctl(if_t ifp, u_long cmd, caddr_t data)
@@ -355,6 +359,10 @@ cywfmKeysIoctl(if_t ifp, u_long cmd, caddr_t data)
 		return (ENXIO);
 	vap = if_getsoftc(ifp);
 	hostap = vap->iv_opmode == IEEE80211_M_HOSTAP;
+	/* The private requests of external SAE (hw.cywfm.sae, cywfm_sae.c). */
+	if ((cmd == SIOCG80211 || cmd == SIOCS80211) &&
+	    cywfmSaeIoctl(vap, cmd, ireq, slot, &error))
+		goto out;
 	/* The IGTK of 802.11w: wpa_supplicant's, station vaps only. */
 	if (cmd == SIOCS80211 && cywfmMfp != 0 &&
 	    vap->iv_opmode == IEEE80211_M_STA && cywfmKeyIgtkRequest(vap,

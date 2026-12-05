@@ -53,6 +53,14 @@
  * the access point).  A WEP join without a transmit key is refused
  * before any command.  Not compiled and not run on a board.
  *
+ * External SAE (hw.cywfm.sae 1 with the capability on, cywfm_sae.c): a join
+ * whose RSN element names AKM 8 sends wpa_auth 0x40000 and authentication
+ * type 3, "extauth_enable" 1 before the element, and arms the state of
+ * cywfm_wlsae.c before its "join" command.  Leaving AUTH or any joined
+ * state first ends an external authentication still in progress
+ * (cywfmSaeLeave(), before the DISASSOC).  Any other SAE element is refused
+ * with the reason in the line.  Not compiled, not run on a board.
+ *
  * With hw.cywfm.join_ie_rejoin 1 (the default) a WPA or WPA2 association
  * whose request carried another element than wpa_supplicant's
  * (cywfmAssocReqCheck(), before RUN is asked for) is not reported: the
@@ -270,8 +278,8 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	struct cywfmWlSecSet sec;
 	struct cywfmWlMvJoinIn rin;
 	struct cywfmWlMvJoinOut rules;
-	bool full;
-	uint32_t rsnAuth, mfp = CYWFM_WL_MFP_NONE;
+	bool full, saeJoin = false;
+	uint32_t rsnAuth = 0, mfp = CYWFM_WL_MFP_NONE;
 	enum cywfmWlResult res;
 	sbintime_t since;
 	size_t i, len, ieLen = 0;
@@ -304,10 +312,15 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	 * out, so a WPA2 join sends what it sent before.
 	 */
 	if (r->sec == CYWFM_WL_SEC_WPA2 && r->ie[0] == IEEE80211_ELEMID_RSN) {
-		res = cywfmWlRsnSecurity(r->ie, ieLen, false, &rsnAuth, &mfp);
+		res = cywfmWlRsnSecurity(r->ie, ieLen, cywfmSaeAllowed(),
+		    &rsnAuth, &mfp);
 		if (res == CYWFM_WL_UNSUPPORTED) {
-			printf("cywfm: join: WPA3-SAE is not supported "
-			    "(docs/net80211-design.md, section 9)\n");
+			if (cywfmSae != 0)
+				printf("cywfm: join: WPA3-SAE is not supported "
+				    "(%s)\n", cywfmSaeRefusal());
+			else
+				printf("cywfm: join: WPA3-SAE is not supported "
+				    "(docs/net80211-design.md, section 9)\n");
 			return (EOPNOTSUPP);
 		}
 		if (res != CYWFM_WL_OK) {
@@ -317,8 +330,12 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 		}
 		if (cywfmMfp != 0)
 			sec.wpaAuth = rsnAuth;
+		/* External SAE: authentication type 3, the state armed below. */
+		saeJoin = rsnAuth == CYWFM_WL_WPA_SAE;
+		if (saeJoin)
+			sec.auth = CYWFM_WL_AUTH_SAE;
 	}
-	since = getsbinuptime() - cywfmJoinLast;
+	since =getsbinuptime() - cywfmJoinLast;
 	if (cywfmJoinLast != 0 && since < SBT_1S)
 		pause_sbt("cywfmj", SBT_1S - since, 0, 0);
 	cywfmJoinDiagBefore(sc);
@@ -349,6 +366,12 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	/* After wpa_auth and wsec, as OpenBSD bwfm(4) sends it. */
 	if (error == 0 && cywfmMfp != 0)
 		error = cywfmVarSetInt(sc, "mfp", mfp);
+	/*
+	 * External SAE: before "wpaie".  WPA2 joins have always run with the
+	 * value of 1 the variable has after a load; written 1, never 0.
+	 */
+	if (error == 0 && saeJoin)
+		error = cywfmVarSetInt(sc, "extauth_enable", 1);
 	/*
 	 * Every join: the element, or an empty one for an open or WEP
 	 * network, which clears the element of an earlier WPA join (run
@@ -393,6 +416,10 @@ cywfmAssocSend(struct cywfmSoftc *sc, const struct cywfmAssocReq *r)
 	cywfmJoinLast = getsbinuptime();
 	/* Events from here on may be this join's (cywfmWlRejoinLate()). */
 	atomic_add_rel_int(&cywfmJoinGen, 1);
+	/* The firmware may ask for the exchange at once: armed before. */
+	if (saeJoin)
+		cywfmSaeArm(r->join.ssid, r->join.ssidLen, r->join.bssid,
+		    r->join.chan);
 	(void)cywfmWlJoinParams(&r->join, params, sizeof(params), &len);
 	error = cywfmVarSet(sc, "join", params, len);
 	if (error != 0) {
@@ -565,8 +592,11 @@ cywfmAssocNewState(struct ieee80211vap *vap, int nstate)
 		cywfmAssocCopy(vap, &req);
 	IEEE80211_UNLOCK(ic);
 	leftAt = cywfmAssocNowMs();
-	if (leave)
+	if (leave) {
+		/* An external authentication ends first (cywfm_sae.c). */
+		cywfmSaeLeave(sc, vap->iv_ifp);
 		cywfmAssocLeave(sc, bssid);
+	}
 	if (rejoin) {
 		cywfmAssocEapolDrop(sc);
 		cywfmAssocRejoinWait(leftAt);

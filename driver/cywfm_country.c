@@ -53,6 +53,8 @@
 #include <sys/sysctl.h>
 #include <sys/taskqueue.h>
 
+#include <machine/atomic.h>
+
 #include <net/if.h>
 #include <net/if_var.h>
 #include <net/if_media.h>
@@ -91,6 +93,13 @@ static struct {
 	int8_t		dbm;
 } cywfmCountryPower[2 * CYWFM_WL_CHAN_MAX];
 static size_t	cywfmCountryNPower;
+/*
+ * A "country" write succeeded since the load: the guard of the "mgmt_frame"
+ * writes of external SAE (cywfm_sae.c; until one, a write of 12 bytes or
+ * more halted the firmware).  Written by the country task and the attach,
+ * read by the ioctl thread: an atomic word.
+ */
+static volatile u_int cywfmCountryDone;
 
 /* Log the country the firmware has now; cc is "" when not readable. */
 static void
@@ -125,6 +134,8 @@ cywfmCountrySend(struct cywfmSoftc *sc, const char *cc)
 	error = cywfmVarSet(sc, "country", buf, len);
 	if (error != 0)
 		printf("cywfm: country %.2s refused, errno %d\n", cc, error);
+	else
+		atomic_store_rel_int(&cywfmCountryDone, 1);
 	return (error);
 }
 
@@ -281,6 +292,14 @@ cywfmCountryDrain(void)
 	taskqueue_drain(taskqueue_thread, &cywfmCountryTask);
 }
 
+/* True when a "country" write succeeded since the load. */
+bool
+cywfmCountryWritten(void)
+{
+
+	return (atomic_load_acq_int(&cywfmCountryDone) != 0);
+}
+
 /* After ieee80211_ifdetach(). */
 void
 cywfmCountryDetach(struct cywfmSoftc *sc __unused)
@@ -290,4 +309,5 @@ cywfmCountryDetach(struct cywfmSoftc *sc __unused)
 	mtx_destroy(&cywfmCountryMtx);
 	cywfmCountryFrom = CYWFM_WL_CC_NONE;	/* mirror of the claim */
 	cywfmCountryFw[0] = '\0';
+	atomic_store_rel_int(&cywfmCountryDone, 0);
 }

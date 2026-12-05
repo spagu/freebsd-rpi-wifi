@@ -62,7 +62,17 @@
  * and an unbounded wait blocks every if_detach and vmove in the system
  * meanwhile.  It is never held with another driver lock, and its only sleep
  * is msleep() on itself.  The poll thread never takes it.  It lives as long
- * as the module image (MTX_SYSINIT), like cywfmLifeSx.
+ * as the module image (MTX_SYSINIT), like cywfmLifeSx.  cywfmSaeMtx
+ * (cywfm_sae.c) is a leaf lock too: it guards the state machine, the copy of
+ * the join, the record ring, the sequence number and the in-flight flag of
+ * external SAE (cywfm_wlsae.h).  It is never held with another driver lock
+ * and never across a firmware command, copyin(), copyout(), malloc() or
+ * rt_ieee80211msg(); its only sleep is msleep() on itself while the leave of
+ * a join waits for a command in flight.  The event task, the ioctl wrapper
+ * (inside the vap gate, with no driver lock held), net80211's task (the
+ * arming at a join and the leave), cywfmSaeReset() and cywfmSaeStop() take
+ * it; the poll thread never does.  It lives as long as the module image
+ * (MTX_SYSINIT), like cywfmWlIoMtx.
  * Above all of them, the sysctl handlers hold the
  * lifetime gate (cywfmLifeSx in cywfm.c) shared, so that these locks exist
  * while they use them; this thread never takes the gate.

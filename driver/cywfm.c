@@ -75,7 +75,7 @@
 #include "cywfm_start.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_VERSION		"0.22.13-t90"
+#define	CYWFM_VERSION		"0.22.14-t91"
 #define	CYWFM_STAGE_LEN		32
 
 MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");
@@ -327,6 +327,7 @@ cywfmStaticsReset(void)
 	cywfmGlomRxReset();
 	cywfmPollReset();
 	cywfmFrameReset();
+	cywfmSaeReset();
 }
 
 /*
@@ -448,6 +449,8 @@ cywfmStop(struct cywfmSoftc *sc)
 	cywfmMonStop(sc);
 	cywfmEvStop(sc);
 	cywfmWlDetach(sc);
+	/* No event and no request reaches the state now; no command. */
+	cywfmSaeStop();
 	cywfmPollStop(sc);
 	if (cywfmRequestStuck(sc)) {
 		error = EBUSY;
