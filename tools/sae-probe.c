@@ -395,10 +395,9 @@ static const uint8_t rsnIe[] = {
 static int
 startJoin(const char *ssid, const uint8_t *bssid)
 {
-	struct ieee80211req_getset_appie *ie;
+	struct ieee80211req ireq;
 	struct ieee80211req_mlme mlme;
 	uint16_t len;
-	size_t ieSize = sizeof(*ie) + sizeof(rsnIe);
 	int error;
 
 	error = setParam(IEEE80211_IOC_WPA, 2);
@@ -408,17 +407,19 @@ startJoin(const char *ssid, const uint8_t *bssid)
 		error = setParam(IEEE80211_IOC_AUTHMODE, IEEE80211_AUTH_WPA);
 	if (error != 0)
 		return (error);
-	ie = calloc(1, ieSize);
-	if (ie == NULL)
-		err(1, "calloc");
-	ie->app_frmtype = IEEE80211_APPIE_WPA;
-	ie->app_buflen = sizeof(rsnIe);
-	memcpy(ie->app_buf, rsnIe, sizeof(rsnIe));
-	len = (uint16_t)ieSize;
-	error = request(SIOCS80211, IEEE80211_IOC_APPIE, ie, &len);
-	free(ie);
-	if (error != 0)
-		return (error);
+	/*
+	 * IEEE80211_IOC_APPIE rides on a plain ieee80211req: the frame
+	 * type in i_val, the element in i_data, its length in i_len
+	 * (sys/net80211/ieee80211_ioctl.h, releng/15.1).
+	 */
+	memset(&ireq, 0, sizeof(ireq));
+	strlcpy(ireq.i_name, ifName, sizeof(ireq.i_name));
+	ireq.i_type = IEEE80211_IOC_APPIE;
+	ireq.i_val = IEEE80211_APPIE_WPA;
+	ireq.i_len = sizeof(rsnIe);
+	ireq.i_data = (void *)(uintptr_t)rsnIe;
+	if (ioctl(ctlSock, SIOCS80211, &ireq) < 0)
+		return (errno);
 	len = (uint16_t)strlen(ssid);
 	error = request(SIOCS80211, IEEE80211_IOC_SSID, (void *)(uintptr_t)ssid,
 	    &len);
