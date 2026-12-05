@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- **Release `0.22.14`: the module in `release/` is `0.22.14-t91`** (SHA-256 `8bb250d46c53d90ee34f08cb6ef88488a6354cc6904db3fb46d63cafce0c9118`, FreeBSD 15.1, `mmcbr`), built on the Pi 5. `hw.cywfm.sae` is 0 by default. [release/README.md](release/README.md).
 - **Request element check on an AKM 8 join** (`0.22.14-t91`). A difference only in the PMKID of the association request is no differing element, so `join_ie_rejoin` does not leave and join again during an external authentication.
 - **Description.** The GitHub description and the README tagline now say FullMAC.
 - **Scripts, no module change.** `tools/reload-test.sh` logs `scan_busy` and `scan_join_cancels` in the `counters:` line of every network cycle. `tools/first-join-delay.sh` refuses to start (exit 2, before any load) when the `CYWFM_WPA` file has no `ctrl_interface=` line: without it `wpa_cli` sees no state and every load logged `COMPLETED` and the address as "-". Host tests in `tests/test_reload_test.sh` and `tests/test_first_join_delay.sh`.
