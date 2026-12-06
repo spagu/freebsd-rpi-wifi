@@ -14,10 +14,12 @@ cywfmFcStallReset(struct cywfmFcStall *s)
 
 	s->sinceMs = 0;
 	s->rxMark = 0;
+	s->releaseMs = 0;
 	s->armed = false;
 	s->fired = false;
 	s->rejoined = false;
 	s->marked = false;
+	s->releasing = false;
 }
 
 /* Milliseconds the guard has been armed at nowMs; 0 when it is not. */
@@ -30,9 +32,20 @@ cywfmFcStallHeldMs(const struct cywfmFcStall *s, uint64_t nowMs)
 	return (nowMs - s->sinceMs);
 }
 
+/* Forget the re-join: the flow was released after it. */
+static void
+cywfmFcStallForget(struct cywfmFcStall *s)
+{
+
+	s->rejoined = false;
+	s->marked = false;
+	s->releasing = false;
+}
+
 /*
  * Re-join memory: take the mark when the port opens, clear it on a frame
- * or when the firmware released the data (the mask lost the data bit).
+ * or when the firmware released the data (the mask kept the data bit
+ * clear for CYWFM_FC_STALL_RELEASE_MS).
  */
 static void
 cywfmFcStallRx(struct cywfmFcStall *s, const struct cywfmFcStallIn *in)
@@ -45,11 +58,24 @@ cywfmFcStallRx(struct cywfmFcStall *s, const struct cywfmFcStallIn *in)
 			s->rxMark = in->rxPackets;
 			s->marked = true;
 		}
-	} else if ((in->fcMask & in->dataBit) == 0 ||
-	    in->rxPackets != s->rxMark) {
-		s->rejoined = false;
-		s->marked = false;
+		return;
 	}
+	if (in->rxPackets != s->rxMark) {
+		cywfmFcStallForget(s);
+		return;
+	}
+	if ((in->fcMask & in->dataBit) != 0) {
+		s->releasing = false;
+		return;
+	}
+	if (!s->releasing) {
+		s->releasing = true;
+		s->releaseMs = in->nowMs;
+		return;
+	}
+	if (in->nowMs >= s->releaseMs &&
+	    in->nowMs - s->releaseMs >= CYWFM_FC_STALL_RELEASE_MS)
+		cywfmFcStallForget(s);
 }
 
 /*
@@ -83,5 +109,6 @@ cywfmFcStallStep(struct cywfmFcStall *s, const struct cywfmFcStallIn *in)
 		return (CYWFM_FC_STALL_GIVE_UP);
 	s->rejoined = true;
 	s->marked = false;
+	s->releasing = false;
 	return (CYWFM_FC_STALL_REJOIN);
 }

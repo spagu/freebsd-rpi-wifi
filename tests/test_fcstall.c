@@ -305,7 +305,7 @@ testOffAndFirst(void)
 	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
 }
 
-/* 10: a released mask while marked ends the memory, with no frame in. */
+/* 10: a mask released for the release time ends the memory, no frame in. */
 static void
 testMaskReleased(void)
 {
@@ -319,7 +319,13 @@ testMaskReleased(void)
 	in.fcMask = 0;			/* released; same rx_packets */
 	in.nowMs = 21000;
 	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
-	CHECK(!s.marked && !s.rejoined);
+	CHECK(s.marked && s.rejoined && s.releasing && s.releaseMs == 21000);
+	in.nowMs = 21000 + CYWFM_FC_STALL_RELEASE_MS - 1;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.marked && s.rejoined);
+	in.nowMs = 21000 + CYWFM_FC_STALL_RELEASE_MS;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(!s.marked && !s.rejoined && !s.releasing);
 	/* A later hold is a first stall again: REJOIN, not GIVE_UP. */
 	in = stalledOpen(30000, 5);
 	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
@@ -330,7 +336,73 @@ testMaskReleased(void)
 	in = stalled(20000);
 	in.fcMask = 0;
 	(void)cywfmFcStallStep(&s, &in);
-	CHECK(s.rejoined && !s.marked);
+	CHECK(s.rejoined && !s.marked && !s.releasing);
+}
+
+/*
+ * 11: a mask that lets go for one round and holds again keeps the
+ * memory: the next firing gives up, not one more re-join.
+ */
+static void
+testFlicker(void)
+{
+	struct cywfmFcStall s;
+	struct cywfmFcStallIn in;
+
+	fireAndRejoin(&s);
+	in = stalledOpen(20000, 5);
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.marked);
+	in.fcMask = 0;			/* one round released */
+	in.nowMs = 20010;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.releasing);
+	in.fcMask = 0xff;		/* held again */
+	in.nowMs = 20020;
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
+	CHECK(s.rejoined && s.marked && !s.releasing);
+	/* The bit clear again later times the release from the new round. */
+	in.fcMask = 0;
+	in.nowMs = 20030;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.releasing && s.releaseMs == 20030);
+	in.fcMask = 0xff;
+	in.nowMs = 20040;
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
+	in.nowMs = 20040 + 9999;
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_NONE);
+	in.nowMs = 20040 + 10000;
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_GIVE_UP);
+	/* A frame while releasing still ends the memory at once. */
+	fireAndRejoin(&s);
+	in = stalledOpen(20000, 5);
+	(void)cywfmFcStallStep(&s, &in);
+	in.fcMask = 0;
+	in.nowMs = 20010;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.releasing);
+	in.rxPackets = 6;
+	in.nowMs = 20020;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(!s.rejoined && !s.marked && !s.releasing);
+	/* An uptime before releaseMs releases nothing. */
+	fireAndRejoin(&s);
+	in = stalledOpen(20000, 5);
+	(void)cywfmFcStallStep(&s, &in);
+	in.fcMask = 0;
+	in.nowMs = 20010;
+	(void)cywfmFcStallStep(&s, &in);
+	in.nowMs = 20000;
+	(void)cywfmFcStallStep(&s, &in);
+	CHECK(s.rejoined && s.releasing);
+	/* The re-join clears a release in progress. */
+	s.releasing = true;
+	s.rejoined = false;
+	in = stalled(30000);
+	(void)cywfmFcStallStep(&s, &in);
+	in.nowMs = 40000;
+	CHECK(cywfmFcStallStep(&s, &in) == CYWFM_FC_STALL_REJOIN);
+	CHECK(!s.releasing);
 }
 
 int
@@ -348,6 +420,7 @@ main(void)
 	testMarkOnce();
 	testOffAndFirst();
 	testMaskReleased();
+	testFlicker();
 	if (failures != 0) {
 		printf("test_fcstall: %d failure(s)\n", failures);
 		return (1);

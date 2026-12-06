@@ -41,9 +41,14 @@
  *     the first round with staRun and portOpen takes rxMark (rx_packets)
  *     and sets marked.  While marked, a round with rxPackets other than
  *     rxMark clears rejoined and marked: a frame came in, so the re-join
- *     released the flow.  So does a marked round with the data bit clear
- *     in the mask: the firmware released the data, whether or not a
- *     frame came in (a tx-only flow).  Frames that came in before the
+ *     released the flow.  So does a data bit that stays clear in the mask
+ *     for CYWFM_FC_STALL_RELEASE_MS while marked: the firmware released
+ *     the data, whether or not a frame came in (a tx-only flow).  The
+ *     release is timed from the first marked round with the bit clear
+ *     (releasing, releaseMs) and starts again when the bit comes back, so
+ *     a mask that lets go for a round or two and holds again keeps the
+ *     memory and the next firing gives up instead of re-joining once more
+ *     every boundMs without end.  Frames that came in before the
  *     port opened (the join's own EAPOL) are not counted, since the mark
  *     is taken at the opening.
  *   - When the hold ends only armed, fired and sinceMs are cleared: the
@@ -65,6 +70,7 @@
 #endif
 
 #define	CYWFM_FC_STALL_MS	10000	/* default of hw.cywfm.fc_stall_ms */
+#define	CYWFM_FC_STALL_RELEASE_MS 1000	/* data bit clear this long: released */
 
 /* What one round of the guard answers. */
 enum cywfmFcStallAct {
@@ -77,10 +83,12 @@ enum cywfmFcStallAct {
 struct cywfmFcStall {
 	uint64_t	sinceMs;	/* uptime when it was armed */
 	uint64_t	rxMark;		/* rx_packets when the port opened */
+	uint64_t	releaseMs;	/* uptime when the data bit went clear */
 	bool		armed;
 	bool		fired;		/* fired since it was armed */
 	bool		rejoined;	/* re-joined; no frame received since */
 	bool		marked;		/* rxMark taken: the port opened */
+	bool		releasing;	/* marked, data bit clear since releaseMs */
 };
 
 /* What the poll thread saw in one round. */

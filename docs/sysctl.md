@@ -56,7 +56,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `irq_fix` | 1 | filter the interrupt status that the stock `sdhci_bcm` driver passes to the generic handler |
 | `poll_ms` | 10 | poll thread interval, 1 to 1000 ms; *live* |
 | `poll_tx_ms` | 1 | interval while packets wait for a transmit credit, 0 to 1000 ms; *live* |
-| `fc_stall_ms` | 10000 | flow control stall guard, 0 off, 1 to 2147483647 ms; a stall that outlives the guard's own re-join, with no data frame received since the port opened, is reported as fault `stall`; *live* |
+| `fc_stall_ms` | 10000 | flow control stall guard, 0 off, 1 to 2147483647 ms; a stall that outlives the guard's own re-join, with no data frame received since the port opened and no release of the data lasting 1000 ms, is reported as fault `stall`; *live* |
 | `ctl_timeout_ms` | 1000 | wait for a firmware command's answer, 1 to 10000 ms; *live* |
 | `ev_dump` | 0 | dump the next N event frames in hex (up to 1024 bytes each); counts down; *live* |
 | `assoc_info` | 1 | read `assoc_info` and the association elements after an association |

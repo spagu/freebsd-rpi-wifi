@@ -295,7 +295,8 @@ this long, in ms, the station leaves the network and
 .Xr wpa_supplicant 8
 joins again.
 A stall that outlives the guard's own re-join, with no data frame received
-since the port opened, is not joined again: it is reported as fault
+since the port opened and no release of the data by the firmware lasting
+1000 ms, is not joined again: it is reported as fault
 .Li stall
 (see
 .Va hw.cywfm.fault ) .
