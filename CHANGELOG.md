@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Which SAE event was dropped** (`0.22.15-t92`). Read-only counters `hw.cywfm.sae_req_dropped` and `sae_frame_dropped` split `sae_rx_dropped` into events 187 and 188. With `hw.cywfm.debug` 1 each dropped event logs one line with its kind (request start or abort, or frame), the interface slot, the state it met, the reason, and its status, reason, authentication type, flags and data length, without addresses. This is for the events the Pi 5 firmware sent on a WPA2 network. Host-tested (`tests/test_wlsae.c`, 100% of `driver/cywfm_wlsae.c`); compiled for `mmcbr` and `sdiob` on the Pi 4, `-Werror`, 0 warnings; not run on a board. [docs/wpa3-sae.md](docs/wpa3-sae.md), section 10.
+
 ### Changed
 - **Release `0.22.14`: the module in `release/` is `0.22.14-t91`** (SHA-256 `8bb250d46c53d90ee34f08cb6ef88488a6354cc6904db3fb46d63cafce0c9118`, FreeBSD 15.1, `mmcbr`), built on the Pi 5. `hw.cywfm.sae` is 0 by default. [release/README.md](release/README.md).
 - **Request element check on an AKM 8 join** (`0.22.14-t91`). A difference only in the PMKID of the association request is no differing element, so `join_ie_rejoin` does not leave and join again during an external authentication.

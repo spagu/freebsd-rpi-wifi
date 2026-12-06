@@ -478,7 +478,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Monitor probe (run on the Zero 2 W) | `mon_status`, `mon_sets`, `mon_on`, `mon_rx.refused`, `mon_rx.not_bcdc`, `mon_rx.not_ours`, `mon_rx.bytes`, `mon_rx.unlogged` |
 | Monitor interface (run on the Zero 2 W, the Pi 4 and the Pi 5) | `mon.delivered`, `mon.mgmt`, `mon.ctrl`, `mon.data`, `mon.ext`, `mon.bytes`, `mon.len_max`, and the others listed in the notes |
 | Pi 5 power line (compiled, never run) | `pi5_wl_on_state` |
-| External SAE (compiled, authentication never run) | `sae_cap`, `sae_requests`, `sae_aborts`, `sae_rx`, `sae_rx_dropped`, `sae_tx`, `sae_tx_refused`, `sae_status`, `sae_status_skipped`, `sae_tx_status` |
+| External SAE (compiled, authentication never run) | `sae_cap`, `sae_requests`, `sae_aborts`, `sae_rx`, `sae_rx_dropped`, `sae_req_dropped`, `sae_frame_dropped`, `sae_tx`, `sae_tx_refused`, `sae_status`, `sae_status_skipped`, `sae_tx_status` |
 | Bluetooth coexistence | `btc_mode` |
 | Error recovery (run on the Zero 2 W and the Pi 5) | `fault`, `restarts` |
 
@@ -492,7 +492,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Firmware: `board` is the first `compatible` string of the device tree root. `verify_ms` is 0 when not checked. With `debug` 1 these times no longer include a console line per command. Measured with `debug` 1, before and after the console lines were left out: the Zero 2 W wrote the image in 35683 ms before and 237 ms after, and the Pi 4 took 273 ms; the same load ran from 75.0 s to 4.2 s on the Zero 2 W. With `debug` 0 the time did not change on the Zero 2 W (234 ms).
 
-- External SAE: `sae_cap` is 1 when external SAE is on for this load. `sae_requests` counts events 187 taken as the start of SAE and `sae_aborts` those taken as an abort. `sae_rx` counts authentication frames passed up and `sae_rx_dropped` SAE events and records dropped. `sae_tx` counts `mgmt_frame` writes and `sae_tx_refused` transmit requests refused before they reached the firmware. `sae_status` counts `auth_status` writes and `sae_status_skipped` those of a leave that were skipped because a command was still in flight. `sae_tx_status` counts events 189, the status of a `mgmt_frame`. All are 0 without `sae` 1 ([wpa3-sae.md](wpa3-sae.md)).
+- External SAE: `sae_cap` is 1 when external SAE is on for this load. `sae_requests` counts events 187 taken as the start of SAE and `sae_aborts` those taken as an abort. `sae_rx` counts authentication frames passed up and `sae_rx_dropped` SAE events and records dropped; `sae_req_dropped` and `sae_frame_dropped` are the part of it that was event 187 and event 188. With `debug` 1 each dropped event logs its kind, the state it met and its status fields (compiled, not run on a board). `sae_tx` counts `mgmt_frame` writes and `sae_tx_refused` transmit requests refused before they reached the firmware. `sae_status` counts `auth_status` writes and `sae_status_skipped` those of a leave that were skipped because a command was still in flight. `sae_tx_status` counts events 189, the status of a `mgmt_frame`. All are 0 without `sae` 1 ([wpa3-sae.md](wpa3-sae.md)).
 
 - Poll and frames: `rx_glom` counts aggregated frames and dropped ones.
 

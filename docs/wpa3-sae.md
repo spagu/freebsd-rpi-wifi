@@ -171,7 +171,8 @@ No com or vap method is added or replaced. The vap stays in AUTH during the exte
 | `hw.cywfm.sae` | loader tunable, read at load, default 0 | 1: offer external SAE when the firmware has the route and `mfp` is 1 |
 | `hw.cywfm.sae_cap` | read-only | 1 when the capability is on for this load |
 | `sae_requests`, `sae_aborts` | read-only | events 187 taken as start, as abort |
-| `sae_rx`, `sae_rx_dropped` | read-only | Authentication frames passed up, dropped |
+| `sae_rx`, `sae_rx_dropped` | read-only | Authentication frames passed up, events and records dropped |
+| `sae_req_dropped`, `sae_frame_dropped` | read-only | the part of `sae_rx_dropped` that was event 187, event 188 |
 | `sae_tx`, `sae_tx_refused` | read-only | `mgmt_frame` writes, `TX` requests refused before the firmware |
 | `sae_status`, `sae_status_skipped`, `sae_tx_status` | read-only | `auth_status` writes, writes of a leave skipped because a command was still in flight, events 189 |
 
@@ -188,6 +189,7 @@ Pure functions without kernel headers, host test `tests/test_wlsae.c`, at least 
 - `mgmt_frame`: every refusal of the `TX` check, the header fields at their offsets, the body copied without the 802.11 header.
 - `auth_status`: success and fail flags, with and without PMKID, the SSID length clamp, exactly 60 bytes.
 - state machine: `IDLE`, `ARMED`, `ACTIVE`, `LEAVING`, `DONE` against every event, a new generation on a repeated start, a BSSID mismatch on `STATUS`, the in-flight flag.
+- drops: every refusal counted in `sae_rx_dropped` and in the counter of its event (187 or 188), the drop of an event from another interface, the state names of the debug line.
 - ring: push, pop, full (drop counted), oldest first, `EMSGSIZE` with the record kept, wrap-around.
 - ABI header: size and offsets of every structure in `cywfm_extauth.h`.
 
@@ -205,6 +207,14 @@ Pure functions without kernel headers, host test `tests/test_wlsae.c`, at least 
 
 ## 10. Open observation: an SAE event on a WPA2 network
 
-Measured on the Pi 5 (module `0.22.14-t91`, step B2 with `sae=1` and `mfp=1`, 20 cycles on a WPA2-PSK network, [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91)). In 3 of the 20 cycles `sae_rx_dropped` rose to 1. Each time the board was joining again after a flow control stall. The firmware sent event 187 or 188 although no external authentication was running, and the module dropped the event and counted it, as section 9 says (read in source). Which of the two events it was is not known, because the counter does not separate them, and neither is why the firmware sent one on a WPA2 network. The WPA2 joins still completed. The same run had one cycle without kernel log lines, with address and ping fine; the reason is not known.
+Measured on the Pi 5 (module `0.22.14-t91`, step B2 with `sae=1` and `mfp=1`, 20 cycles on a WPA2-PSK network, [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91)). In 3 of the 20 cycles `sae_rx_dropped` rose to 1. Each time the board was joining again after a flow control stall. The firmware sent event 187 or 188 although no external authentication was running, and the module dropped the event and counted it, as section 9 says (read in source). Which of the two events it was is not known, because that module's counter did not separate them, and neither is why the firmware sent one on a WPA2 network. The WPA2 joins still completed. The same run had one cycle without kernel log lines, with address and ping fine; the reason is not known.
 
-What it settles: an event outside an exchange does occur on the Pi 5's firmware, so the refusal in the state machine is reached on a board. What it leaves open: whether the same events arrive on the Pi 4, and what they carry. Step B3 with `hw.cywfm.ev_dump` on a WPA3 network shows the event number and data.
+What it settles: an event outside an exchange does occur on the Pi 5's firmware, so the refusal in the state machine is reached on a board. What it leaves open: whether the same events arrive on the Pi 4, and what they carry.
+
+From `0.22.15-t92` the module tells the two apart (compiled for `mmcbr` and `sdiob` on the Pi 4, not run). `sae_req_dropped` and `sae_frame_dropped` split `sae_rx_dropped` by event, and with `hw.cywfm.debug` 1 every dropped event 187 or 188 logs one line:
+
+```
+cywfm: sae: event <187|188> (<kind>) dropped on interface <slot> in state <state>: <reason>; status <n> reason <n> auth <n> flags 0x<n> len <n>
+```
+
+The line names the kind (`request start`, `request abort` or `frame`), the interface slot, the state the event met, the reason, and the event's status, reason, authentication type, flags and data length. It carries no address. The module writes `extauth_enable` only as 1, before an AKM 8 join; on a WPA2 join the firmware keeps the value it has after a load (*source*: `driver/cywfm_assoc.c`, the comment before that write; the value itself was not read on the chip). Whether a WPA2 join should write 0 waits on a B2 run with these lines. Step B3 with `hw.cywfm.ev_dump` on a WPA3 network shows the event data.

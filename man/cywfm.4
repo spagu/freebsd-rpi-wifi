@@ -1022,6 +1022,18 @@ Events 187 taken as an abort.
 Authentication frames passed up.
 .It Va hw.cywfm.sae_rx_dropped
 SAE events and records dropped.
+.It Va hw.cywfm.sae_req_dropped
+The part of
+.Va sae_rx_dropped
+that was event 187.
+.It Va hw.cywfm.sae_frame_dropped
+The part of
+.Va sae_rx_dropped
+that was event 188.
+With
+.Va hw.cywfm.debug
+set to 1, each dropped event 187 or 188 logs its kind, the state it
+met and its status fields.
 .It Va hw.cywfm.sae_tx
 Writes of
 .Li mgmt_frame .
