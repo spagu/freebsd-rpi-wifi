@@ -41,8 +41,8 @@
  * a command after that keeps the module loaded (EBUSY).  A thread
  * inside the firmware file read gets CYWFM_SDIOB_DETACH_FILES_MS from
  * the start of the detach: a kldunload runs the detach with the
- * kernel linker lock held (kern/kern_linker.c, 15.0: asserted at line
- * 695, held through module_unload() at 746), and firmware(9) needs that
+ * kernel linker lock held (kern/kern_linker.c, 15.1: asserted at line
+ * 695, held through module_unload() at 748), and firmware(9) needs that
  * lock to look for a file it has not registered yet
  * (kern/subr_firmware.c line 354), so that read cannot end before the
  * detach gives up.  Outside a kldunload (devctl detach) the read ends

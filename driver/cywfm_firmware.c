@@ -11,14 +11,17 @@
  * from /boot/firmware and packs the NVRAM text into the form the chip
  * takes (cywfm_fw.c).  Nothing here touches the chip.
  *
- * firmware(9) in FreeBSD 15.0 keeps a file read from /boot/firmware in
- * its table after the last firmware_put(), until reboot: a file changed
- * on disk is seen only after a reboot, and a reload of the module does
- * not read it again.
+ * firmware(9) in FreeBSD 15.1 keeps a file read from /boot/firmware in
+ * its table after the last firmware_put(): the put queues the unload
+ * task only for an image that came from a module (kern/subr_firmware.c
+ * 468-469), so the entry goes only when some other image's put runs
+ * that task (lines 528-533).  A file changed on disk is in practice
+ * seen only after a reboot, and a reload of the module does not read
+ * it again.
  *
  * A name not yet in that table, and so every missing board-specific
  * name at each bring-up, goes to the firmware taskqueue, which takes the
- * kernel linker lock (kern/subr_firmware.c loadimage(), 15.0 lines
+ * kernel linker lock (kern/subr_firmware.c loadimage(), 15.1 lines
  * 347-359: linker_reference_module() before the file read) while the
  * caller sleeps without a limit (line 422).  A kldunload holds that lock
  * through the module's unload event, so the sdiob detach does not wait

@@ -21,8 +21,8 @@
  * and clock go down as MMC_BT and MMC_CLK.  Under MMCCAM the host
  * control high-speed bit follows the timing, not the clock
  * (sdhci.c:2852-2856), and the clock is rounded to the divider
- * (sdhci.c:2774-2777).  Compiled on the Pi 5 against 15.0
- * GENERIC-MMCCAM, not run.
+ * (sdhci.c:2778-2779); lines of 15.1.  Compiled on the Pi 5 for a 15.1
+ * kernel with options MMCCAM, not run.
  */
 
 #include <sys/param.h>

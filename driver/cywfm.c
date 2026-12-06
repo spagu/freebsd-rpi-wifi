@@ -75,7 +75,7 @@
 #include "cywfm_start.h"
 #include "cywfm_var.h"
 
-#define	CYWFM_VERSION		"0.22.15-t92"
+#define	CYWFM_VERSION		"0.22.16-t93"
 #define	CYWFM_STAGE_LEN		32
 
 MALLOC_DEFINE(M_CYWFM, "cywfm", "cywfm driver buffers");
@@ -478,7 +478,11 @@ cywfmStop(struct cywfmSoftc *sc)
 
 MODULE_VERSION(cywfm, 1);
 MODULE_DEPEND(cywfm, wlan, 1, 1, 1);
-/* net80211 of 15.0 does not load cipher modules on demand. */
+/*
+ * net80211 of 15.1 does not load cipher modules on demand:
+ * ieee80211_load_module() only prints a line
+ * (net80211/ieee80211_freebsd.c:1084-1088).
+ */
 MODULE_DEPEND(cywfm, wlan_ccmp, 1, 1, 1);
 MODULE_DEPEND(cywfm, wlan_tkip, 1, 1, 1);
 MODULE_DEPEND(cywfm, wlan_wep, 1, 1, 1);	/* static WEP keys */
