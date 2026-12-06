@@ -8,24 +8,23 @@ Disclosure: the analysis and this text were prepared with an AI assistant. FreeB
 
 The claim in [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) **holds, with one narrowing**: the loader tunable alone never makes `ucom` active, but a write to `kern.console` from userland (`conscontrol add ucom`) does, because `cnadd()` does not look at the probe priority (`kern_cons.c:230-258`). The decisive lines: `ucom_cnprobe()` tests `ucom_cons_unit != -1` (`usb_serial.c:1653`) from `cninit()`, which runs inside `initarm()`/`hammer_time()`, while the `CTLFLAG_RWTUN` value is copied from the kernel environment only in `sysctl_register_all()`, a `SYSINIT` at `SI_SUB_KMEM` (`kern_sysctl.c:988` on 15.x, `:989` on `main`), that is in `mi_startup()`, after `initarm()`/`hammer_time()` have returned.
 
-| Tree | Commit | Date |
-| --- | --- | --- |
-| `releng/15.0` | `2b7df8c16dc7` | 2026-09-28 |
-| `releng/15.1` | `bb03631fe3b7` | 2026-11-16 |
-| `main` | `47372db703f5` | 2026-11-29 |
+| Tree | Commit |
+| --- | --- |
+| `releng/15.1` | `3eb35a58c77` |
+| `main` | `47372db703f5` |
 
-All read from `git.freebsd.org/src.git`. `sys/dev/usb/serial/usb_serial.c` differs between 15.1 and `main` only in the SYSINIT order change `413346fddb5` (2026-08-10); every line quoted below has the same number in all three trees. `share/man/man4/ucom.4` is the same in 15.0 and 15.1; on `main` it gained a SYNOPSIS list of tunables, still without the `cons_*` ones. Paths are relative to `sys/` unless they start with `share/`.
+All read from the FreeBSD src repository. `sys/dev/usb/serial/usb_serial.c` differs between 15.1 and `main` only in the SYSINIT order change `413346fddb5` (2026-08-10); every line quoted below has the same number in both trees. On `main`, `share/man/man4/ucom.4` gained a SYNOPSIS list of tunables, still without the `cons_*` ones. Paths are relative to `sys/` unless they start with `share/`.
 
-Call order, by tree (line numbers 15.0 / 15.1 / `main`):
+Call order, by tree (line numbers 15.1 / `main`):
 
 | Step | arm64 `arm64/arm64/machdep.c` | amd64 `amd64/amd64/machdep.c` |
 | --- | --- | --- |
-| loader environment installed as the static kenv (`init_static_kenv(loader_envp, 0)`, `arm64/arm64/machdep_boot.c:211 / 212 / 212`; amd64 in `native_parse_preload_data()`, `:1156 / 1155 / 1190`) | `parse_boot_param()` `:770 / 794 / 796` | `parse_preload_data()` `:1311 / 1310 / 1371` |
-| `init_param1()`, which reads a dozen loader tunables with `TUNABLE_INT_FETCH` (`kern/subr_param.c:179-330`) | `:824 / 850 / 852` | `:1365 / 1366 / 1431` |
-| `cninit()` | `:867 / 893 / 898` | `:1537 / 1536 / 1602` (or the late call `:1552 / 1551 / 1617`), right after `TUNABLE_INT_FETCH("debug.late_console", ...)` `:1535 / 1534 / 1600` |
+| loader environment installed as the static kenv (`init_static_kenv(loader_envp, 0)`, `arm64/arm64/machdep_boot.c:212 / 212`; amd64 in `native_parse_preload_data()`, `:1155 / 1190`) | `parse_boot_param()` `:794 / 796` | `parse_preload_data()` `:1310 / 1371` |
+| `init_param1()`, which reads a dozen loader tunables with `TUNABLE_INT_FETCH` (`kern/subr_param.c:179-330`) | `:850 / 852` | `:1366 / 1431` |
+| `cninit()` | `:893 / 898` | `:1536 / 1602` (or the late call `:1551 / 1617`), right after `TUNABLE_INT_FETCH("debug.late_console", ...)` `:1534 / 1600` |
 | `mi_startup()`, which runs the SYSINITs | `arm64/arm64/locore.S:185` (`bl initarm`) then `:198` (`bl mi_startup`) on `main` | `amd64/amd64/locore.S:84` then `:86` on `main` |
 
-So a `TUNABLE_INT_FETCH()` or `kern_getenv()` in `ucom_cnprobe()` would already see the loader value: `kern_getenv()` falls back to the static environment until `SI_SUB_KENV` (`kern/kern_environment.c:579 / 579 / 621`), and `uart(4)` reads `hw.uart.console` the same way from its console probe (`dev/uart/uart_subr.c:211` on `main`). Other architectures were not checked.
+So a `TUNABLE_INT_FETCH()` or `kern_getenv()` in `ucom_cnprobe()` would already see the loader value: `kern_getenv()` falls back to the static environment until `SI_SUB_KENV` (`kern/kern_environment.c:579 / 621`), and `uart(4)` reads `hw.uart.console` the same way from its console probe (`dev/uart/uart_subr.c:211` on `main`). Other architectures were not checked.
 
 History (`git log` of `usb_serial.c` on `main`): console support came in `655dc9d00a7` (2009-09-28, "experimental support for usb serial console"), with `cn_pri = CN_NORMAL` unconditionally and the variable set by `TUNABLE_INT("hw.usb.ucom.cons_unit", ...)`. `acf4080f439` (2009-11-01) made the probe return `CN_DEAD` while `ucom_cons_unit == -1`; `TUNABLE_INT` was then, as now, a `SYSINIT` at `SI_SUB_TUNABLES` (`sys/kernel.h` at `acf4080f439`, line 288-290). `015bb88ff2b` (2010-11-03) added `cons_subunit`; `83cadd7dcca` (2012) and `af3b2549c4b` (2014, the `CTLFLAG_TUN` fetch rework) moved all three to `CTLFLAG_RWTUN`. Both mechanisms run after `cninit()` in the current call order; whether `cninit()` ran this early on every platform in 2009 was not checked. The probe has not changed since `acf4080f439`.
 
@@ -40,8 +39,8 @@ Title: ucom(4): hw.usb.ucom.cons_unit set in loader.conf never makes
 System:
   Seen on: FreeBSD 15.0-RELEASE, arm64 (Raspberry Pi 5), kernel
            GENERIC-MMCCAM plus "device ucom" and "device uchcom"
-  Code:    the same in releng/15.0 (2b7df8c16dc7), releng/15.1
-           (bb03631fe3b7) and main (47372db703f5)
+  Code:    the same in releng/15.0, releng/15.1 (3eb35a58c77) and
+           main (47372db703f5)
 
 Steps to reproduce (only step 3 was seen by us; the rest follows
 from the sources and was not run):

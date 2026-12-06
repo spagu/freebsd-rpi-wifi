@@ -2,7 +2,7 @@
 
 Status: **draft, not submitted.** The evidence that needs no patched kernel is complete; the work left before submission is a patched kernel, 30 cycles without the workarounds, an SD card regression test). The owner decides whether and when it goes to bugs.freebsd.org (Base System, component `arm`). The patch was written with an AI assistant; say so in the report if the owner submits it, and check the project's policy on generated code before attaching it.
 
-What has been checked: the patch applies to `releng/15.0` and to `main` and compiles with `-Werror` against the 15.0 headers. The same filter inside the module (`hw.cywfm.irq_fix`) ran on the machine (runs I1 and I2 in [hardware.md](hardware.md), Finding 4). **Not checked yet:** a kernel built with the patch has not been run.
+What has been checked: the patch applies to `releng/15.1` (`3eb35a58c77`) and to `main`. It was compiled with `-Werror` against the 15.0 headers only; `sdhci.c`, `sdhci.h` and `bcm2835_sdhci.c` are identical in `releng/15.0` and `releng/15.1`, so a 15.1 build is expected to pass, but it has not been run. The same filter inside the module (`hw.cywfm.irq_fix`) ran on the machine (runs I1 and I2 in [hardware.md](hardware.md), Finding 4). **Not checked yet:** a kernel built with the patch has not been run.
 
 ## Evidence for the report
 
@@ -18,7 +18,7 @@ Bugzilla REST `quicksearch` with the `ALL` prefix (open and closed): `bcm2835_sd
 
 ### Code on `main`
 
-`main` at `b9103a90c4ef` against `releng/15.0` at `2b7df8c16dc7`: `sdhci_generic_intr()` and `sdhci_data_irq()` are identical; `bcm2835_sdhci.c` differs by one line (`bcm_dma_free()` on the attach failure path, `d1488cd762be`). The patch applies to `main` with an offset of one line.
+`main` at `b9103a90c4ef` against `releng/15.1` at `3eb35a58c77` (the files below are the same in `releng/15.0`, where the runs were made): `sdhci_generic_intr()` and `sdhci_data_irq()` are identical; `bcm2835_sdhci.c` differs by one line (`bcm_dma_free()` on the attach failure path, `d1488cd762be`). The patch applies to `main` with an offset of one line.
 
 ### Reproducer
 
@@ -49,7 +49,8 @@ System:
   uname -a: FreeBSD generic 15.0-RELEASE-p13 FreeBSD 15.0-RELEASE-p13
             releng/15.0-n281114-af58d0db156a GENERIC arm64
   Hardware: Raspberry Pi 4 Model B, root file system on the SD card (EMMC2)
-  Branch:   15.0-RELEASE, binary install; the code is the same in main
+  Branch:   15.0-RELEASE, binary install; the code is the same in
+            releng/15.1 and main
 
 Steps to reproduce (reproducer attached: sdhcirepro.c, Makefile, run.sh):
   1. Keep a synchronous writer on the root file system on the SD card:
