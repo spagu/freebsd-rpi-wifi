@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Scripts, no module change: a syslog rotated in the middle of a cycle.** `newsyslog` turns `/var/log/messages` over at the full hour when it is over 1000 KB. The line count taken before the load then pointed past the end of the new file, so `tools/reload-test.sh` collected no module lines for that cycle and its `join-summary:` line said `first=none`. That is the Pi 5 cycle with no kernel log lines in the SAE B2 run; its join is in the rotated file. The mark from `joinSyslogMark` (`tools/join-summary.sh`) is now the inode and the line count. `joinSince` reads the rest of the rotated file (`.0`, `.0.bz2`, `.0.gz`, `.0.xz` or `.0.zst`) before the new one, and the cycle logs a `syslog rotated` line. A plain line count is still taken as a mark. `tools/sae-test.sh` counts a B1 or B2 cycle as joined when its `join-summary:` line has a success or it had an address, and logs how many cycles joined by the address only. Host tests in `tests/test_join_summary.sh`, `tests/test_reload_test.sh` and `tests/test_sae_test.sh`; not run on a board.
+
 ### Added
 - **Which SAE event was dropped** (`0.22.15-t92`). Read-only counters `hw.cywfm.sae_req_dropped` and `sae_frame_dropped` split `sae_rx_dropped` into events 187 and 188. With `hw.cywfm.debug` 1 each dropped event logs one line with its kind (request start or abort, or frame), the interface slot, the state it met, the reason, and its status, reason, authentication type, flags and data length, without addresses. This is for the events the Pi 5 firmware sent on a WPA2 network. Host-tested (`tests/test_wlsae.c`, 100% of `driver/cywfm_wlsae.c`); compiled for `mmcbr` and `sdiob` on the Pi 4, `-Werror`, 0 warnings; not run on a board. [docs/wpa3-sae.md](docs/wpa3-sae.md), section 10.
 

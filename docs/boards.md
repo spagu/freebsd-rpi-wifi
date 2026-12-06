@@ -429,7 +429,7 @@ Pi 5 (FreeBSD 15.1, GENERIC), module for `mmcbr`, country GB, `tools/sae-test.sh
 - **B2, `sae=1` and `mfp=1`, first build.** 20 of 20 cycles. Measured.
 - **B2, build after review.** 20 of 20 cycles joined, with `sae_cap` 1, `event_msgs_ext` written once per load, and a `TX` outside an exchange refused. Measured.
 - **`sae_rx_dropped` 1 in 3 of the 20 cycles.** Each time the board was joining again after a flow control stall on the WPA2 network. The firmware sent event 187 or 188 with no exchange running, and the module dropped and counted it, as it does for an event outside an exchange (read in source, [wpa3-sae.md](wpa3-sae.md)). Which of the two events it was is not known, and neither is why the firmware sends one on a WPA2 network. Open.
-- **One cycle without kernel log lines.** Address and ping were fine in that cycle; the reason for the missing lines is not known. Open.
+- **One cycle without kernel log lines.** Address and ping were fine in that cycle. Cause, read on the board: `newsyslog` from cron turned `/var/log/messages` over at the full hour, in the middle of the cycle ("turned over due to size>1000K"). The module lines of the cycle, its successful join included, are in the rotated `messages.0.bz2`, and the line count taken before the load pointed past the end of the new file. `tools/join-summary.sh` now reads the rest of the rotated file in that case, and `tools/sae-test.sh` also counts a cycle as joined when it had an address.
 
 Not run: B3 to B5 (they need a WPA3 access point), the exchange itself, `sdiob`.
 

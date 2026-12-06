@@ -31,7 +31,9 @@
 # still running at the unload.  CYWFM_UNLOAD_RESET sets
 # hw.cywfm.unload_reset.  The module's lines of each cycle (from
 # /var/log/messages, which keeps what the kernel's message buffer loses
-# when it wraps) go into the log, MAC addresses masked.  The run ends, also when a cycle fails,
+# when it wraps) go into the log, MAC addresses masked; when newsyslog
+# rotated it in the cycle, a "syslog rotated" line names the file the
+# earlier lines were read from.  The run ends, also when a cycle fails,
 # with the module loaded and the network of rc.conf started.  The script
 # waits up to CYWFM_NET_WAIT seconds (default 120; a first join has taken
 # 45 s) for an address on wlan0.  When none comes it logs what it waited
@@ -196,6 +198,8 @@ if [ -r "$(dirname "$0")/join-summary.sh" ]; then
 else
 	joinSyslog=${CYWFM_SYSLOG:-/var/log/messages}
 	joinSyslogMark() { wc -l < "$joinSyslog"; }
+	joinSince() { tail -n +$(($1 + 1)) "$joinSyslog"; }
+	joinRotated() { :; }
 	joinSummary() { echo "join-summary: not available (tools/join-summary.sh missing)"; }
 fi
 
@@ -443,7 +447,10 @@ while [ "$i" -le "$cycles" ]; do
 	pkill -f "ping -q -f" 2>/dev/null
 	if [ "${CYWFM_NET:-0}" = 1 ]; then
 		sleep 2
-		tail -n +$((lines + 1)) "$joinSyslog" | grep 'kernel: cywfm:' |
+		rotated=$(joinRotated "$lines")
+		[ -z "$rotated" ] ||
+		    step "cycle $i: syslog rotated in the cycle, earlier lines read from $rotated"
+		joinSince "$lines" | grep 'kernel: cywfm:' |
 		    sed 's/^.*kernel: //' | maskMac |
 		    sed "s/^/$(date +%H:%M:%S) cycle $i: /" >> "$log"
 		step "cycle $i: unloaded"

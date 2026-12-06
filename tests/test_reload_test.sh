@@ -106,6 +106,13 @@ stub service 'echo "service $*" >> $S/order
 if [ -n "${SENDSIG:-}" ] && [ "$1 $2" = "netif start" ] && [ ! -e $S/sigsent ]; then
 	: > $S/sigsent; kill -$SENDSIG $PPID
 fi
+# $S/rotate: newsyslog turns the syslog over at the first "netif start";
+# the new file gets $S/sys.after.
+if [ -e $S/rotate ] && [ "$1 $2" = "netif start" ]; then
+	rm -f $S/rotate
+	mv "$CYWFM_SYSLOG" "$CYWFM_SYSLOG.0" && bzip2 "$CYWFM_SYSLOG.0"
+	cat $S/sys.after > "$CYWFM_SYSLOG"
+fi
 exit 0'
 stub sleep 'exit 0'
 stub sync 'exit 0'
@@ -127,7 +134,8 @@ done
 
 reset() {
 	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/failat "$S"/iperf "$S"/tx "$S"/rx \
-	    "$S"/order "$S"/tmpnames "$S"/sigsent "$S"/armed "$S"/ifn
+	    "$S"/order "$S"/tmpnames "$S"/sigsent "$S"/armed "$S"/ifn \
+	    "$S"/rotate "$S"/sys.before "$S"/sys.after "$CYWFM_SYSLOG".0*
 	: > "$S/kenv"; : > "$S/calls"; : > "$S/tx"; : > "$S/rx"; : > "$S/env"
 	: > "$S/order"; : > "$S/tmpnames"
 }
@@ -583,6 +591,8 @@ stub kldload 'echo kldload >> $S/order
 n=$(cat $S/loads 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $S/loads
 echo "kldload $*" >> $S/calls
 [ "$n" = "$(cat $S/failat 2>/dev/null)" ] && exit 1
+# $S/sys.before: module lines this load writes to the syslog.
+[ ! -r $S/sys.before ] || cat $S/sys.before >> "$CYWFM_SYSLOG"
 [ "$1" = /boot/modules/cywfm.ko ] && : > $S/armed
 : > $S/modloaded
 [ -z "${MUTATE:-}" ] || { grep -v "^hw.cywfm.irq_fix=" $S/env > $S/env.n; mv $S/env.n $S/env
@@ -747,8 +757,39 @@ has "CYWFM_DEBUG=0: set to 0" "$S/kenv" 'hw.cywfm.debug=0'
 has "header documents CYWFM_DEBUG=0" "$RT" 'CYWFM_DEBUG=0 for a few lines per load'
 has "header documents CYWFM_RESTORE_BOOT" "$RT" 'CYWFM_RESTORE_BOOT=1 (default off)'
 
+# --- the syslog rotated in a cycle (newsyslog at the full hour) ------------
+# The module lines from before the rotation are in syslog.0.bz2: the cycle
+# still has them, and its join-summary line has the join.
+reset2
+presetEnv
+k() { echo "Dec  5 $1 generic kernel: cywfm: $2"; }
+{ echo "Dec  5 14:58:00 generic syslogd: older line"; } > "$CYWFM_SYSLOG"
+{ k 14:59:06 "version 0.22.14-t91, bus mmcbr"; k 14:59:06 "stage net80211"
+  k 14:59:12 "wlan0 created on cywfm0"
+  k 14:59:19 "join started: WPA2-PSK, authentication 0, channel 1"
+  k 14:59:19 "event join result: status 0 (success), reason 0, address 34:e1:a9:00:00:01"
+} > "$S/sys.before"
+{ echo "Dec  5 15:00:00 generic newsyslog[1]: logfile turned over due to size>1000K"
+  k 15:00:14 "leave: disassociation at 1 ms: firmware status 0, errno 0, wait 0 ms"
+} > "$S/sys.after"
+: > "$S/rotate"
+CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+has "rotated syslog: the cycle says so" "$LOG" "cycle 1: syslog rotated in the cycle, earlier lines read from $CYWFM_SYSLOG.0.bz2"
+has "rotated syslog: lines from before the rotation" "$LOG" "cycle 1: cywfm: join started: WPA2-PSK"
+has "rotated syslog: lines from after the rotation" "$LOG" "cycle 1: cywfm: leave: disassociation"
+hasNot "rotated syslog: no older line" "$LOG" "older line"
+hasNot "rotated syslog: MAC address masked" "$LOG" "34:e1:a9:00:00:01"
+has "rotated syslog: the join is in the summary" "$LOG" "cycle 1: join-summary: start=Dec_5_14:59:06 version=0.22.14-t91 first=ok attempts=1 ok_attempt=1"
+reset2
+presetEnv
+: > "$CYWFM_SYSLOG"
+CYWFM_NET=1 CYWFM_HOLD=2 CYWFM_SYNC=0 CYWFM_STAGE=net80211 sh "$RT" 1 /nonexistent.ko "$LOG" > "$OUT" 2>&1
+hasNot "syslog not rotated: no rotation line" "$LOG" "syslog rotated"
+: > "$CYWFM_SYSLOG"
+
 # --- syntax of the scripts --------------------------------------------------
 PATH=$PATHSAVE
+
 for f in reload-test.sh irqfix-test.sh kenv-keep.sh; do
 	if sh -n "$TOOLS/$f"; then echo "ok   sh -n $f"; else
 		echo "FAIL sh -n $f"; fails=$((fails + 1)); fi

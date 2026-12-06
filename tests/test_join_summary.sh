@@ -159,16 +159,82 @@ same "the line is one line" "$(printf '%s\n' "$line" | wc -l | tr -d ' ')" 1
 export CYWFM_SYSLOG=$WORK/messages CYWFM_SUMMARY_WAIT=0
 { load 00:01:00 0.0.9; start 00:01:01 11; success 00:01:01; } > "$CYWFM_SYSLOG"
 sh -c ". '$TOOLS/join-summary.sh'; joinSyslogMark" "$TOOLS/x" > "$WORK/mark.txt"
-same "mark is the line count" "$(cat "$WORK/mark.txt")" "$(wc -l < "$CYWFM_SYSLOG" | tr -d ' ')"
+same "mark is the inode and the line count" "$(cat "$WORK/mark.txt")" \
+    "$(ls -di "$CYWFM_SYSLOG" | awk '{ print $1 }'):$(wc -l < "$CYWFM_SYSLOG" | tr -d ' ')"
 mark=$(cat "$WORK/mark.txt")
 cat "$WORK/a-timeout" >> "$CYWFM_SYSLOG"
 sh -c ". '$TOOLS/join-summary.sh'; joinSummary $mark" "$TOOLS/x" > "$WORK/s.txt"
 same "only the lines after the mark count" "$(cat "$WORK/s.txt")" "$line"
+sh -c ". '$TOOLS/join-summary.sh'; joinSummary ${mark##*:}" "$TOOLS/x" > "$WORK/s.txt"
+same "a plain line count is still a mark" "$(cat "$WORK/s.txt")" "$line"
 sh -c ". '$TOOLS/join-summary.sh'; joinSummary 9999" "$TOOLS/x" > "$WORK/s.txt"
 has "a syslog shorter than the mark (rotated) is read whole" "$WORK/s.txt" 'version=0.1.0-a first=auth-timeout'
 CYWFM_SYSLOG=$WORK/nofile sh -c ". '$TOOLS/join-summary.sh'; joinSyslogMark; joinSummary 0" "$TOOLS/x" > "$WORK/s.txt"
 has "no syslog: mark 0" "$WORK/s.txt" '0'
 has "no syslog: no join seen" "$WORK/s.txt" 'first=none attempts=0'
+
+# --- a syslog rotated after the mark (newsyslog) ------------------------------
+# The load starts before the rotation and joins after it: the rest of the
+# rotated file, then the new one.  jsh "commands": runs them with the helper.
+jsh() { sh -c ". '$TOOLS/join-summary.sh'; $1" "$TOOLS/x"; }
+rotate() {	# rotate SUFFIX: newsyslog with compression SUFFIX (or none)
+	rm -f "$CYWFM_SYSLOG".0*
+	mv "$CYWFM_SYSLOG" "$CYWFM_SYSLOG.0"
+	case $1 in
+	bz2) bzip2 "$CYWFM_SYSLOG.0" ;;
+	gz) gzip "$CYWFM_SYSLOG.0" ;;
+	xz) xz "$CYWFM_SYSLOG.0" ;;
+	zst) zstd -q --rm "$CYWFM_SYSLOG.0" ;;
+	esac
+	echo "Nov 29 01:00:00 generic newsyslog[1]: logfile turned over due to size>1000K" > "$CYWFM_SYSLOG"
+}
+for z in plain bz2 gz xz zst; do
+	{ load 00:01:00 0.0.9; start 00:01:01 11; success 00:01:01; } > "$CYWFM_SYSLOG"
+	mark=$(jsh joinSyslogMark)
+	{ load 00:20:00 0.1.0-a; start 00:20:02 11; authTimeout 00:20:02; } >> "$CYWFM_SYSLOG"
+	rotate "$z"
+	{ start 00:20:02 36; success 00:20:03; } >> "$CYWFM_SYSLOG"
+	same "rotated ($z): the load across the rotation" "$(jsh "joinSummary $mark")" "$line"
+	got=$(jsh "joinRotated $mark")
+	case $z in plain) want=$CYWFM_SYSLOG.0 ;; *) want=$CYWFM_SYSLOG.0.$z ;; esac
+	same "rotated ($z): the rotated file" "$got" "$want"
+	same "rotated ($z): no line from before the mark" "$(jsh "joinSince $mark" | grep -c '0\.0\.9')" 0
+	same "rotated ($z): the newsyslog line once" "$(jsh "joinSince $mark" | grep -c 'turned over')" 1
+done
+# The plain .0 is read when both are there (the compressed one may be half written).
+{ load 00:01:00 0.0.9; } > "$CYWFM_SYSLOG"
+mark=$(jsh joinSyslogMark)
+cat "$WORK/a-ok" >> "$CYWFM_SYSLOG"
+rotate plain
+echo garbage > "$CYWFM_SYSLOG.0.bz2"
+same "rotated: the plain file before the compressed one" "$(jsh "joinRotated $mark")" "$CYWFM_SYSLOG.0"
+same "rotated: read from the plain file" "$(jsh "joinSummary $mark")" "$(sum "$WORK/a-ok")"
+# Rotated, the old file gone: the new file whole.
+rm -f "$CYWFM_SYSLOG".0*
+same "rotated, old file gone: said so" "$(jsh "joinRotated $mark")" "(rotated file not found)"
+same "rotated, old file gone: the new file read whole" "$(jsh "joinSince $mark" | wc -l | tr -d ' ')" 1
+# A plain line count as the mark: rotation seen by the shorter file.
+{ load 00:01:00 0.0.9; start 00:01:01 11; success 00:01:01; } > "$CYWFM_SYSLOG"
+n=$(wc -l < "$CYWFM_SYSLOG" | tr -d ' ')
+{ load 00:20:00 0.1.0-a; start 00:20:02 11; authTimeout 00:20:02; } >> "$CYWFM_SYSLOG"
+rotate bz2
+{ start 00:20:02 36; success 00:20:03; } >> "$CYWFM_SYSLOG"
+same "rotated, plain line-count mark: the load across the rotation" "$(jsh "joinSummary $n")" "$line"
+# Not rotated: nothing to name, only the lines after the mark.
+{ load 00:01:00 0.0.9; } > "$CYWFM_SYSLOG"
+mark=$(jsh joinSyslogMark)
+cat "$WORK/a-ok" >> "$CYWFM_SYSLOG"
+same "not rotated: no rotated file" "$(jsh "joinRotated $mark")" ""
+same "not rotated, plain mark: no rotated file" "$(jsh "joinRotated ${mark##*:}")" ""
+same "not rotated: the lines after the mark" "$(jsh "joinSince $mark")" "$(cat "$WORK/a-ok")"
+# The same file, truncated in place (same inode, shorter): read whole.
+: > "$CYWFM_SYSLOG"
+cat "$WORK/a-ok" >> "$CYWFM_SYSLOG"
+mark=$(jsh joinSyslogMark)
+: > "$CYWFM_SYSLOG"
+k 00:30:00 "stage net80211" >> "$CYWFM_SYSLOG"
+same "truncated in place: read whole" "$(jsh "joinSince $mark")" "$(k 00:30:00 "stage net80211")"
+rm -f "$CYWFM_SYSLOG".0*
 
 # --- where join-count.awk is looked for ------------------------------------
 # A sourced file cannot ask a POSIX sh for its own path, so the awk file is

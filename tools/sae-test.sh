@@ -16,7 +16,8 @@
 #   P3  wpa_auth 0x40000 with no wlan0: written, read back as 0x40000, then
 #       0 written again (also after a failure).
 #   B1  tools/reload-test.sh, CYWFM_SAE_CYCLES cycles (first argument,
-#       default 20) with hw.cywfm.sae=0 and CYWFM_NET=1: every cycle joined,
+#       default 20) with hw.cywfm.sae=0 and CYWFM_NET=1: every cycle joined
+#       (a success in its join-summary line, or an address on wlan0),
 #       no module line "cywfm: sae", sae_cap and every sae_* counter 0 in the
 #       cycle's counters line; then one load: `sae-probe caps wlan0` is EINVAL
 #       and sae_cap reads 0.
@@ -440,11 +441,23 @@ runReload() {
 	rec "$1" "reload-test exit status 0" $((rlRc == 0 ? 1 : 0)) 1 "status $rlRc, $(num "$rlDone") cycles run"
 }
 
+# The cycle numbers of $rlLog whose join-summary line has a success, and
+# (with "addr") those with an address on wlan0.  A cycle whose module lines
+# did not reach the log still joined when it had an address.
+rlJoinCycles() {
+	sed -n 's/.*cycle \([0-9]*\): join-summary:.*ok_attempt=[0-9].*/\1/p' "$rlLog"
+	[ "${1:-}" != addr ] ||
+	    sed -n 's/.*cycle \([0-9]*\): address after [0-9]* s: [1-9].*/\1/p' "$rlLog"
+}
+
 # reloadChecks STEP CAP SCAN LINES: joins, module lines, the counters line.
 # SCAN is scan or noscan; LINES is none (no "cywfm: sae" line in a cycle),
 # noroute (the "no firmware route" line in every cycle) or skip.
 reloadChecks() {
-	rlJoined=$(grep -c 'cycle [0-9]*: join-summary:.*ok_attempt=[0-9]' "$rlLog")
+	rlJoined=$(rlJoinCycles addr | sort -u | wc -l | tr -d ' ')
+	rlBySum=$(rlJoinCycles | sort -u | wc -l | tr -d ' ')
+	[ "$rlJoined" = "$rlBySum" ] ||
+	    blStep "$1: $((rlJoined - rlBySum)) cycle(s) joined by the address only (no join in the module lines of the cycle)"
 	rlSae=$(grep -o 'cycle [0-9]*: cywfm: sae' "$rlLog" | sort -u | wc -l | tr -d ' ')
 	rlRoute=$(grep -o 'cycle [0-9]*: cywfm: sae.*no firmware route' "$rlLog" | sort -u | wc -l | tr -d ' ')
 	rlCap=$(grep -cE "cycle [0-9]+: counters:.* sae_cap: $2( |\$)" "$rlLog")

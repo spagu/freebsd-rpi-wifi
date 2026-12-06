@@ -60,7 +60,12 @@ while [ "$i" -le "$cycles" ]; do
 	sc=3; for n in $(cat $S/rl.noscan 2>/dev/null); do [ "$n" != "$i" ] || sc=0; done
 	[ "${CYWFM_SCAN:-0}" != 1 ] || echo "10:00:03 cycle $i: scan lists $sc network(s), firmware 7.45.286" >> "$log"
 	ok=1; for n in $(cat $S/rl.nojoin 2>/dev/null); do [ "$n" != "$i" ] || ok=0; done
-	if [ $ok = 1 ]; then echo "10:00:04 cycle $i: join-summary: start=Dec_1_10:00:00 version=0.22.14-t91 first=ok attempts=1 ok_attempt=1 ok_secs=5" >> "$log"
+	if [ $ok = 1 ]; then echo "10:00:03 cycle $i: address after 0 s: 1, router 192.0.2.1, channel 1 status: associated " >> "$log"
+	else echo "10:00:03 cycle $i: address after 120 s: 0, router none, channel 1 status: no " >> "$log"; fi
+	# rl.nolines: the module lines of the cycle did not reach the log.
+	for n in $(cat $S/rl.nolines 2>/dev/null); do [ "$n" != "$i" ] || ok=none; done
+	if [ $ok = none ]; then echo "10:00:04 cycle $i: join-summary: start=- version=- first=none attempts=0 ok_attempt=- ok_secs=- busy=0" >> "$log"
+	elif [ $ok = 1 ]; then echo "10:00:04 cycle $i: join-summary: start=Dec_1_10:00:00 version=0.22.14-t91 first=ok attempts=1 ok_attempt=1 ok_secs=5" >> "$log"
 	else echo "10:00:04 cycle $i: join-summary: start=Dec_1_10:00:00 version=0.22.14-t91 first=auth-timeout attempts=3 ok_attempt=- ok_secs=-" >> "$log"; fi
 	for n in $(cat $S/rl.saeline 2>/dev/null); do [ "$n" != "$i" ] || echo "10:00:05 cycle $i: cywfm: sae: unexpected line" >> "$log"; done
 	echo "10:00:06 cycle $i: unloaded" >> "$log"
@@ -323,6 +328,16 @@ fail "a cycle does not join" "B1 cycles joined: passed 2 of 3"
 has "a cycle does not join: summary count" "$LOG" "summary: B1 cycles joined: 2 of 3"
 has "a cycle does not join: B1 FAIL" "$LOG" "summary: B1: FAIL"
 has "a cycle does not join: B2 still runs" "$LOG" "B2 cycles joined: passed 2 of 3"
+reset
+echo 2 > "$S/rl.nolines"
+run 3 CYWFM_SAE_BOARD=pi4 "CYWFM_SAE_STEPS=B1"
+same "module lines lost in a cycle: exit status 0" "$?" 0
+has "module lines lost in a cycle: joined by the address" "$LOG" "B1 cycles joined: passed 3 of 3"
+has "module lines lost in a cycle: said so" "$LOG" "B1: 1 cycle(s) joined by the address only"
+bootBack "module lines lost in a cycle"
+reset
+run 3 CYWFM_SAE_BOARD=pi4 "CYWFM_SAE_STEPS=B1"
+hasNot "every cycle has its lines: no address-only line" "$LOG" "joined by the address only"
 reset
 echo 1 > "$S/rl.saeline"
 fail "a sae line in B1" "B1 cycles without a cywfm: sae line: passed 2 of 3"
