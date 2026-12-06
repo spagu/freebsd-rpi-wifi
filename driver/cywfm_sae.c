@@ -97,6 +97,10 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_rx, CTLFLAG_RD, &cywfmSaeSt.cnt.rx, 0,
     "Authentication frames passed up");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_rx_dropped, CTLFLAG_RD,
     &cywfmSaeSt.cnt.rxDropped, 0, "SAE events and records dropped");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_req_dropped, CTLFLAG_RD,
+    &cywfmSaeSt.cnt.reqDropped, 0, "Events 187 dropped");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_frame_dropped, CTLFLAG_RD,
+    &cywfmSaeSt.cnt.frameDropped, 0, "Events 188 dropped");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_tx, CTLFLAG_RD, &cywfmSaeSt.cnt.tx, 0,
     "mgmt_frame writes");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, sae_tx_refused, CTLFLAG_RD,
@@ -242,24 +246,57 @@ cywfmSaePost(if_t ifp, struct cywfmXaNotify *note)
 	rt_ieee80211msg(ifp, CYWFM_XA_RTM, note, sizeof(*note));
 }
 
+/*
+ * The debug line of a dropped event 187 or 188: the state it met and the
+ * event's own fields, to tell which event the firmware sends outside an
+ * exchange (docs/wpa3-sae.md, section 10).  No address: the line may be
+ * copied into a report.
+ */
+static void
+cywfmSaeDropLog(const struct cywfmEvQEntry *e, int slot,
+    enum cywfmWlSaeState state, const char *why)
+{
+	struct cywfmWlSaeReq req;
+	const char *act;
+
+	act = "frame";
+	if (e->ev.type == CYWFM_E_EXT_AUTH_REQ) {
+		cywfmWlSaeReqDecode(e->data, e->dataLen, &req);
+		act = req.action == CYWFM_XA_ACT_ABORT ? "request abort" :
+		    "request start";
+	}
+	printf("cywfm: sae: event %u (%s) dropped on interface %d in "
+	    "state %s: %s; status %u reason %u auth %u flags 0x%x len %zu\n",
+	    e->ev.type, act, slot, cywfmWlSaeStateName(state), why,
+	    e->ev.status, e->ev.reason, e->ev.authType, e->ev.flags,
+	    e->dataLen);
+}
+
 /* Events 187, 188 and 189, from the event task, no lock held. */
 void
 cywfmSaeEvent(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e, int slot)
 {
 	struct cywfmXaNotify note;
 	struct ieee80211vap *vap;
+	enum cywfmWlSaeState state;
 	enum cywfmWlSaeRx rx;
+	bool frame;
 
+	frame = e->ev.type == CYWFM_E_EXT_AUTH_FRAME;
 	if (slot != CYWFM_IF_PRIMARY) {
-		if (e->ev.type == CYWFM_E_EXT_AUTH_REQ ||
-		    e->ev.type == CYWFM_E_EXT_AUTH_FRAME) {
+		if (e->ev.type == CYWFM_E_EXT_AUTH_REQ || frame) {
 			mtx_lock(&cywfmSaeMtx);
-			cywfmSaeSt.cnt.rxDropped++;
+			state = cywfmSaeSt.state;
+			cywfmWlSaeDrop(&cywfmSaeSt, frame);
 			mtx_unlock(&cywfmSaeMtx);
+			if (cywfmDebug)
+				cywfmSaeDropLog(e, slot, state,
+				    "not the primary interface");
 		}
 		return;
 	}
 	mtx_lock(&cywfmSaeMtx);
+	state = cywfmSaeSt.state;
 	switch (e->ev.type) {
 	case CYWFM_E_EXT_AUTH_REQ:
 		rx = cywfmWlSaeOnRequest(&cywfmSaeSt, e->ev.addr, e->data,
@@ -280,8 +317,7 @@ cywfmSaeEvent(struct cywfmSoftc *sc, const struct cywfmEvQEntry *e, int slot)
 	mtx_unlock(&cywfmSaeMtx);
 	if (rx != CYWFM_WL_SAE_RX_QUEUED) {
 		if (cywfmDebug)
-			printf("cywfm: sae: event %u dropped: %s\n",
-			    e->ev.type, cywfmSaeRxName[rx]);
+			cywfmSaeDropLog(e, slot, state, cywfmSaeRxName[rx]);
 		return;
 	}
 	vap = cywfmWlVapHold(sc);

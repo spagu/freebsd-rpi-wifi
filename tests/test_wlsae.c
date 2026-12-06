@@ -583,6 +583,7 @@ testRequest(void)
 	CHECK(cywfmWlSaeOnRequest(&s, bssid, NULL, 0, &n) ==
 	    CYWFM_WL_SAE_RX_NOT_ACTIVE);
 	CHECK(s.cnt.rxDropped == 1 && s.count == 0);
+	CHECK(s.cnt.reqDropped == 1 && s.cnt.frameDropped == 0);
 	armed(&s);
 	s.state = CYWFM_WL_SAE_LEAVING;
 	CHECK(cywfmWlSaeOnRequest(&s, bssid, NULL, 0, &n) ==
@@ -694,6 +695,7 @@ testRing(void)
 	CHECK(cywfmWlSaeOnRequest(&s, bssid, NULL, 0, &n) ==
 	    CYWFM_WL_SAE_RX_FULL);
 	CHECK(s.cnt.rxDropped == 1 && s.count == CYWFM_WL_SAE_RING);
+	CHECK(s.cnt.reqDropped == 1 && s.cnt.frameDropped == 0);
 	CHECK(s.seq == 4);
 	/* Oldest first. */
 	for (i = 1; i <= CYWFM_WL_SAE_RING; i++) {
@@ -745,6 +747,7 @@ testFrameEvent(void)
 	/* Not before an external authentication is active. */
 	CHECK(cywfmWlSaeOnFrame(&s, d, len, &n) == CYWFM_WL_SAE_RX_NOT_ACTIVE);
 	CHECK(s.cnt.rxDropped == 1 && s.cnt.rx == 0);
+	CHECK(s.cnt.frameDropped == 1 && s.cnt.reqDropped == 0);
 	CHECK(cywfmWlSaeOnRequest(&s, bssid, NULL, 0, &n) ==
 	    CYWFM_WL_SAE_RX_QUEUED);
 	CHECK(cywfmWlSaeRecv(&s, buf, sizeof(buf), &size) ==
@@ -770,7 +773,7 @@ testFrameEvent(void)
 	/* From now on only that offset: the same frame at 4 is not found. */
 	len = mkEvData(d, 4, 40);
 	CHECK(cywfmWlSaeOnFrame(&s, d, len, &n) == CYWFM_WL_SAE_RX_NO_MATCH);
-	CHECK(s.cnt.rxDropped == 2);
+	CHECK(s.cnt.rxDropped == 2 && s.cnt.frameDropped == 2);
 	/* Too big. */
 	cywfmWlSaeReset(&s);
 	armed(&s);
@@ -778,7 +781,7 @@ testFrameEvent(void)
 	    CYWFM_WL_SAE_RX_QUEUED);
 	len = mkEvData(d, 4, 1025);
 	CHECK(cywfmWlSaeOnFrame(&s, d, len, &n) == CYWFM_WL_SAE_RX_TOO_BIG);
-	CHECK(s.cnt.rxDropped == 1 && !s.offKnown);
+	CHECK(s.cnt.rxDropped == 1 && s.cnt.frameDropped == 1 && !s.offKnown);
 	/* The largest frame passes whole. */
 	len = mkEvData(d, 4, 1024);
 	CHECK(cywfmWlSaeOnFrame(&s, d, len, &n) == CYWFM_WL_SAE_RX_QUEUED);
@@ -795,7 +798,39 @@ testFrameEvent(void)
 		CHECK(cywfmWlSaeOnFrame(&s, d, len, &n) ==
 		    CYWFM_WL_SAE_RX_QUEUED);
 	CHECK(cywfmWlSaeOnFrame(&s, d, len, &n) == CYWFM_WL_SAE_RX_FULL);
-	CHECK(s.cnt.rxDropped == 1);
+	CHECK(s.cnt.rxDropped == 1 && s.cnt.frameDropped == 1);
+	CHECK(s.cnt.reqDropped == 0);
+}
+
+/* An event dropped outside the state machine (another interface). */
+static void
+testDrop(void)
+{
+	static struct cywfmWlSae s;
+
+	cywfmWlSaeReset(&s);
+	cywfmWlSaeDrop(&s, false);
+	CHECK(s.cnt.rxDropped == 1 && s.cnt.reqDropped == 1);
+	CHECK(s.cnt.frameDropped == 0);
+	cywfmWlSaeDrop(&s, true);
+	CHECK(s.cnt.rxDropped == 2 && s.cnt.reqDropped == 1);
+	CHECK(s.cnt.frameDropped == 1);
+	CHECK(s.count == 0 && s.state == CYWFM_WL_SAE_IDLE);
+}
+
+static void
+testStateName(void)
+{
+
+	CHECK(strcmp(cywfmWlSaeStateName(CYWFM_WL_SAE_IDLE), "IDLE") == 0);
+	CHECK(strcmp(cywfmWlSaeStateName(CYWFM_WL_SAE_ARMED), "ARMED") == 0);
+	CHECK(strcmp(cywfmWlSaeStateName(CYWFM_WL_SAE_ACTIVE), "ACTIVE") ==
+	    0);
+	CHECK(strcmp(cywfmWlSaeStateName(CYWFM_WL_SAE_LEAVING), "LEAVING") ==
+	    0);
+	CHECK(strcmp(cywfmWlSaeStateName(CYWFM_WL_SAE_DONE), "DONE") == 0);
+	CHECK(strcmp(cywfmWlSaeStateName((enum cywfmWlSaeState)99),
+	    "unknown") == 0);
 }
 
 static void
@@ -1031,6 +1066,8 @@ main(void)
 	testRequest();
 	testRing();
 	testFrameEvent();
+	testDrop();
+	testStateName();
 	testTx();
 	testStatus();
 	testLeave();

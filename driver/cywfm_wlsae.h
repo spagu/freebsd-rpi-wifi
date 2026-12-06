@@ -156,6 +156,8 @@ struct cywfmWlSaeCnt {
 	uint32_t	aborts;		/* ... as abort */
 	uint32_t	rx;		/* frames passed up */
 	uint32_t	rxDropped;	/* events and records dropped */
+	uint32_t	reqDropped;	/* ... of them events 187 */
+	uint32_t	frameDropped;	/* ... of them events 188 */
 	uint32_t	tx;		/* "mgmt_frame" writes */
 	uint32_t	txRefused;	/* TX refused before the firmware */
 	uint32_t	status;		/* "auth_status" writes */
@@ -189,6 +191,7 @@ struct cywfmWlSae {
 bool	cywfmWlSaeCapHas(const uint8_t *cap, size_t len, const char *word);
 enum cywfmWlSaeGate cywfmWlSaeGate(bool sw, bool mfp, bool cap);
 const char *cywfmWlSaeGateName(enum cywfmWlSaeGate gate);
+const char *cywfmWlSaeStateName(enum cywfmWlSaeState state);
 enum cywfmWlSaeRes cywfmWlSaeEmxGet(uint8_t *buf, size_t size,
 	    size_t *outLen);
 enum cywfmWlSaeRes cywfmWlSaeEmxSet(const uint8_t *answer, size_t answerLen,
@@ -216,6 +219,7 @@ enum cywfmWlSaeRx cywfmWlSaeOnRequest(struct cywfmWlSae *s,
 	    struct cywfmXaNotify *note);
 enum cywfmWlSaeRx cywfmWlSaeOnFrame(struct cywfmWlSae *s,
 	    const uint8_t *data, size_t len, struct cywfmXaNotify *note);
+void	cywfmWlSaeDrop(struct cywfmWlSae *s, bool frame);
 enum cywfmWlSaeRecv cywfmWlSaeRecv(struct cywfmWlSae *s, uint8_t *out,
 	    size_t outSize, size_t *size);
 enum cywfmWlSaeTx cywfmWlSaeTxBegin(struct cywfmWlSae *s, bool countryOk,

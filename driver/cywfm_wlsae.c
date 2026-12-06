@@ -107,6 +107,27 @@ cywfmWlSaeGateName(enum cywfmWlSaeGate gate)
 	}
 }
 
+/* The name of a state, for the debug line of a dropped event. */
+const char *
+cywfmWlSaeStateName(enum cywfmWlSaeState state)
+{
+
+	switch (state) {
+	case CYWFM_WL_SAE_IDLE:
+		return ("IDLE");
+	case CYWFM_WL_SAE_ARMED:
+		return ("ARMED");
+	case CYWFM_WL_SAE_ACTIVE:
+		return ("ACTIVE");
+	case CYWFM_WL_SAE_LEAVING:
+		return ("LEAVING");
+	case CYWFM_WL_SAE_DONE:
+		return ("DONE");
+	default:
+		return ("unknown");
+	}
+}
+
 /* The input of the "event_msgs_ext" read: the four header bytes. */
 enum cywfmWlSaeRes
 cywfmWlSaeEmxGet(uint8_t *buf, size_t size, size_t *outLen)
@@ -400,6 +421,22 @@ saeAddrIsZero(const uint8_t *addr)
 }
 
 /*
+ * An event dropped without a record: counted in rxDropped and, by its
+ * type, in reqDropped (187) or frameDropped (188).  A full ring counts
+ * rxDropped in saePush() and the split counter at its caller.
+ */
+void
+cywfmWlSaeDrop(struct cywfmWlSae *s, bool frame)
+{
+
+	s->cnt.rxDropped++;
+	if (frame)
+		s->cnt.frameDropped++;
+	else
+		s->cnt.reqDropped++;
+}
+
+/*
  * Event 187 in ARMED or ACTIVE: a start makes the state ACTIVE with a
  * new generation, an abort makes it ARMED; either queues a kind-1 record.
  * The event's address is the BSSID; all zero keeps the armed one.
@@ -411,7 +448,7 @@ cywfmWlSaeOnRequest(struct cywfmWlSae *s, const uint8_t *addr,
 	struct cywfmWlSaeReq req;
 
 	if (s->state != CYWFM_WL_SAE_ARMED && s->state != CYWFM_WL_SAE_ACTIVE) {
-		s->cnt.rxDropped++;
+		cywfmWlSaeDrop(s, false);
 		return (CYWFM_WL_SAE_RX_NOT_ACTIVE);
 	}
 	cywfmWlSaeReqDecode(data, len, &req);
@@ -430,8 +467,10 @@ cywfmWlSaeOnRequest(struct cywfmWlSae *s, const uint8_t *addr,
 		req.ssidLen = s->ssidLen;
 	}
 	if (!saePush(s, CYWFM_XA_KIND_REQUEST, req.action, req.ssid,
-	    req.ssidLen, NULL, 0, note))
+	    req.ssidLen, NULL, 0, note)) {
+		s->cnt.reqDropped++;
 		return (CYWFM_WL_SAE_RX_FULL);
+	}
 	return (CYWFM_WL_SAE_RX_QUEUED);
 }
 
@@ -447,16 +486,16 @@ cywfmWlSaeOnFrame(struct cywfmWlSae *s, const uint8_t *data, size_t len,
 	size_t off;
 
 	if (s->state != CYWFM_WL_SAE_ACTIVE) {
-		s->cnt.rxDropped++;
+		cywfmWlSaeDrop(s, true);
 		return (CYWFM_WL_SAE_RX_NOT_ACTIVE);
 	}
 	switch (cywfmWlSaeFrameFind(data, len, s->bssid, s->offKnown, s->off,
 	    &off)) {
 	case CYWFM_WL_SAE_NOT_FOUND:
-		s->cnt.rxDropped++;
+		cywfmWlSaeDrop(s, true);
 		return (CYWFM_WL_SAE_RX_NO_MATCH);
 	case CYWFM_WL_SAE_TOO_BIG:
-		s->cnt.rxDropped++;
+		cywfmWlSaeDrop(s, true);
 		return (CYWFM_WL_SAE_RX_TOO_BIG);
 	default:
 		break;
@@ -464,8 +503,10 @@ cywfmWlSaeOnFrame(struct cywfmWlSae *s, const uint8_t *data, size_t len,
 	s->offKnown = true;
 	s->off = off;
 	if (!saePush(s, CYWFM_XA_KIND_FRAME, 0, s->ssid, s->ssidLen,
-	    data + off, len - off, note))
+	    data + off, len - off, note)) {
+		s->cnt.frameDropped++;
 		return (CYWFM_WL_SAE_RX_FULL);
+	}
 	s->cnt.rx++;
 	return (CYWFM_WL_SAE_RX_QUEUED);
 }
