@@ -388,7 +388,7 @@ CYWFM_LOG=$WORK/irqfix.log; export CYWFM_LOG
 echo 0 > "$STUBLOADS/n"
 : > "$CYWFM_SYSLOG"
 { cat "$WORK/a-ok"; } > "$STUBLOADS/load.1"
-CYWFM_DWELL=0 sh "$RUN/irqfix-test.sh" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$WORK/irqfix.out" 2>&1
+CYWFM_DWELL=0 sh "$RUN/irqfix-test.sh" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$WORK/irqfix.out" 2>&1
 has "irqfix-test: summary of the cycle" "$WORK/irqfix.out" 'cycle 1: join-summary: start=Nov_29_00:10:00 version=0.1.0-a first=ok attempts=1 ok_attempt=1 ok_secs=5'
 has "irqfix-test: kldload line unchanged" "$WORK/irqfix.out" 'cycle 1: kldload, writer '
 has "irqfix-test: stage line unchanged" "$WORK/irqfix.out" 'cycle 1: stage net80211 irq_fix_active 0 irq_hidden 0 writer '
@@ -396,7 +396,7 @@ has "irqfix-test: end line unchanged" "$WORK/irqfix.out" 'done: 1 cycles, writer
 same "irqfix-test: one summary" "$(grep -c 'join-summary:' "$WORK/irqfix.out")" 1
 cp "$TOOLS/irqfix-test.sh" "$ALONE/"
 echo 0 > "$STUBLOADS/n"
-CYWFM_DWELL=0 sh "$ALONE/irqfix-test.sh" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$WORK/irqfix2.out" 2>&1
+CYWFM_DWELL=0 sh "$ALONE/irqfix-test.sh" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$WORK/irqfix2.out" 2>&1
 has "irqfix-test: copy without the helper says so" "$WORK/irqfix2.out" 'join-summary: not available'
 has "irqfix-test: copy without the helper runs to the end" "$WORK/irqfix2.out" 'done: 1 cycles'
 

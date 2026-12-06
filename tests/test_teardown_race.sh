@@ -138,8 +138,9 @@ has "plain: mode R summary" "$LOG" "summary: mode R: loads run 2 of 2; joined 2 
 has "plain: mode W summary" "$LOG" "summary: mode W: loads run 2 of 2; joined 2 of 2; destroy returned 0 in 2 of 2; hangs 0 of 2; Fatal/panic lines 0; restarts in 0 of 2; vap_delete_waits raised in 0 of 2 (unknown in 0); ioctl_refused 0 in total"
 has "plain: race hit" "$LOG" "summary: race hit: vap_delete_waits raised in 2 of 2 R and S loads"
 has "plain: loads run" "$LOG" "summary: loads run 4 of 4"
-has "plain: the load line has the counters" "$LOG" "load 1: R: joined 1, destroy exit 0 in 0 s, vap_delete_waits 0 to 1, vap_delete_wait_ms 0 to 12, ioctl_refused 0 to 2, restarts 0 to 0, new Fatal/panic lines 0"
-has "plain: the W load line" "$LOG" "load 2: W: joined 1, destroy exit 0 in 0 s, vap_delete_waits 0 to 0"
+# Whole seconds from date(1): a destroy of a few ms may cross a second.
+hasRe "plain: the load line has the counters" "$LOG" "load 1: R: joined 1, destroy exit 0 in [01] s, vap_delete_waits 0 to 1, vap_delete_wait_ms 0 to 12, ioctl_refused 0 to 2, restarts 0 to 0, new Fatal/panic lines 0"
+hasRe "plain: the W load line" "$LOG" "load 2: W: joined 1, destroy exit 0 in [01] s, vap_delete_waits 0 to 0"
 same "plain: down only with the destroy of R" "$(nCalls "$S/calls" "ifconfig wlan0 down")" 2
 same "plain: pwait only before the destroy of W" "$(grep -c '^pwait ' "$S/order")" 2
 same "plain: R loads wait for nothing and run a down, W loads wait and run none" "$(awk '/^wpa_supplicant$/ { if (seg) print p, d; seg = 1; p = d = 0; next }

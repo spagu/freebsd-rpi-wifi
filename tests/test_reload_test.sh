@@ -31,6 +31,7 @@ bin=$WORK/bin
 bare=$WORK/bare
 mkdir "$S" "$bin" "$bare"
 SHELL_BIN=$(command -v sh)
+realSleep=$(command -v sleep)
 CYWFM_SYSLOG=$WORK/syslog
 export CYWFM_SYSLOG
 : > "$CYWFM_SYSLOG"
@@ -114,10 +115,21 @@ if [ -e $S/rotate ] && [ "$1 $2" = "netif start" ]; then
 	cat $S/sys.after > "$CYWFM_SYSLOG"
 fi
 exit 0'
-stub sleep 'exit 0'
+# irqfix-test.sh empties writer.txt, starts a writer that calls fsync on
+# it once per line, and fails (exit 2) unless the line count moves across
+# one sleep in check_writer.  So, once writer.txt exists (reset removes it),
+# sleep waits (10 s at most) for two more writer lines: the second fsync
+# comes after the count of the first is written.  Otherwise sleep returns
+# at once.
+stub sleep "[ -e $WORK/writer.txt ] || exit 0
+n=\$(cat \$S/fsyncs 2>/dev/null | wc -c); i=0
+while [ \$i -lt 1000 ] && [ \$(cat \$S/fsyncs 2>/dev/null | wc -c) -lt \$((n + 2)) ]; do
+	$realSleep 0.01; i=\$((i + 1))
+done
+exit 0"
 stub sync 'exit 0'
 stub pkill 'exit 0'
-stub fsync 'exit 0'
+stub fsync 'case $1 in *writer.txt) echo . >> $S/fsyncs ;; esac; exit 0'
 stub dmesg 'exit 0'
 stub vmstat 'exit 0'
 stub shutdown 'echo shutdown >> $S/calls'
@@ -135,7 +147,7 @@ done
 reset() {
 	rm -f "$S"/kenv "$S"/calls "$S"/loads "$S"/failat "$S"/iperf "$S"/tx "$S"/rx \
 	    "$S"/order "$S"/tmpnames "$S"/sigsent "$S"/armed "$S"/ifn \
-	    "$S"/rotate "$S"/sys.before "$S"/sys.after "$CYWFM_SYSLOG".0*
+	    "$S"/rotate "$S"/sys.before "$S"/sys.after "$S"/fsyncs "$WORK/writer.txt" "$CYWFM_SYSLOG".0*
 	: > "$S/kenv"; : > "$S/calls"; : > "$S/tx"; : > "$S/rx"; : > "$S/env"
 	: > "$S/order"; : > "$S/tmpnames"
 }
@@ -482,35 +494,37 @@ IQ=$TOOLS/irqfix-test.sh
 CYWFM_LOG=$WORK/irqfix.log
 export CYWFM_LOG
 reset
-CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_DWELL=0 sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
+same "irqfix: exit status 0 (the writer moves across each check)" "$?" 0
+hasNot "irqfix: no writer stall" "$OUT" 'WRITER STALLED'
 has "irqfix: card_intr removed when not given" "$S/kenv" '-u hw.cywfm.card_intr'
 has "irqfix: f2_block removed when not given" "$S/kenv" '-u hw.cywfm.f2_block'
 has "irqfix: bus_hs removed when not given" "$S/kenv" '-u hw.cywfm.bus_hs'
 hasNot "irqfix: none set when not given" "$S/kenv" 'hw.cywfm.f2_block='
 reset
-CYWFM_F2_BLOCK=1 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_F2_BLOCK=1 CYWFM_DWELL=0 sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 has "irqfix: f2_block alone" "$S/kenv" 'hw.cywfm.f2_block=1'
 has "irqfix: bus_hs still removed" "$S/kenv" '-u hw.cywfm.bus_hs'
 reset
-CYWFM_F2_BLOCK=1 CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_F2_BLOCK=1 CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 has "irqfix: f2_block with bus_hs" "$S/kenv" 'hw.cywfm.bus_hs=1'
 has "irqfix: card_intr 0" "$S/kenv" 'hw.cywfm.card_intr=0'
 has "irqfix: f2_block 1" "$S/kenv" 'hw.cywfm.f2_block=1'
 reset
 presetEnv
-CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 has "irqfix kept: card_intr is 1 again" "$S/env" 'hw.cywfm.card_intr=1'
 hasNot "irqfix kept: card_intr 0 of the run is gone" "$S/env" 'hw.cywfm.card_intr=0'
 has "irqfix kept: f2_block is 0 again" "$S/env" 'hw.cywfm.f2_block=0'
 hasNot "irqfix kept: bus_hs, unset before, stays unset" "$S/env" 'hw.cywfm.bus_hs'
 has "irqfix kept: other variables untouched" "$S/env" 'hw.cywfm.other=keep'
 reset
-CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_F2_BLOCK=1 CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_BUS_HS=1 CYWFM_CARD_INTR=0 CYWFM_F2_BLOCK=1 CYWFM_DWELL=0 sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 same "irqfix: tunables set by the run, none before: none left" "$(grep -c 'hw.cywfm.\(card_intr\|f2_block\|bus_hs\)' "$S/env")" 0
 reset
 presetEnv
 echo 1 > "$S/failat"
-CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 2 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_CARD_INTR=0 CYWFM_DWELL=0 sh "$IQ" 2 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 same "irqfix kldload failure: exit status 1" "$?" 1
 has "irqfix kldload failure: card_intr back" "$S/env" 'hw.cywfm.card_intr=1'
 hasNot "irqfix kldload failure: bus_hs stays unset" "$S/env" 'hw.cywfm.bus_hs'
@@ -521,7 +535,7 @@ presetAll
 envCywfm > "$WORK/env.before"
 CYWFM_GUARD=1 CYWFM_IRQ_FIX=1 CYWFM_DEBUG=1 CYWFM_PM=1 CYWFM_STOP_AFTER=chipid CYWFM_COUNTRY=GB \
     CYWFM_JOIN_COUNTERS=1 CYWFM_INIT_SET=3 CYWFM_BUS_HS=1 CYWFM_DWELL=0 \
-    sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+    sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 has "irqfix all kenv: card_guard was set by the run" "$S/kenv" 'hw.cywfm.card_guard=1'
 has "irqfix all kenv: country was set by the run" "$S/kenv" 'hw.cywfm.country=GB'
 envCywfm > "$WORK/env.after"
@@ -529,23 +543,23 @@ same "irqfix all kenv: hw.cywfm variables as before the run" "$(cat "$WORK/env.a
 reset
 presetAll
 echo 1 > "$S/failat"
-CYWFM_GUARD=1 CYWFM_COUNTRY=GB CYWFM_DWELL=0 sh "$IQ" 2 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_GUARD=1 CYWFM_COUNTRY=GB CYWFM_DWELL=0 sh "$IQ" 2 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 envCywfm > "$WORK/env.after"
 same "irqfix all kenv (failed load): as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
 reset
 : > "$S/env"
-CYWFM_COUNTRY=GB CYWFM_STOP_AFTER=chipid CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+CYWFM_COUNTRY=GB CYWFM_STOP_AFTER=chipid CYWFM_DWELL=0 sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 same "irqfix all kenv (none before): none left" "$(envCywfm | wc -l | tr -d ' ')" 0
 reset
 presetAll
 envCywfm > "$WORK/env.before"
-(cd "$copy" && CYWFM_DWELL=0 sh ./irqfix-test.sh 1 /tmp/cywfm-test.ko "$WORK/writer.txt") > "$OUT" 2>&1
+(cd "$copy" && CYWFM_DWELL=0 sh ./irqfix-test.sh 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt") > "$OUT" 2>&1
 envCywfm > "$WORK/env.after"
 same "irqfix copy with kenv-keep.sh: kenv as before" "$(cat "$WORK/env.after")" "$(cat "$WORK/env.before")"
 
 # temporary files: a mktemp directory in TMPDIR, gone after the run
 reset
-TMPDIR=$tmpd CYWFM_DWELL=0 sh "$IQ" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+TMPDIR=$tmpd CYWFM_DWELL=0 sh "$IQ" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 case $(head -n 1 "$S/tmpnames") in
 cywfm-irqfix.??????) echo "ok   irqfix temp: a mktemp name in TMPDIR" ;;
 *) echo "FAIL irqfix temp: name $(head -n 1 "$S/tmpnames")"; fails=$((fails + 1)) ;;
@@ -553,7 +567,7 @@ esac
 same "irqfix temp: directory gone after the run" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
 reset
 echo 1 > "$S/failat"
-TMPDIR=$tmpd CYWFM_DWELL=0 sh "$IQ" 2 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+TMPDIR=$tmpd CYWFM_DWELL=0 sh "$IQ" 2 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 same "irqfix temp: directory gone after a failed load" "$(ls -A "$tmpd" | wc -l | tr -d ' ')" 0
 same "irqfix temp: the log is where CYWFM_LOG says" "$(test -s "$CYWFM_LOG" && echo yes || echo no)" yes
 fixed=$(grep -v '^[[:space:]]*#' "$IQ" | grep '/tmp/cywfm-' | grep -v 'CYWFM_LOG\|CYWFM_WPA_LOG' | wc -l | tr -d ' ')
@@ -616,7 +630,7 @@ irq=$TOOLS/irqfix-test.sh
 reset2
 printf '%s\n' 'hw.cywfm.irq_fix=0' 'hw.cywfm.futurevar=7' 'hw.cywfm.pm=3' > "$S/env"
 envCywfm > "$WORK/env.before"
-MUTATE=1 CYWFM_COUNTRY=GB CYWFM_STOP_AFTER=chipid CYWFM_DWELL=0 sh "$irq" 1 /tmp/cywfm-test.ko "$WORK/writer.txt" > "$OUT" 2>&1
+MUTATE=1 CYWFM_COUNTRY=GB CYWFM_STOP_AFTER=chipid CYWFM_DWELL=0 sh "$irq" 1 "$WORK/cywfm-test.ko" "$WORK/writer.txt" > "$OUT" 2>&1
 envCywfm > "$WORK/env.after"
 same "irqfix-test: an unlisted variable changed during the run is back" \
     "$(grep futurevar "$WORK/env.after")" "$(grep futurevar "$WORK/env.before")"

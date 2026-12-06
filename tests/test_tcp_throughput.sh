@@ -215,6 +215,11 @@ for sig in TERM HUP; do
 	is "$sig: work directory removed" "$(ls "$WORK/tmp" | wc -l | tr -d ' ')" 0
 done
 
+# Sampler intervals whose "sleep N" no other run of this test has: the
+# checks for a sleep left behind look for them system-wide (pgrep).
+sLong=$((200000 + 2 * $$))
+sTerm=$((sLong + 1))
+
 # 7b. The sampler (-s).  Off by default: no sysctl runs, no samples file, no
 #     tx-class line.  Two samples (-s 3600: before and after), three or more
 #     (-s 1 on a run that lasts 1.5 s), both directions, a module without the
@@ -230,7 +235,7 @@ for d in to from; do
 	secs 0.5
 	classVals
 	port=$(freePort)
-	board -d $d -p "$port" -b 6553600 -n 1 -s 3600
+	board -d $d -p "$port" -b 6553600 -n 1 -s "$sLong"
 	host -d $d -p "$port" -b 6553600 -n 1 -w 20 127.0.0.1 >/dev/null
 	wait $bpid; is "$d, -s 3600: exit code" "$?" 0
 	has "$d, -s 3600: two samples, the rises" "$out" "tx-class: credit=7 flow=2 round=4 waits_per_poll=0.20 poll_us_max=900"
@@ -243,7 +248,7 @@ for d in to from; do
 	hasnot "$d, -s 3600: no address in the samples" "$CYWFM_TCP_LOG.samples" "127.0.0.1"
 	has "$d, -s 3600: only reads" "$S/sysctl.calls" "-n hw.cywfm.tx_waits"
 	hasnot "$d, -s 3600: no write" "$S/sysctl.calls" "="
-	is "$d, -s 3600: no sampler sleep left" "$(pgrep -f "^sleep 3600$" | wc -l | tr -d ' ')" 0
+	is "$d, -s 3600: no sampler sleep left" "$(pgrep -f "^sleep $sLong$" | wc -l | tr -d ' ')" 0
 	is "$d, -s 3600: no listener left" "$(leftover)" 0
 done
 secs 0.5
@@ -318,13 +323,13 @@ has "-s without sysctl: named" "$out" "sysctl not found"
 secs 1.0
 classVals
 port=$(freePort)
-PATH=$bin:$PATH sh "$BOARD" -d from -p "$port" -b 65536 -n 1 -s 3602 > "$out" 2>&1 &
+PATH=$bin:$PATH sh "$BOARD" -d from -p "$port" -b 65536 -n 1 -s "$sTerm" > "$out" 2>&1 &
 bpid=$!
 t=0; while [ ! -s "$out" ] && [ $t -lt 50 ]; do sleep 0.1; t=$((t + 1)); done
 sleep 0.5
 kill -TERM $bpid; wait $bpid; rc=$?
 is "TERM during a sampled run: exit code" "$rc" 143
-is "TERM during a sampled run: no sampler sleep left" "$(pgrep -f "^sleep 3602$" | wc -l | tr -d ' ')" 0
+is "TERM during a sampled run: no sampler sleep left" "$(pgrep -f "^sleep $sTerm$" | wc -l | tr -d ' ')" 0
 
 # 8. The host tool's arithmetic on fixed numbers.
 cat > "$WORK/arith.py" <<EOF

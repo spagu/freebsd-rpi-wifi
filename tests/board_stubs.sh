@@ -42,6 +42,10 @@ has() {		# has "what" file "fixed text"
 	if grep -qF -- "$3" "$2"; then echo "ok   $1"; else
 		echo "FAIL $1"; fails=$((fails + 1)); fi
 }
+hasRe() {	# hasRe "what" file "extended regular expression"
+	if grep -qE -- "$3" "$2"; then echo "ok   $1"; else
+		echo "FAIL $1"; fails=$((fails + 1)); fi
+}
 hasNot() {	# hasNot "what" file "fixed text"
 	if grep -qF -- "$3" "$2"; then echo "FAIL $1"; fails=$((fails + 1))
 	else echo "ok   $1"; fi

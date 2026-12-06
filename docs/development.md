@@ -11,7 +11,7 @@ make firmware   # fetch and verify the firmware files into firmware/
 make package    # FreeBSD: the release archive (see release/README.md)
 ```
 
-`make test` runs the C tests of the kernel-independent code (`tests/test_<unit>.c`, listed with their sources at the top of `tests/Makefile`), then the script tests (`tests/test_*.sh`). `tests/test_card_ps.ps1` tests `tools/prepare-card.ps1` on Windows and is not part of `make test`.
+`make test` runs the C tests of the kernel-independent code (`tests/test_<unit>.c`, listed with their sources at the top of `tests/Makefile`), then the script tests (`tests/test_*.sh`). `tests/test_card_ps.ps1` tests `tools/prepare-card.ps1` on Windows and is not part of `make test`. Script tests keep their files in their own `mktemp` directory and must pass with several `make test` running at once: a stub that stands for a wait has to wait for the event the script checks, not return at once.
 
 Code that does not need the kernel goes into its own file under `driver/` with a host test. Every file a change touches reaches 98 % of lines and branches in `make coverage` before the commit.
 
