@@ -1,11 +1,11 @@
 DESIGN SKETCH FOR DISCUSSION.  NOT COMPILED.  NOT RUN.  Not for commit.
 
-Written against releng/15.1 at bb03631fe3b7 (15.1-RELEASE-p7) from the
-files as published on the FreeBSD git mirror on 2026-11-30.  It applies
-there with `patch -p1` from the top of the tree (checked with
---dry-run).  No kernel with it has been built or booted.
+Written against releng/15.1 at 3eb35a58c77 (15.1-RELEASE-p8).  It
+applies there with `patch -p1` from the top of the tree (checked with
+`git apply --check` and --dry-run).  No kernel with it has been built
+or booted.
 
-main at 5495a0a2f4e1 (2026-11-30) has no SDIO interrupt method either.
+main at 5495a0a2f4e1 has no SDIO interrupt method either.
 On main the diff needs a rebase: the cam_ccb.h opcode hunk fails
 (comments were added around XPT_MMC_*), sdhci.h applies with fuzz, and
 sdhci(4) there runs XPT_SET_TRAN_SETTINGS from a task queue

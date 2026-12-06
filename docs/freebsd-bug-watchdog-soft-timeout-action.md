@@ -6,15 +6,14 @@ Disclosure: the analysis and this text were prepared with an AI assistant. FreeB
 
 ## What was checked
 
-The claim in [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) **holds as stated.** Decisive: `wd_softtimeout_act` occurs exactly twice in `sys/dev/watchdog/watchdog.c`, at its definition (line 72) and at the assignment in the `WDIOC_SETSOFTTIMEOUTACT` case (345 on `main`, 343 on 15.x); `wd_timeout_cb()`, the handler of both callouts, tests only `wd_pretimeout_act` (lines 250-261 on `main`).
+The claim in [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) **holds as stated.** Decisive: `wd_softtimeout_act` occurs exactly twice in `sys/dev/watchdog/watchdog.c`, at its definition (line 72) and at the assignment in the `WDIOC_SETSOFTTIMEOUTACT` case (345 on `main`, 343 on 15.1); `wd_timeout_cb()`, the handler of both callouts, tests only `wd_pretimeout_act` (lines 250-261 on `main`).
 
-| Tree | Commit | Date |
-| --- | --- | --- |
-| `releng/15.0` | `2b7df8c16dc7` | 2026-09-28 |
-| `releng/15.1` | `bb03631fe3b7` | 2026-11-16 |
-| `main` | `47372db703f5` | 2026-11-29 |
+| Tree | Commit |
+| --- | --- |
+| `releng/15.1` | `3eb35a58c77` |
+| `main` | `47372db703f5` |
 
-All read from `git.freebsd.org/src.git`. Files: `sys/dev/watchdog/watchdog.c` (in full), `sys/sys/watchdog.h`, `usr.sbin/watchdogd/watchdogd.c`, `usr.sbin/watchdogd/watchdogd.8`, `share/man/man4/watchdog.4`, `share/man/man9/watchdog.9`. 15.0 and 15.1 differ in `watchdog.c` by two type fixes (lines 113 and 145; `d08cb1dc174` on `main`); `main` adds `#ifdef COMPAT_FREEBSD14` around `wd_ioctl_patpat()` (`5b63afc09a8`), which moves the lines after it down by two. `watchdog.h` and `watchdogd.c` are identical in all three; `watchdogd.8` differs on `main` only in an e-mail address; `watchdog.4` on `main` documents the new sbintime ioctls, with the same `WDIOC_SETSOFTTIMEOUTACT` text.
+All read from the FreeBSD src repository. Files: `sys/dev/watchdog/watchdog.c` (in full), `sys/sys/watchdog.h`, `usr.sbin/watchdogd/watchdogd.c`, `usr.sbin/watchdogd/watchdogd.8`, `share/man/man4/watchdog.4`, `share/man/man9/watchdog.9`. `main` adds `#ifdef COMPAT_FREEBSD14` around `wd_ioctl_patpat()` (`5b63afc09a8`), which moves the lines after it down by two. `watchdog.h` and `watchdogd.c` are identical in both; `watchdogd.8` differs on `main` only in an e-mail address; `watchdog.4` on `main` documents the new sbintime ioctls, with the same `WDIOC_SETSOFTTIMEOUTACT` text.
 
 History: `git log -S wd_softtimeout_act` finds one commit, `4b9b732ac00` (2013-02-27, "watchdogd(8) and watchdog(4) enhancements", r247405), which added both actions, both callouts and the shared callback; its `wd_timeout_cb()` already tested only `wd_pretimeout_act` (lines 178-189 of that version). It has never read the soft action.
 
@@ -25,9 +24,8 @@ Title: watchdog(4): software watchdog timeout ignores the action set
        with WDIOC_SETSOFTTIMEOUTACT (watchdogd --softtimeout-action)
 
 System:
-  Code: the same in releng/15.0 (2b7df8c16dc7), releng/15.1
-        (bb03631fe3b7) and main (47372db703f5); unchanged since
-        4b9b732ac00 (r247405, 2013)
+  Code: the same in releng/15.1 (3eb35a58c77) and main
+        (47372db703f5); unchanged since 4b9b732ac00 (r247405, 2013)
   Seen: not run by me; an earlier report of the symptom is linked
         below
 
@@ -55,7 +53,7 @@ Actual (from the code):
   Adding --pretimeout-action printf (or panic) gives the printf line
   (or the panic) for the soft timeout.
 
-Analysis (line numbers for main; 15.x in brackets where different):
+Analysis (line numbers for main; 15.1 in brackets where different):
   sys/dev/watchdog/watchdog.c
      67 static int wd_pretimeout_act = WD_SOFT_LOG;
      72 static int wd_softtimeout_act = WD_SOFT_LOG;  /* action for
@@ -122,6 +120,6 @@ checked against the sources by me.
 2. Recheck the line numbers against the branch you quote.
 3. Mention the 2024 thread as prior discussion; no names are needed.
 
-Seen on the way, **not** part of this report: `watchdogd.c` declares `pretimeout` as `u_int` (line 79) and passes its address to `WDIOC_SETPRETIMEOUT` (line 430), which `sys/watchdog.h:44` defines as `_IOW('W', 57, sbintime_t)` (8 bytes) in all three trees, and the kernel takes the value as an `sbintime_t` (`watchdog.c:404-405` on `main`). Traced separately: a defect of its own, drafted separately in [freebsd-bug-watchdogd-pretimeout-type.md](freebsd-bug-watchdogd-pretimeout-type.md).
+Seen on the way, **not** part of this report: `watchdogd.c` declares `pretimeout` as `u_int` (line 79) and passes its address to `WDIOC_SETPRETIMEOUT` (line 430), which `sys/watchdog.h:44` defines as `_IOW('W', 57, sbintime_t)` (8 bytes) in both trees, and the kernel takes the value as an `sbintime_t` (`watchdog.c:404-405` on `main`). Traced separately: a defect of its own, drafted separately in [freebsd-bug-watchdogd-pretimeout-type.md](freebsd-bug-watchdogd-pretimeout-type.md).
 
 Context in this repository: [pi5-hang-diagnostics.md](pi5-hang-diagnostics.md) (section 4, Watchdog; measure 5).

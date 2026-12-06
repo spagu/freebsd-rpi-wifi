@@ -8,13 +8,12 @@ Disclosure: the analysis and this text were prepared with an AI assistant. FreeB
 
 | Tree | Commit | `newvers.sh` |
 | --- | --- | --- |
-| `releng/15.1` | `bb03631fe3b7` (2026-11-16) | `15.1`, `RELEASE-p7` |
-| `releng/15.0` | `2b7df8c16dc7` (2026-09-28) | `15.0`, `RELEASE-p14` |
-| `main` | `97dfe367f218` (2026-11-29) | `16.0`, `CURRENT` |
+| `releng/15.1` | `3eb35a58c77` | `15.1`, `RELEASE-p8` |
+| `main` | `97dfe367f218` | `16.0`, `CURRENT` |
 
-All three read from the FreeBSD git mirror (the boards that hold the 15.1 and 15.0 trees were not used for this). Line numbers below are for `releng/15.1`; the last column of each table says whether the statement holds on 15.0 and on `main`, with the `main` line where it moved. Paths are relative to `sys/`.
+Both read from the FreeBSD src repository (the boards that hold a 15.1 tree were not used for this). Line numbers below are for `releng/15.1`; the last column of each table says whether the statement holds on `main`, with the `main` line where it moved. Paths are relative to `sys/`.
 
-Files compared: `dev/sdio/sdio_if.m`, `sdiob.c`, `sdiob.h`, `sdio_subr.c`, `sdio_subr.h`; `dev/sdhci/sdhci.c`, `sdhci.h`, `sdhci_if.m`, `sdhci_acpi.c`; `dev/mmc/mmcbr_if.m`, `bridge.h`; `cam/mmc/mmc_sim_if.m`, `mmc_sim.c`, `mmc_xpt.c`. 15.0 and 15.1 are byte-identical in all of them except `sdiob.h` (15.1 adds a forward declaration of `struct sdio_func`, lines 76-77) and `mmc_xpt.c` (one spelling fix in a debug string, line 635). `main` differs in `sdhci.c`, `sdhci.h`, `sdiob.c`, `sdiob.h`, `sdio_subr.[ch]`, `mmc_sim.c` and `mmc_xpt.c`; none of those changes concerns the card interrupt (they add `sdio_read_2`/`sdio_write_2`, a settings task queue, clock and slot-type quirks, power-up delays, and the copying of vendor and device IDs from the common CIS).
+Files compared: `dev/sdio/sdio_if.m`, `sdiob.c`, `sdiob.h`, `sdio_subr.c`, `sdio_subr.h`; `dev/sdhci/sdhci.c`, `sdhci.h`, `sdhci_if.m`, `sdhci_acpi.c`; `dev/mmc/mmcbr_if.m`, `bridge.h`; `cam/mmc/mmc_sim_if.m`, `mmc_sim.c`, `mmc_xpt.c`. `main` differs in `sdhci.c`, `sdhci.h`, `sdiob.c`, `sdiob.h`, `sdio_subr.[ch]`, `mmc_sim.c` and `mmc_xpt.c`; none of those changes concerns the card interrupt (they add `sdio_read_2`/`sdio_write_2`, a settings task queue, clock and slot-type quirks, power-up delays, and the copying of vendor and device IDs from the common CIS).
 
 ---
 
@@ -31,32 +30,32 @@ Summary:
   poll its device.  Seen
   while writing a driver for the Wi-Fi chip (CYW43455) on the SDIO
   slot of the Raspberry Pi 5 (sdhci_acpi1, GENERIC-MMCCAM); the code
-  is the same in 15.0, 15.1 and `main` at `97dfe367f218`.
+  is the same in 15.1 and `main` at `97dfe367f218`.
 ```
 
 ## 1. What a function driver on `sdiob` can do
 
-| Fact | 15.1 | 15.0 / `main` |
+| Fact | 15.1 | `main` |
 | --- | --- | --- |
-| The interface `sdio` has four methods, `read_direct`, `write_direct`, `read_extended`, `write_extended`; the file has 78 lines and nothing else | `dev/sdio/sdio_if.m:37`, `:47`, `:57`, `:69` | same / same (file identical) |
-| `sdiob` implements exactly those four (`DEVMETHOD(sdio_read_direct, ...)` to `sdio_write_extended`), next to device and bus methods | `dev/sdio/sdiob.c:617-634`, the four at `:628-631` | same / same lines |
-| Each call builds a CCB on the periph's path and waits for it in `cam_periph_runccb()`, so every call sleeps | `sdiob.c:141-172` (CMD52), `:331` (CMD53) | same / same lines |
-| Helpers on top: `sdio_enable_func`, `sdio_disable_func`, `sdio_set_block_size`, `sdio_read_1`/`_4`, `sdio_write_1`/`_4`, `sdio_f0_read_1`, `sdio_f0_write_1` | `dev/sdio/sdio_subr.h:92-102` | same / `:92-104`, plus `sdio_read_2`, `sdio_write_2` (commit `2727bdebb366`) |
-| Each function child gets `struct sdio_func` as ivars (function number, class, vendor, device, driver data) | `sdiob.c:569`, `sdio_subr.h:65-73`, ivars `sdiob.h:66-74` | same / same, `SDIOB_IVAR_SUPPORT_MULTIBLK = BUS_IVARS_PRIVATE` (`sdiob.h:67`) |
+| The interface `sdio` has four methods, `read_direct`, `write_direct`, `read_extended`, `write_extended`; the file has 78 lines and nothing else | `dev/sdio/sdio_if.m:37`, `:47`, `:57`, `:69` | same (file identical) |
+| `sdiob` implements exactly those four (`DEVMETHOD(sdio_read_direct, ...)` to `sdio_write_extended`), next to device and bus methods | `dev/sdio/sdiob.c:617-634`, the four at `:628-631` | same lines |
+| Each call builds a CCB on the periph's path and waits for it in `cam_periph_runccb()`, so every call sleeps | `sdiob.c:141-172` (CMD52), `:331` (CMD53) | same lines |
+| Helpers on top: `sdio_enable_func`, `sdio_disable_func`, `sdio_set_block_size`, `sdio_read_1`/`_4`, `sdio_write_1`/`_4`, `sdio_f0_read_1`, `sdio_f0_write_1` | `dev/sdio/sdio_subr.h:92-102` | `:92-104`, plus `sdio_read_2`, `sdio_write_2` (commit `2727bdebb366`) |
+| Each function child gets `struct sdio_func` as ivars (function number, class, vendor, device, driver data) | `sdiob.c:569`, `sdio_subr.h:65-73`, ivars `sdiob.h:66-74` | same, `SDIOB_IVAR_SUPPORT_MULTIBLK = BUS_IVARS_PRIVATE` (`sdiob.h:67`) |
 
 So a function driver can set the interrupt enable bits of the card itself (CCCR `0x04`, IENM and IENx) with `sdio_f0_write_1()`. What happens to the interrupt after that is outside its reach.
 
 ## 2. What it cannot do
 
-| Fact | 15.1 | 15.0 / `main` |
+| Fact | 15.1 | `main` |
 | --- | --- | --- |
-| No file under `dev/sdio/` contains an interrupt method, handler type or call (searched for `intr`, `interrupt`, `irq`: only the licence text matches) | `dev/sdio/*` | same / same |
-| `struct sdiob_softc` holds the card info, the CAM periph and a CCB, and no handler or interrupt state | `sdiob.c:100-119` | same / same |
-| The SIM interface of `cam/mmc` has `get_tran_settings`, `set_tran_settings`, `cam_request`, `cam_poll`; no card interrupt | `cam/mmc/mmc_sim_if.m:40-58` | same / same (file identical) |
-| `sdhci_init()` builds `slot->intmask` from bus power, command, data, DMA and auto-CMD12 bits, plus card insert/remove for removable slots, and writes it to both `SDHCI_INT_ENABLE` and `SDHCI_SIGNAL_ENABLE`. `SDHCI_INT_CARD_INT` (`0x100`) is not part of it (the bit was part of the mask for part of one day, 2017-07-09, with an empty handler, then removed; see "Duplicate search") | `dev/sdhci/sdhci.c:385-405`, bit at `dev/sdhci/sdhci.h:216` | same / `sdhci.c:387-407`, `sdhci.h:218` |
-| `sdhci_generic_intr()` handles tuning, card presence, command, data, auto-CMD12 and bus power bits; any other bit, `SDHCI_INT_CARD_INT` included, is written back, reported as `Unexpected interrupt 0x%08x.` and followed by a register dump | `sdhci.c:2358-2435`, the rest at `:2426-2431` | same / `:2427-2504`, `:2495-2500` |
-| Under MMCCAM the slot registers a CAM SIM whose softc is the `struct sdhci_slot`; the SIM's poll routine calls `sdhci_generic_intr()`. Neither path knows the card interrupt | `sdhci.c:2602-2644` (`cam_sim_alloc` at `:2609`), `sdhci_cam_poll()` `:2734-2737` | same / `:2671-2731` (`cam_sim_alloc` at `:2690`), `:2849-2852` |
-| On ACPI systems the controller's slot is the first member of the private `struct sdhci_acpi_softc`; the interrupt handler is `sdhci_acpi_intr()`, which only calls `sdhci_generic_intr()` | `dev/sdhci/sdhci_acpi.c:97-98`, `:404-408`; handler installed at `:336-337` | same / same (file identical) |
+| No file under `dev/sdio/` contains an interrupt method, handler type or call (searched for `intr`, `interrupt`, `irq`: only the licence text matches) | `dev/sdio/*` | same |
+| `struct sdiob_softc` holds the card info, the CAM periph and a CCB, and no handler or interrupt state | `sdiob.c:100-119` | same |
+| The SIM interface of `cam/mmc` has `get_tran_settings`, `set_tran_settings`, `cam_request`, `cam_poll`; no card interrupt | `cam/mmc/mmc_sim_if.m:40-57` | same (file identical) |
+| `sdhci_init()` builds `slot->intmask` from bus power, command, data, DMA and auto-CMD12 bits, plus card insert/remove for removable slots, and writes it to both `SDHCI_INT_ENABLE` and `SDHCI_SIGNAL_ENABLE`. `SDHCI_INT_CARD_INT` (`0x100`) is not part of it (the bit was part of the mask for part of one day, 2017-07-09, with an empty handler, then removed; see "Duplicate search") | `dev/sdhci/sdhci.c:385-405`, bit at `dev/sdhci/sdhci.h:216` | `sdhci.c:387-407`, `sdhci.h:218` |
+| `sdhci_generic_intr()` handles tuning, card presence, command, data, auto-CMD12 and bus power bits; any other bit, `SDHCI_INT_CARD_INT` included, is written back, reported as `Unexpected interrupt 0x%08x.` and followed by a register dump | `sdhci.c:2358-2435`, the rest at `:2426-2431` | `:2427-2504`, `:2495-2500` |
+| Under MMCCAM the slot registers a CAM SIM whose softc is the `struct sdhci_slot`; the SIM's poll routine calls `sdhci_generic_intr()`. Neither path knows the card interrupt | `sdhci.c:2602-2644` (`cam_sim_alloc` at `:2609`), `sdhci_cam_poll()` `:2734-2737` | `:2671-2731` (`cam_sim_alloc` at `:2690`), `:2849-2852` |
+| On ACPI systems the controller's slot is the first member of the private `struct sdhci_acpi_softc`; the interrupt handler is `sdhci_acpi_intr()`, which only calls `sdhci_generic_intr()` | `dev/sdhci/sdhci_acpi.c:97-98`, `:404-408`; handler installed at `:336-337` | same (file identical) |
 
 A function driver that wants the interrupt has two ways, neither of them an interface: find the controller's SIM (for example by creating paths `bus:0:0` until `xpt_path_sim_device()` returns the bridge's parent), take its softc as `struct sdhci_slot`, and then change `slot->intmask` and wrap the bridge driver's `sdhci_read_4` method in its compiled kobj class so that the status read of `sdhci_generic_intr()` passes through the driver first. That depends on the layout of `sdhci(4)`'s CAM glue and on patching another driver's method table; it is not something a driver can rely on across releases. Or it polls.
 
@@ -64,11 +63,11 @@ A function driver that wants the interrupt has two ways, neither of them an inte
 
 The classic stack (`device mmc`, GENERIC) has no SDIO bus at all: `mmc(4)` drives memory cards only, and a kernel has either that stack or MMCCAM. A driver for an SDIO chip on the classic stack therefore attaches to the slot's `mmc` device and sends commands through the bridge methods itself.
 
-| Fact | 15.1 | 15.0 / `main` |
+| Fact | 15.1 | `main` |
 | --- | --- | --- |
-| `mmcbr_if.m` has `update_ios`, `switch_vccq`, `tune`, `retune`, `request`, `get_ro`, `acquire_host`, `release_host`; no card interrupt | `dev/mmc/mmcbr_if.m:97-161` | same / same (file identical) |
-| `sdhci_if.m` has register access, platform transfer hooks, `min_freq`, `get_card_present`, `set_uhs_timing`, `set_clock`, `reset`; no card interrupt | `dev/sdhci/sdhci_if.m:89-181` | same / same (file identical) |
-| `sdhci_start_slot()` (classic) gives the `mmc` child the `struct sdhci_slot` as its ivars, so whoever holds that device holds the slot, its mutex and `intmask` | `sdhci.c:705-707`; slot `sdhci.h:349-419` (`mtx` `:350`, `intmask` `:389`) | same / `sdhci.c:708-710`; `sdhci.h:351-427` |
+| `mmcbr_if.m` has `update_ios`, `switch_vccq`, `tune`, `retune`, `request`, `get_ro`, `acquire_host`, `release_host`; no card interrupt | `dev/mmc/mmcbr_if.m:97-161` | same (file identical) |
+| `sdhci_if.m` has register access, platform transfer hooks, `min_freq`, `get_card_present`, `set_uhs_timing`, `set_clock`, `reset`; no card interrupt | `dev/sdhci/sdhci_if.m:89-181` | same (file identical) |
+| `sdhci_start_slot()` (classic) gives the `mmc` child the `struct sdhci_slot` as its ivars, so whoever holds that device holds the slot, its mutex and `intmask` | `sdhci.c:705-707`; slot `sdhci.h:349-419` (`mtx` `:350`, `intmask` `:389`) | `sdhci.c:708-710`; `sdhci.h:351-427` |
 
 So the classic stack has no card interrupt interface either. What it has is reachability: the slot structure is handed out as ivars, and a driver can wrap the bridge class's `sdhci_read_4` there as described above. The driver this report comes from does that on the Raspberry Pi 4 and Zero 2 W (`sdhci_bcm`): the wrapper itself, as a filter of DMA status bits, has run on the Pi 4; taking the card interrupt through it ran on the Pi 4 and the Zero 2 W ([card-interrupt.md](card-interrupt.md), section 6). Under MMCCAM the same is possible only through the SIM softc, which the `sdio` interface does not hand out.
 
@@ -98,7 +97,7 @@ A handler cannot itself use `sdio_if`, because those calls sleep (section 1); it
 
 ## 6. Patch sketch
 
-[`patches/sdio-card-interrupt-sketch.diff`](../patches/sdio-card-interrupt-sketch.diff) is one possible shape of section 5, for discussion. It has never been compiled and never run, and no kernel was built with it. It is a unified diff against `releng/15.1` at `bb03631fe3b7` (15.1-RELEASE-p7, files read from the FreeBSD git mirror) and applies there with `patch -p1` from the top of the tree; only that was checked (`--dry-run`). Its header is written as a FreeBSD commit message and lists the open questions.
+[`patches/sdio-card-interrupt-sketch.diff`](../patches/sdio-card-interrupt-sketch.diff) is one possible shape of section 5, for discussion. It has never been compiled and never run, and no kernel was built with it. It is a unified diff against `releng/15.1` at `3eb35a58c77` (15.1-RELEASE-p8) and applies there with `patch -p1` from the top of the tree; only that was checked (`git apply --check` and `patch --dry-run`, no offsets or fuzz). Its header is written as a FreeBSD commit message and lists the open questions.
 
 | Part | Files | What it does |
 | --- | --- | --- |

@@ -8,17 +8,16 @@ A separate report from [freebsd-bug-watchdog-soft-timeout-action.md](freebsd-bug
 
 ## What was checked
 
-The mismatch **is real in all three trees** and is a defect on little-endian platforms. The decisive lines: `static u_int pretimeout` (`watchdogd.c:79`) is passed by address to `WDIOC_SETPRETIMEOUT` (`watchdogd.c:430`), whose `_IOW` encodes `sizeof(sbintime_t)` = 8 (`watchdog.h:44`, `ioccom.h:64` on 15.x, `:65` on `main`). The kernel copies 8 bytes from that address and passes them on as an `sbintime_t` (`watchdog.c:403` on 15.x, `:405` on `main`).
+The mismatch **is real in both trees** and is a defect on little-endian platforms. The decisive lines: `static u_int pretimeout` (`watchdogd.c:79`) is passed by address to `WDIOC_SETPRETIMEOUT` (`watchdogd.c:430`), whose `_IOW` encodes `sizeof(sbintime_t)` = 8 (`watchdog.h:44`, `ioccom.h:64` on 15.1, `:65` on `main`). The kernel copies 8 bytes from that address and passes them on as an `sbintime_t` (`watchdog.c:403` on 15.1, `:405` on `main`).
 
-| Tree | Commit | Date |
-| --- | --- | --- |
-| `releng/15.0` | `2b7df8c16dc7` | 2026-09-28 |
-| `releng/15.1` | `bb03631fe3b7` | 2026-11-16 |
-| `main` | `47372db703f5` | 2026-11-29 |
+| Tree | Commit |
+| --- | --- |
+| `releng/15.1` | `3eb35a58c77` |
+| `main` | `47372db703f5` |
 
-Read from the GitHub mirror of `freebsd-src` at those commits. Files: `usr.sbin/watchdogd/watchdogd.c` and `watchdogd.8`, `sys/sys/watchdog.h`, `sys/sys/ioccom.h`, `sys/dev/watchdog/watchdog.c`, `sys/kern/sys_generic.c`, `share/man/man4/watchdog.4`. `watchdogd.c` and `watchdog.h` are byte-identical in the three trees (and in `stable/15` at `0f5a6a0ec860`, 2026-11-28). `stable/14` still has `WDIOC_SETPRETIMEOUT _IOW('W', 47, int)` (`watchdog.h:43`), so 14.x is not affected. A code search of `main` finds no other user of `WDIOC_SETPRETIMEOUT` than `watchdogd.c`.
+Read from the FreeBSD src repository at those commits. Files: `usr.sbin/watchdogd/watchdogd.c` and `watchdogd.8`, `sys/sys/watchdog.h`, `sys/sys/ioccom.h`, `sys/dev/watchdog/watchdog.c`, `sys/kern/sys_generic.c`, `share/man/man4/watchdog.4`. `watchdogd.c` and `watchdog.h` are byte-identical in both trees (and in `stable/15` at `0f5a6a0ec860`). `stable/14` still has `WDIOC_SETPRETIMEOUT _IOW('W', 47, int)` (`watchdog.h:43`), so 14.x is not affected. A code search of `main` finds no other user of `WDIOC_SETPRETIMEOUT` than `watchdogd.c`.
 
-Copy-in, by tree: `size = IOCPARM_LEN(com)` and `copyin(uap->data, data, (u_int)size)` in `sys_ioctl()` (`sys_generic.c:679` and `:705` on 15.0 and 15.1); on `main` the same in `user_ioctl()` (`:747` and `:773`). The size comes only from the command word; the kernel cannot know that userland's object is 4 bytes.
+Copy-in, by tree: `size = IOCPARM_LEN(com)` and `copyin(uap->data, data, (u_int)size)` in `sys_ioctl()` (`sys_generic.c:679` and `:705` on 15.1); on `main` the same in `user_ioctl()` (`:747` and `:773`). The size comes only from the command word; the kernel cannot know that userland's object is 4 bytes.
 
 History: `26d6617f3e5` ("watchdog: Convert to using sbintime_t format", D49183, authored 2025-02-26, committed 2025-08-14) changed `WDIOC_SETPRETIMEOUT` from `_IOW('W', 47, int)` to `_IOW('W', 57, sbintime_t)` and converted `WDIOC_SETTIMEOUT` in `watchdogd.c`, but left `u_int pretimeout` and its `ioctl()` call as they were. Before that commit the types matched (4 and 4 bytes, seconds on both sides: the old kernel case multiplied by `SBT_1S`, as `WDIOC_SETPRETIMEOUT_14` still does at `watchdog.c:363` on `main`). The file has had no commit since.
 
@@ -31,18 +30,18 @@ Title: watchdogd(8): --pretimeout passes a u_int of seconds to
        WDIOC_SETPRETIMEOUT, which takes an sbintime_t
 
 System:
-  Code: the same in releng/15.0 (2b7df8c16dc7), releng/15.1
-        (bb03631fe3b7) and main (47372db703f5); since 26d6617f3e5
-        (2025-08-14).  stable/14 is not affected.
+  Code: the same in releng/15.1 (3eb35a58c77) and main
+        (47372db703f5); since 26d6617f3e5 (2025-08-14).  stable/14
+        is not affected.
   Seen: not run; read from the sources.
 
-Analysis (line numbers for main; 15.x in brackets where different):
-  usr.sbin/watchdogd/watchdogd.c (same lines in all three trees)
+Analysis (line numbers for main; 15.1 in brackets where different):
+  usr.sbin/watchdogd/watchdogd.c (same lines in both trees)
      79 static u_int pretimeout = 0;
     708                 pretimeout = fetchtimeout(0, lopt, optarg, 0);
     430         error = ioctl(fd, WDIOC_SETPRETIMEOUT, &pretimeout);
     740         if (pretimeout >= timeout_sec) {   /* seconds */
-  sys/sys/watchdog.h (all three trees)
+  sys/sys/watchdog.h (both trees)
      44 #define WDIOC_SETPRETIMEOUT _IOW('W', 57, sbintime_t)
   sys/kern/sys_generic.c
     747 [679] size = IOCPARM_LEN(com);                     /* 8 */
@@ -112,7 +111,7 @@ Suggested fix (two lines in watchdog_onoff(), watchdogd.c:429-430):
   type of the variable instead would also touch the seconds check at
   line 740.
 
-Documentation: watchdog(4) on 15.0 and 15.1 still lists
+Documentation: watchdog(4) on 15.1 still lists
   WDIOC_SETPRETIMEOUT with an int argument; main has sbintime_t.
 
 Related, not duplicates: PR 292616 (14 userland on a 15 kernel, fixed
@@ -132,7 +131,7 @@ checked against the sources by me.
 
 ## Before sending
 
-1. Run the read-back on a stock 15.x system (amd64 or arm64) and paste the value, or the two error lines if the daemon exits; say which architecture.
+1. Run the read-back on a stock 15.1 system (amd64 or arm64) and paste the value, or the two error lines if the daemon exits; say which architecture.
 2. Recheck the line numbers against the branch you quote.
 3. If [freebsd-bug-watchdog-soft-timeout-action.md](freebsd-bug-watchdog-soft-timeout-action.md) is filed first, mention its PR number here: the soft-timeout test there uses no `--pretimeout`, so the two do not mix.
 
@@ -140,4 +139,4 @@ Seen on the way, **not** part of this report (each read from source only):
 - `-x exit_timeout` has been parsed but never used since `69f7d6912a2` (Control ioctl, 2025), which replaced `watchdog_patpat(exit_timeout)` with `watchdog_control(WD_CTRL_DISABLE)`; it is also a `u_int` holding an `sbintime_t` (`watchdogd.c:78`, `:701`), whose low 32 bits are 0 for whole seconds; `watchdogd.8` still documents `-x`.
 - The error message of the seconds check prints `ts.tv_sec` from an uninitialised local `struct timespec ts` (`watchdogd.c:639`, `:744`).
 - `timeout < WD_TO_1SEC` (`watchdogd.c:737`) compares an `sbintime_t` with 30, a power-of-two-nanoseconds exponent.
-- `WDIOC_GETTIMELEFT` returns the seconds since the last pat, not the seconds left (`wd_get_time_left()`, `watchdog.c:240` on `main`, `:238` on 15.x).
+- `WDIOC_GETTIMELEFT` returns the seconds since the last pat, not the seconds left (`wd_get_time_left()`, `watchdog.c:240` on `main`, `:238` on 15.1).
