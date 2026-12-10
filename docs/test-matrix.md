@@ -1,6 +1,6 @@
 # Test matrix
 
-Every feature of `cywfm` against every board and kernel it is tested on. The tree is module version `0.22.17-t94` (README badge); `0.22.17-t94` changes only when the flow control stall guard forgets its re-join (host-tested, not compiled on a board); `0.22.16-t93` changes only source comments, not compiled on a board; `0.22.15-t92` adds only the split SAE drop counters and their debug line, compiled for `mmcbr` and `sdiob` on the Pi 4 and not run. The main tables are for FreeBSD 15.1, RELEASE, arm64: each column is one board on that release, and another release gets its own column or replaces these. Measured at `0.22.13-t90`: the tree was built on the Pi 4, the Zero 2 W and the Pi 5 for `mmcbr` (15.1-RELEASE-p7), `-Werror`, 0 warnings, the same `cywfm.ko` on all three (SHA-256 starting `f4bbd475`), and run on each (runs b22, d29 and e19). The Pi 5 `sdiob` build was compiled against the 15.1 headers and not loaded. The runs of `0.22.14-t91` are the external SAE steps B1 and B2 on the Pi 5 and the Zero 2 W (runs e20 and d30); every other cell is from the runs named in the run key. The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board and kernel it is tested on. The tree is module version `0.22.18-t95` (README badge); `0.22.18-t95` adds the Raspberry Pi 3 Model B profile and its firmware list entry and was built and run on that board alone (run f1); `0.22.17-t94` changes only when the flow control stall guard forgets its re-join (host-tested, not compiled on a board); `0.22.16-t93` changes only source comments, not compiled on a board; `0.22.15-t92` adds only the split SAE drop counters and their debug line, compiled for `mmcbr` and `sdiob` on the Pi 4 and not run. The main tables are for FreeBSD 15.1, RELEASE, arm64: each column is one board on that release, and another release gets its own column or replaces these. Measured at `0.22.13-t90`: the tree was built on the Pi 4, the Zero 2 W and the Pi 5 for `mmcbr` (15.1-RELEASE-p7), `-Werror`, 0 warnings, the same `cywfm.ko` on all three (SHA-256 starting `f4bbd475`), and run on each (runs b22, d29 and e19). The Pi 5 `sdiob` build was compiled against the 15.1 headers and not loaded. The runs of `0.22.14-t91` are the external SAE steps B1 and B2 on the Pi 5 and the Zero 2 W (runs e20 and d30); every other cell is from the runs named in the run key. The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
 
 Runs behind the tables, by module version:
 
@@ -13,6 +13,7 @@ Runs behind the tables, by module version:
 - b21 and d28 (`0.22.11-t88`): on the Pi 4 the unload against concurrent reads, `mgmt_frame` by length and interface state, the stall count on channel 11 and a second capture of the first join; the Zero 2 W as monitor in that capture.
 - e18, the Pi 5 (`0.22.11-t88`): three boots from `rc.conf` with the board profile, firmware start, WPA2-PSK join and DHCP.
 - b22, d29 and e19 (`0.22.13-t90`, the Pi 4, the Zero 2 W, the Pi 5): 20 reload cycles with the network, the teardown race in three modes (20 loads each), `btc_mode` after each bring-up step; on the Pi 4 and the Pi 5 30 first joins at fixed delays with the scan counts; on the Pi 4 TCP towards the board with the drop classes.
+- f1, the Pi 3 Model B (`0.22.18-t95`): the board profile, firmware start, 20 reload cycles with a scan, a WPA2-PSK join, DHCP and pings.
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -29,13 +30,14 @@ A ✓ is a result from a run named in the run key; nothing is inferred from anot
 
 ## Configurations
 
-Three combinations are tested, all on FreeBSD 15.1.
+Four combinations are tested, all on FreeBSD 15.1.
 
 | Column | Board | FreeBSD | Kernel |
 | --- | --- | --- | --- |
 | P4 15.1 | Pi 4 Model B | 15.1 (p7) | GENERIC |
 | Z 15.1 | Pi Zero 2 W | 15.1 (p7) | GENERIC |
 | P5 15.1 | Pi 5 Model B | 15.1 (p7) | GENERIC |
+| P3 15.1 | Pi 3 Model B | 15.1 (p7) | GENERIC |
 
 The `sdiob` route on the Pi 5 (a kernel with `options MMCCAM`) is compiled for 15.1 and not run on 15.1; see [pi5.md](pi5.md).
 
@@ -43,94 +45,94 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 
 ## Station, bring-up and diagnostics
 
-| Feature | P4 15.1 | Z 15.1 | P5 15.1 |
-| --- | --- | --- | --- |
-| **Bring-up** | | | |
-| Module load, card and chip ID read | ✓ | ✓ | ✓ |
-| Firmware start | ✓ | ✓ | ✓ |
-| Reload without restart | ✓ | ✓ | ✓ |
-| Boot from `rc.conf` | ✓ | ✓ | ✓ |
-| Card-install script (`prepare-card`, `card-install.sh`) | · | · | · |
-| Released binary from `release/` | · | · | · |
-| **Station** | | | |
-| Scan | ✓ | ✓ | · |
-| Scan lists TKIP-only, WEP and mixed-TKIP networks | · | · | · |
-| Association at 2.4 GHz | ✓ | ✓ | · |
-| Association at 5 GHz | ◐ | n/a | · |
-| WPA2-PSK | ✓ | ✓ | ✓ |
-| WPA-PSK (TKIP) | · | · | · |
-| WEP | · | ◐ | · |
-| Open network | · | · | · |
-| DHCP | ✓ | ✓ | ✓ |
-| Traffic: ping flood and TCP | ✓ | ✓ | ◐ |
-| TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | ✓ | · | · |
-| Queue-full drops by class (`tx_drop.queue_full_credit`, `_flow`, `_round`) | ◐ | · | · |
-| First join at a fixed delay after `wlan0` is created (`tools/first-join-delay.sh`) | ✓ | · | ✓ |
-| No scan refused during a join (`scan_busy`, cancel at join start `scan_join_cancels`) | ◐ | · | ◐ |
-| Probe burst before the first join (`join_seq_burst`) | · | · | · |
-| Destroy `wlan0` while ioctls run, three modes (`tools/teardown-race-test.sh`) | ✓ | ✓ | ✓ |
-| Reassociation after an access point restart | · | · | · |
-| Regulatory country | ✓ | ✓ | · |
-| Firmware country claimed at attach (`country_claim`) | ✓ | ◐ | · |
-| Request element check (`join_ie_differs`) | ◐ | ◐ | · |
-| Rejoin on a differing element (`join_ie_rejoin`) | ◐ | ◐ | · |
-| 802.11w (`mfp=1`) | ◐ | ◐ | · |
-| WPA3-SAE probes: `sae_ext` in `cap`, `event_msgs_ext`, `wpa_auth` 0x40000 (`tools/sae-test.sh` P1 to P3) | · | · | · |
-| WPA3-SAE driver side, off by default: `sae=0` regression, `sae=1` without a WPA3 network, refused `TX`; on the Zero 2 W the result "no firmware route" (`tools/sae-test.sh` B1, B2) | · | ✓ | ◐ |
-| WPA3-SAE request event, `mgmt_frame` and teardown inside an external authentication (`tools/sae-test.sh` B3 to B5; needs a WPA3 access point) | · | · | · |
-| Power save (`pm`) | ◐ | ◐ | · |
-| **Diagnostics** | | | |
-| `fw_get` probes | ✓ | ✓ | · |
-| Counters and stage under `sysctl hw.cywfm` | ✓ | ✓ | · |
-| Board report (`board-report.sh`) | ✓ | ✓ | · |
-| Self-test (`self-test.sh`) | ◐ | ✓ | · |
-| Chip state and unload reset (`chip_state`, `unload_reset`) | ◐ | ◐ | · |
-| Unload against concurrent reads, errno counted (`tools/unload-gate-test.sh`, `tools/sysctl-read.c`) | · | · | · |
-| `btc_mode` read, command count, listing, non-root, no poll thread (`tools/btc-mode-test.sh`) | ✓ | ✓ | ✓ |
-| Monitor probe (`mon_probe`, `mon_set`) | · | ✓ | · |
-| Monitor interface (`hw.cywfm.monitor`) | ◐ | ◐ | · |
-| Pi 5 `WL_ON` from the module (`pi5_wl_on`) | n/a | n/a | · |
+| Feature | P4 15.1 | Z 15.1 | P5 15.1 | P3 15.1 |
+| --- | --- | --- | --- | --- |
+| **Bring-up** | | | | |
+| Module load, card and chip ID read | ✓ | ✓ | ✓ | ✓ |
+| Firmware start | ✓ | ✓ | ✓ | ✓ |
+| Reload without restart | ✓ | ✓ | ✓ | ✓ |
+| Boot from `rc.conf` | ✓ | ✓ | ✓ | · |
+| Card-install script (`prepare-card`, `card-install.sh`) | · | · | · | · |
+| Released binary from `release/` | · | · | · | · |
+| **Station** | | | | |
+| Scan | ✓ | ✓ | · | ✓ |
+| Scan lists TKIP-only, WEP and mixed-TKIP networks | · | · | · | · |
+| Association at 2.4 GHz | ✓ | ✓ | · | ✓ |
+| Association at 5 GHz | ◐ | n/a | · | n/a |
+| WPA2-PSK | ✓ | ✓ | ✓ | ✓ |
+| WPA-PSK (TKIP) | · | · | · | · |
+| WEP | · | ◐ | · | · |
+| Open network | · | · | · | · |
+| DHCP | ✓ | ✓ | ✓ | ✓ |
+| Traffic: ping flood and TCP | ✓ | ✓ | ◐ | · |
+| TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | ✓ | · | · | · |
+| Queue-full drops by class (`tx_drop.queue_full_credit`, `_flow`, `_round`) | ◐ | · | · | · |
+| First join at a fixed delay after `wlan0` is created (`tools/first-join-delay.sh`) | ✓ | · | ✓ | · |
+| No scan refused during a join (`scan_busy`, cancel at join start `scan_join_cancels`) | ◐ | · | ◐ | · |
+| Probe burst before the first join (`join_seq_burst`) | · | · | · | · |
+| Destroy `wlan0` while ioctls run, three modes (`tools/teardown-race-test.sh`) | ✓ | ✓ | ✓ | · |
+| Reassociation after an access point restart | · | · | · | · |
+| Regulatory country | ✓ | ✓ | · | ✓ |
+| Firmware country claimed at attach (`country_claim`) | ✓ | ◐ | · | · |
+| Request element check (`join_ie_differs`) | ◐ | ◐ | · | · |
+| Rejoin on a differing element (`join_ie_rejoin`) | ◐ | ◐ | · | · |
+| 802.11w (`mfp=1`) | ◐ | ◐ | · | · |
+| WPA3-SAE probes: `sae_ext` in `cap`, `event_msgs_ext`, `wpa_auth` 0x40000 (`tools/sae-test.sh` P1 to P3) | · | · | · | · |
+| WPA3-SAE driver side, off by default: `sae=0` regression, `sae=1` without a WPA3 network, refused `TX`; on the Zero 2 W the result "no firmware route" (`tools/sae-test.sh` B1, B2) | · | ✓ | ◐ | · |
+| WPA3-SAE request event, `mgmt_frame` and teardown inside an external authentication (`tools/sae-test.sh` B3 to B5; needs a WPA3 access point) | · | · | · | · |
+| Power save (`pm`) | ◐ | ◐ | · | · |
+| **Diagnostics** | | | | |
+| `fw_get` probes | ✓ | ✓ | · | · |
+| Counters and stage under `sysctl hw.cywfm` | ✓ | ✓ | · | · |
+| Board report (`board-report.sh`) | ✓ | ✓ | · | ◐ |
+| Self-test (`self-test.sh`) | ◐ | ✓ | · | · |
+| Chip state and unload reset (`chip_state`, `unload_reset`) | ◐ | ◐ | · | · |
+| Unload against concurrent reads, errno counted (`tools/unload-gate-test.sh`, `tools/sysctl-read.c`) | · | · | · | · |
+| `btc_mode` read, command count, listing, non-root, no poll thread (`tools/btc-mode-test.sh`) | ✓ | ✓ | ✓ | · |
+| Monitor probe (`mon_probe`, `mon_set`) | · | ✓ | · | · |
+| Monitor interface (`hw.cywfm.monitor`) | ◐ | ◐ | · | · |
+| Pi 5 `WL_ON` from the module (`pi5_wl_on`) | n/a | n/a | · | n/a |
 
 ## Access point, bus and power, offloads
 
-| Feature | P4 15.1 | Z 15.1 | P5 15.1 |
-| --- | --- | --- | --- |
-| **Access point** | | | |
-| `hostap`, open | ◐ | ◐ | · |
-| `hostap`, WPA2-PSK (`hostapd`) | ◐ | ◐ | · |
-| `hostap`, static WEP | · | ◐ | · |
-| `hostap`, WPA/WPA2 mixed, CCMP in both elements | ◐ | ✓ | · |
-| `hostap`, WPA-PSK (TKIP) only, and mixed with TKIP in both elements | · | ◐ | · |
-| `hostap`, hidden SSID (`hidessid`): client returns after a kick and a vap re-create | · | ✓ | · |
-| `hostap`, hidden SSID on a running BSS without a restart (`ap_hide_live`) | ◐ | ◐ | · |
-| `hostap`, no open BSS after `hostapd` stops | ✓ | ✓ | · |
-| `hostap`, interface-up started again (`ap_up_retry`) | ◐ | ◐ | · |
-| 40 and 80 MHz (`ap_wide`) | · | n/a | · |
-| DFS channels | · | n/a | · |
-| Second interface, station and access point | · | · | · |
-| `hostap`, remove a station (`ap_kicks`) | · | ✓ | · |
-| `hostap`, stop and start of the access point, client returns | · | ✓ | · |
-| `hostap`, vap destroy and create, client returns | · | ✓ | · |
-| Unload with the access point vap up | · | ✓ | · |
-| **Bus and power** | | | |
-| Shared-interrupt filter (`irq_fix`) | ✓ | n/a | n/a |
-| Start with `irq_fix=0` | ✓ | ✓ | · |
-| `card_guard=1` | ✓ | ✓ | · |
-| High-speed bus (`bus_hs`) | ✓ | ✓ | · |
-| Aggregated receive (`glom_rx`) | ✓ | ✓ | · |
-| CMD53 in block mode on function 2 (`f2_block`) | ✓ | ✓ | · |
-| Card interrupt (`card_intr`) | ✓ | ✓ | · |
-| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | ◐ | ◐ | · |
-| Bus sleep (`bus_sleep`) | ✓ | n/a | · |
-| Error recovery (`recover`, `fault`, `fault_inject`) | ◐ | ◐ | · |
-| Flow control stall guard (`fc_stall_ms`) | ✓ | · | · |
-| Poll pacing while the firmware holds the data | ◐ | · | · |
-| `sdiob` bus layer stages | n/a | n/a | n/a |
-| **Firmware offloads** | | | |
-| ARP offload | ✓ | ✓ | · |
-| ND offload | n/a | ✓ | · |
-| Packet filter | ◐ | ◐ | · |
-| Keep-alive | ◐ | ◐ | · |
+| Feature | P4 15.1 | Z 15.1 | P5 15.1 | P3 15.1 |
+| --- | --- | --- | --- | --- |
+| **Access point** | | | | |
+| `hostap`, open | ◐ | ◐ | · | · |
+| `hostap`, WPA2-PSK (`hostapd`) | ◐ | ◐ | · | · |
+| `hostap`, static WEP | · | ◐ | · | · |
+| `hostap`, WPA/WPA2 mixed, CCMP in both elements | ◐ | ✓ | · | · |
+| `hostap`, WPA-PSK (TKIP) only, and mixed with TKIP in both elements | · | ◐ | · | · |
+| `hostap`, hidden SSID (`hidessid`): client returns after a kick and a vap re-create | · | ✓ | · | · |
+| `hostap`, hidden SSID on a running BSS without a restart (`ap_hide_live`) | ◐ | ◐ | · | · |
+| `hostap`, no open BSS after `hostapd` stops | ✓ | ✓ | · | · |
+| `hostap`, interface-up started again (`ap_up_retry`) | ◐ | ◐ | · | · |
+| 40 and 80 MHz (`ap_wide`) | · | n/a | · | n/a |
+| DFS channels | · | n/a | · | n/a |
+| Second interface, station and access point | · | · | · | · |
+| `hostap`, remove a station (`ap_kicks`) | · | ✓ | · | · |
+| `hostap`, stop and start of the access point, client returns | · | ✓ | · | · |
+| `hostap`, vap destroy and create, client returns | · | ✓ | · | · |
+| Unload with the access point vap up | · | ✓ | · | · |
+| **Bus and power** | | | | |
+| Shared-interrupt filter (`irq_fix`) | ✓ | n/a | n/a | n/a |
+| Start with `irq_fix=0` | ✓ | ✓ | · | · |
+| `card_guard=1` | ✓ | ✓ | · | · |
+| High-speed bus (`bus_hs`) | ✓ | ✓ | · | · |
+| Aggregated receive (`glom_rx`) | ✓ | ✓ | · | · |
+| CMD53 in block mode on function 2 (`f2_block`) | ✓ | ✓ | · | · |
+| Card interrupt (`card_intr`) | ✓ | ✓ | · | · |
+| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | ◐ | ◐ | · | · |
+| Bus sleep (`bus_sleep`) | ✓ | n/a | · | n/a |
+| Error recovery (`recover`, `fault`, `fault_inject`) | ◐ | ◐ | · | · |
+| Flow control stall guard (`fc_stall_ms`) | ✓ | · | · | · |
+| Poll pacing while the firmware holds the data | ◐ | · | · | · |
+| `sdiob` bus layer stages | n/a | n/a | n/a | n/a |
+| **Firmware offloads** | | | | |
+| ARP offload | ✓ | ✓ | · | · |
+| ND offload | n/a | ✓ | · | · |
+| Packet filter | ◐ | ◐ | · | · |
+| Keep-alive | ◐ | ◐ | · | · |
 
 ## Not implemented and known limits
 
@@ -267,6 +269,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | b22 | P4 15.1 | `0.22.13-t90` (`mmcbr`) | [boards.md](boards.md#pi-4-teardown-join-scans-and-tcp-02213-t90): 20 reload cycles with the network, 30 first joins at delays of 2, 8 and 30 s, teardown race R, W and S (20 loads each), `btc_mode` in 3 loads, TCP towards the board on channel 36 in 3 runs |
 | d29 | Z 15.1 | `0.22.13-t90` | [boards.md](boards.md#zero-2-w-teardown-and-reload-02213-t90): 20 reload cycles with the network and a scan, teardown race R, W and S, `btc_mode` in 3 loads |
 | e19 | P5 15.1 | `0.22.13-t90` (`mmcbr`) | [boards.md](boards.md#pi-5-teardown-and-join-scans-02213-t90): dump device set, 20 reload cycles with the network, 30 first joins at delays of 2, 8 and 30 s, teardown race R, W and S, `btc_mode` in 3 loads |
+| f1 | P3 15.1 | `0.22.18-t95` (`mmcbr`) | [boards.md](boards.md#raspberry-pi-3-model-b): load stopped at `chipid`, full start, 20 reload cycles with the network and a scan; board report from the board's saved device tree |
 | d30 | Z 15.1 | `0.22.14-t91` (`mmcbr`) | [boards.md](boards.md#zero-2-w-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 and B2, 20 cycles each |
 | e20 | P5 15.1 | `0.22.14-t91` (`mmcbr`, two builds) | [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 (20 cycles on each build) and B2 (20 cycles on each build) |
 
@@ -274,7 +277,8 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 
 Newest runs per feature, by key. Runs below `0.22` are named without results.
 
-- **Module load, firmware start, reload:** P4 15.1 b1, b7, b22; Z 15.1 d1, d5, d29; P5 15.1 e18, e19.
+- **Module load, firmware start, reload:** P4 15.1 b1, b7, b22; Z 15.1 d1, d5, d29; P5 15.1 e18, e19; P3 15.1 f1.
+- **Pi 3 Model B:** f1 (scan, association at 2.4 GHz, WPA2-PSK, DHCP, country GB). The board report ◐ was made on another computer from the board's `ofwdump -ap` output, not by the script on the board. Boot from `rc.conf` was not run.
 - **Boot from `rc.conf`:** b1, b7, d1, d5, d24, e18.
 - **Released binary:** no run of the release file at this version on 15.1. b1 and d1 ran an earlier file.
 - **Card-install script:** host tests only (`tests/test_card.sh`, `test_card_install.sh`, the Windows script on folders). Never run on a card or a board ([install-card.md](install-card.md)).

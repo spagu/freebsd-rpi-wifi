@@ -26,7 +26,7 @@ testFind(void)
 {
 	static const char *const pi5Names[] = { "raspberrypi,5-model-b",
 	    "raspberrypi,5-compute-module", "raspberrypi,500" };
-	const struct cywfmBoard *zero, *pi4, *pi5, *other;
+	const struct cywfmBoard *zero, *pi3, *pi4, *pi5, *other;
 	size_t i;
 
 	zero = cywfmBoardFind("raspberrypi,model-zero-2-w");
@@ -36,6 +36,20 @@ testFind(void)
 	    zero->wlOnSocPin == 41);
 	/* Its SD card has its own controller type and interrupt line. */
 	CHECK(!zero->sharedIrq);
+
+	/*
+	 * The Pi 3 Model B: the SD card lives on GPIO 48-53, so those pins
+	 * are never taken; WL_ON is on the expander, the interrupt is the
+	 * controller's own and the chip table names the files.
+	 */
+	pi3 = cywfmBoardFind("raspberrypi,3-model-b");
+	CHECK(strcmp(pi3->name, "Raspberry Pi 3 Model B") == 0);
+	CHECK(pi3 != zero && !pi3->freeCardPins && !pi3->pullUpStart &&
+	    pi3->wlOnSocPin < 0 && !pi3->sharedIrq);
+	CHECK(pi3->numFw == 0 && pi3->fw == NULL && !pi3->sdiobOnly &&
+	    pi3->hostDriver == NULL && !pi3->fwPins && pi3->product == NULL);
+	CHECK(cywfmBoardFwFind(pi3, 0xa9a6, 1) == NULL);
+	CHECK(!pi3->cardIntrOn && !pi3->f2BlockOn && !pi3->busHsOn);
 
 	pi4 = cywfmBoardFind("raspberrypi,4-model-b");
 	CHECK(strcmp(pi4->name, "Raspberry Pi 4 Model B") == 0);
@@ -91,13 +105,14 @@ testFind(void)
 	other = cywfmBoardFind(NULL);
 	CHECK(other != pi4 && other != zero);
 	CHECK(cywfmBoardFind("raspberrypi,400") == other);
-	CHECK(cywfmBoardFind("raspberrypi,3-model-b") == other);
 	CHECK(cywfmBoardFind("") == other);
 	/* Only the whole name counts. */
 	CHECK(cywfmBoardFind("raspberrypi,model-zero-2-w-x") == other);
 	CHECK(cywfmBoardFind("raspberrypi,model-zero-2") == other);
 	CHECK(cywfmBoardFind("raspberrypi,4-model-b-x") == other);
 	CHECK(cywfmBoardFind("raspberrypi,4-model") == other);
+	CHECK(cywfmBoardFind("raspberrypi,3-model-b-plus") == other);
+	CHECK(pi3 != other && pi3 != pi4);
 	CHECK(strcmp(other->name, "unlisted board, Raspberry Pi 4 pins") == 0);
 	/* The fallback has the hardware of the Pi 4 entry, no tuning. */
 	CHECK(other->compatible == NULL);

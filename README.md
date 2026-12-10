@@ -6,7 +6,7 @@
   <img alt="FreeBSD 15.1 arm64" src="https://img.shields.io/badge/FreeBSD-15.1%20arm64-AB2B28?style=flat-square&labelColor=1f2328&logo=freebsd&logoColor=white">
   <img alt="Raspberry Pi 4 Model B, 5 Model B and Zero 2 W" src="https://img.shields.io/badge/Raspberry%20Pi-4%20B%20%C2%B7%205%20B%20%C2%B7%20Zero%202%20W-C51A4A?style=flat-square&labelColor=1f2328&logo=raspberrypi&logoColor=white">
   <img alt="Wi-Fi: WPA2-PSK" src="https://img.shields.io/badge/Wi--Fi-WPA2--PSK-0A7EA4?style=flat-square&labelColor=1f2328">
-  <img alt="Version 0.22.17-t94" src="https://img.shields.io/badge/version-0.22.17--t94-3D7EBB?style=flat-square&labelColor=1f2328">
+  <img alt="Version 0.22.18-t95" src="https://img.shields.io/badge/version-0.22.18--t95-3D7EBB?style=flat-square&labelColor=1f2328">
   <img alt="Host test coverage 100%" src="https://img.shields.io/badge/host%20tests-100%25%20coverage-2DA44E?style=flat-square&labelColor=1f2328">
   <img alt="Licence BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-6E7781?style=flat-square&labelColor=1f2328">
 </p>
@@ -25,12 +25,12 @@ FreeBSD ships no driver for the Wi-Fi chip on Raspberry Pi boards. `cywfm` is on
 | --- | --- | --- | --- |
 | Pi 4 Model B Rev 1.4 | CYW43455 | 2.4 + 5 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
 | Pi Zero 2 W Rev 1.0 | 43430 family | 2.4 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
+| Pi 3 Model B Rev 1.2 | 43430 family | 2.4 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
 | Pi 4 Model B, other revisions | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 | Compute Module 4 (wireless) | CYW43455 or CYW43456 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 | Pi 400 | CYW43456 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 | Pi 3 Model B+, 3 Model A+ | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 | Pi Zero 2 W, other revisions | 43436 or 43430 | 2.4 GHz | ◌ expected to work, [report wanted](#test-your-board) |
-| Pi 3 Model B | 43430 family | 2.4 GHz | · needs a board profile |
 | Pi 5 Model B | CYW43455 | 2.4 + 5 GHz | ✓ **works**: [Pi 5 notes](docs/pi5.md) |
 | Compute Module 5, Pi 500 | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 
@@ -65,7 +65,7 @@ Guide, and the serial console for a board with no network yet: [docs/install-car
 Needs kernel sources in `/usr/src/sys`.
 
 ```
-make install-firmware   # Pi Zero 2 W: tools/fetch-firmware.sh -i -c 43436s
+make install-firmware   # Pi Zero 2 W: tools/fetch-firmware.sh -i -c 43436s; Pi 3 Model B: -c 43430
 make module
 make load
 ifconfig wlan0 create wlandev cywfm0

@@ -44,7 +44,7 @@ mkdir "$WORK/bin"
 for c in fetch curl; do
 	printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/$c"; chmod +x "$WORK/bin/$c"
 done
-for chip in 43455 43456 43436s; do
+for chip in 43455 43456 43436s 43430; do
 	ok "copies of $chip without the network" env PATH="$WORK/bin:$PATH" \
 	    sh "$REPO/tools/fetch-firmware.sh" -c "$chip" -d "$WORK/out"
 	ok "$chip: code file made" sh -c "ls '$WORK/out'/brcmfmac$chip-sdio.*.bin"

@@ -47,8 +47,9 @@
  * address 0.  Revision 1 is the CYW43438 of the Raspberry Pi 3 Model B
  * and Zero W, and also the 43436s of the Zero 2 W, which takes other
  * files: that choice belongs to the board (cywfm_board.c).  Revision 1
- * has run on the Zero 2 W only, with the 43436s files, up to a scan
- * (2026-11-27); the CYW43438 boards and later revisions have not run.
+ * has run on the Zero 2 W with the 43436s files and on the Pi 3 Model B
+ * with the 43436s code file under the 43430 name; later revisions have
+ * not run.
  */
 #define	CYW4345_RAM	0x198000u
 #define	CYW43455_FW	"brcmfmac43455-sdio"

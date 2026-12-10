@@ -13,7 +13,7 @@ The chip of every board other than the Pi 4 Model B, the Pi Zero 2 W and the Pi 
 | Compute Module 4 (wireless variants) | CYW43455 or CYW43456 by variant (the firmware repository carries files for both) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Pi 400 | CYW43456 (`0x4345` rev 9) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no; chip selection and firmware fetch are in the module, never run |
 | Pi 3 Model B+, 3 Model A+ | CYW43455 **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
-| Pi 3 Model B | CYW43438 (43430 family) **unverified** | 2.4 GHz | GENERIC | arm64 | no |
+| Pi 3 Model B Rev 1.2 | 43430 family (`0xa9a6` rev 1, read from the chip; runs the 43436s code file, which the firmware repository links for this board) | 2.4 GHz | GENERIC | arm64, 15.1 | **yes**; newest run `0.22.18-t95`. See [Raspberry Pi 3 Model B](#raspberry-pi-3-model-b) |
 | Pi Zero 2 W Rev 1.0 | 43430 family (`0xa9a6` rev 1, read from the chip; the board's device tree names the firmware `brcmfmac43436s-sdio` for it) | 2.4 GHz | GENERIC | arm64, 15.1 | **yes**; newest run `0.22.13-t90`. Needs `dtoverlay=mmc` removed from `config.txt`. See [Raspberry Pi Zero 2 W](#raspberry-pi-zero-2-w) |
 | Pi Zero 2 W, other revisions | 43436 or 43430, by board revision **unverified** | 2.4 GHz | GENERIC | arm64 | no |
 | Pi 5 Model B | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC, started through UEFI firmware (the controller is driven by `sdhci_acpi`) | arm64, boots through UEFI firmware (ACPI) | **yes**, stock GENERIC; newest run `0.22.13-t90`. See [Raspberry Pi 5](#raspberry-pi-5) |
@@ -27,7 +27,7 @@ The module knows boards by the first `compatible` string of the device tree root
 
 - **Same chip, same SoC family (Pi 3 B+, 3 A+, CM4, other Pi 4 revisions):** the NVRAM file named after the board, and a check of the controller pins and the chip's power line, which the module switches itself (`hw.cywfm.manage_pins`). The shared interrupt of Finding 4 ([hardware.md](hardware.md)) was established on the Pi 4 only.
 - **CYW43456 (Pi 400, some Compute Module 4 variants):** chip ID `0x4345` at revision 9, against revision 6 on the Pi 4; OpenBSD `bwfm(4)` and Linux `brcmfmac` tell the two apart the same way (read in source). The module selects by revision (`driver/cywfm_chip.c`), names the chip `CYW43456` in `hw.cywfm.chip_name`, asks for `brcmfmac43456-sdio` files and logs that the chip is untested. `tools/fetch-firmware.sh -c 43456` fetches the three files (firmware 7.45.96.252) with checked SHA-256 sums. **Not tested:** no such chip has been run, the files have never been loaded, and its card ID is not known here. RAM base and start path are the same in both reference drivers. Still open: pins, power line and NVRAM of the board.
-- **43430 family (Pi 3 B; the Zero 2 W runs, see below):** the start path for a chip with an ARM Cortex-M3 and a separate memory core is in the module (`driver/cywfm_cm3.c`) and has run on the Zero 2 W. Chip `0xa9a6` rev 1 on a board the module does not know gets the Pi 4's pin handling and the file names `brcmfmac43430-sdio`: both are **not tested**, and the Pi 4's pin handling sets GPIO 48 to 53 to inputs, which is wrong for a board whose SD card is on those pins. Such a board needs a profile in `driver/cywfm_board.c` (pins, power line, order of the power-up, firmware files) before a load. Frames, commands, events and the data path are the same protocol.
+- **43430 family (the Pi 3 Model B and the Zero 2 W run, see below):** the start path for a chip with an ARM Cortex-M3 and a separate memory core is in the module (`driver/cywfm_cm3.c`). Chip `0xa9a6` rev 1 on a board the module does not know gets the Pi 4's pin handling and the file names `brcmfmac43430-sdio`. The Pi 4's pin handling sets GPIO 48 to 53 to inputs, which is wrong for a board whose SD card is on those pins: measured on the Pi 3 Model B before it had a profile, where the SD card timed out and the kernel panicked. Such a board needs a profile in `driver/cywfm_board.c` (pins, power line, order of the power-up, firmware files) before a load. Frames, commands, events and the data path are the same protocol.
 - **Pi 5 family:** the Pi 5 Model B runs, see below. The Compute Module 5 and the Pi 500 have the same SoC, but nothing was read from such a board: their SMBIOS product names are not in the table, so without a device tree they get the default profile and stop at the controller lookup. `hw.cywfm.board="raspberrypi,5-model-b"` makes the module treat one as a Pi 5 (**not tested**).
 
 ## Boards that are not Raspberry Pis
@@ -341,6 +341,23 @@ Zero 2 W (FreeBSD 15.1, GENERIC), module for `mmcbr`, country GB, `tools/sae-tes
 
 Not run: B3 to B5 (the firmware has no route and no WPA3 access point was available).
 
+## Raspberry Pi 3 Model B
+
+Pi 3 Model B Rev 1.2 (BCM2837, FreeBSD 15.1-RELEASE-p7, GENERIC), module `0.22.18-t95` built on the board for `mmcbr`, `-Werror`, 0 warnings, country GB.
+
+**Hardware, from the board's device tree (`tools/board-report.sh -f` on its `ofwdump -ap` output).** The SD card is on the SDHOST controller (`/soc/mmc@7e202000`, GPIO 48 to 53, interrupt 2 24). The Wi-Fi chip is on the Arasan controller (`/soc/mmcnr@7e300000`, GPIO 34 to 39, interrupt 2 30, 4 bits). `WL_ON` is line 1 of the firmware GPIO expander and the chip's slow clock is SoC GPIO 43. The device tree has no firmware table. The profile follows from that: card pins left alone, no shared interrupt, `WL_ON` on the expander, files named by the chip table.
+
+**Chip and firmware, measured.** Card ID `0xa9a6`, chip ID register `0x1541a9a6` (43430, revision 1, 5 cores, ARM Cortex-M3, 512 KB RAM). The firmware repository links this board's code file to the 43436s file and gives it the 43430 regulatory and NVRAM files; `tools/fetch-firmware.sh -i -c 43430` installs that set. With it the firmware reports 7.45.96.s1, takes the regulatory file (4733 bytes) and gives 11 channels at 2.4 GHz with its own country and 13 with GB. The code file `cypress/cyfmac43430-sdio.bin` of the same repository was not tried.
+
+**Runs.** 0 panics, 0 hangs, 0 board restarts.
+
+- **Load stopped at `chipid` (`hw.cywfm.stop_after`).** 1 of 1: the profile was taken, the chip ID was read and the SD card kept answering (a raw read of the card straight after the load).
+- **Reload with the network and a scan (`tools/reload-test.sh`, 20 cycles, `CYWFM_NET=1`, `CYWFM_SCAN=1`).** 20 of 20 reached `net80211`, a scan listed networks in 20 of 20 (2 to 5 networks), a WPA2-PSK join at the first attempt and an address in 20 of 20, ping 50 of 50 in each cycle, `silent 0` in 20 of 20.
+
+**Before the profile (`0.22.11-t88`).** The board got the fallback profile. 3 of 3 boots that loaded the module ended in `sdhost_bcm0-slot0: Controller timeout` and a panic on the root file system within a minute.
+
+Not run: boot from `rc.conf`, the access point, the monitor interface, TCP, the teardown race, error recovery, `sdiob`. The board's on-board USB hub with the Ethernet port detached during every boot of this card, with and without the module; the cause was not looked for and the runs used the serial console and Wi-Fi.
+
 ## A report from a board the module does not know
 
 `tools/board-report.sh` answers, from the device tree, what a profile in `driver/cywfm_board.c` needs. It loads no module, changes no pin and reads no device register.
@@ -367,7 +384,7 @@ It also says when the boot configuration has to change first (`dtoverlay=mmc`, a
 
 **What it cannot tell:** the chip ID (read by the module only), `pullUpStart` (found by trying) and whether the board then works. A line it cannot find is printed as `NOT KNOWN`, never guessed.
 
-**Checked against:** two captured device trees. For the Zero 2 W the report gives SoC GPIO 41, card pins left alone, separate interrupts and both firmware entries; for the Pi 4 the expander line, freed card pins and the shared interrupt: the values of the module's own profiles (`tests/test_board_report.sh`, made-up device trees for boards without a profile). It has run on the Pi 4, the Zero 2 W and the Pi 5 (the Pi 5 through SMBIOS; board-report cells in [test-matrix.md](test-matrix.md)); the Pi 3 Model B row above is still from public descriptions.
+**Checked against:** two captured device trees. For the Zero 2 W the report gives SoC GPIO 41, card pins left alone, separate interrupts and both firmware entries; for the Pi 4 the expander line, freed card pins and the shared interrupt: the values of the module's own profiles (`tests/test_board_report.sh`, made-up device trees for boards without a profile). It has run on the Pi 4, the Zero 2 W and the Pi 5 (the Pi 5 through SMBIOS; board-report cells in [test-matrix.md](test-matrix.md)). The Pi 3 Model B profile was made with `-f` from that board's device tree dump.
 
 ## Raspberry Pi 5
 

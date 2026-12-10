@@ -24,7 +24,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd December 2, 2026
+.Dd December 10, 2026
 .Dt CYWFM 4
 .Os
 .Sh NAME
@@ -158,6 +158,9 @@ Revision 1.4, CYW43455, 2.4 and 5 GHz.
 .It Raspberry Pi Zero 2 W
 Revision 1.0, chip number 0xa9a6 at revision 1, the 43436s files,
 2.4 GHz only.
+.It Raspberry Pi 3 Model B
+Revision 1.2, chip number 0xa9a6 at revision 1, the 43436s code file
+with the 43430 regulatory and NVRAM files, 2.4 GHz only.
 .It Raspberry Pi 5 Model B
 CYW43455, 2.4 and 5 GHz.
 Started through UEFI firmware, so the kernel has no device tree and the
@@ -176,8 +179,6 @@ Pi 400 (CYW43456);
 Pi 3 Model B+ and Model A+ (CYW43455);
 .It
 Pi Zero 2 W of other revisions (the chip is 43436 or 43436s);
-.It
-Pi 3 Model B, which needs a board profile;
 .It
 Compute Module 5 and Pi 500, which need a kernel with
 .Li options MMCCAM ;
@@ -1298,6 +1299,11 @@ as installed by
 .It Pa brcmfmac43436s-sdio.raspberrypi,model-zero-2-w.bin
 .It Pa brcmfmac43436s-sdio.raspberrypi,model-zero-2-w.txt
 Pi Zero 2 W.
+.It Pa brcmfmac43430-sdio.raspberrypi,3-model-b.bin
+.It Pa brcmfmac43430-sdio.raspberrypi,3-model-b.clm_blob
+.It Pa brcmfmac43430-sdio.raspberrypi,3-model-b.txt
+Pi 3 Model B, installed by
+.Dq tools/fetch-firmware.sh -i -c 43430 .
 This chip has no regulatory file.
 .It Pa brcmfmac43456-sdio.raspberrypi,400.bin
 .It Pa brcmfmac43456-sdio.raspberrypi,400.clm_blob

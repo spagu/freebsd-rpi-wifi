@@ -14,12 +14,13 @@
 #             module asks for (FreeBSD, root)
 #   -b board  board name in the installed file names (default:
 #             raspberrypi,4-model-b; raspberrypi,400 with -c 43456;
-#             raspberrypi,model-zero-2-w with -c 43436s)
-#   -c chip   43455 (default), 43456 or 43436s.  The CYW43456 is chip
+#             raspberrypi,model-zero-2-w with -c 43436s;
+#             raspberrypi,3-model-b with -c 43430)
+#   -c chip   43455 (default), 43456, 43436s or 43430.  The CYW43456 is chip
 #             0x4345 at revision 9 (hw.cywfm.chip_rev); the module has
 #             not been run on one.  43436s is the Raspberry Pi Zero 2 W
 #             with chip 0xa9a6 at revision 1; it has no regulatory
-#             file.
+#             file.  43430 is the Raspberry Pi 3 Model B.
 #
 # Needs sha256(1) or sha256sum; fetch(1) or curl only for a missing file.
 
@@ -36,7 +37,7 @@ INSTALL=0
 FWDIR=/boot/firmware
 
 usage() {
-	sed -n '10,23p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '10,24p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 }
 
@@ -55,7 +56,7 @@ case $CHIP in
 *) FILES=$(awk -v c="$CHIP" '$1 == c { print $3, $4, $5 }' "$LIST") ;;
 esac
 if [ -z "$FILES" ]; then
-	echo "chip not known: $CHIP (43455, 43456 or 43436s)" >&2
+	echo "chip not known: $CHIP (43455, 43456, 43436s or 43430)" >&2
 	exit 2
 fi
 : "${BOARD:=$(awk -v c="$CHIP" '$1 == c { print $2; exit }' "$LIST")}"

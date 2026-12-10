@@ -40,6 +40,18 @@ static const struct cywfmBoard cywfmBoards[] = {
 		.numFw = sizeof(zero2wFw) / sizeof(zero2wFw[0]),
 	},
 	{
+		/*
+		 * BCM2837: the SD card is on the SDHOST controller over GPIO
+		 * 48-53 with its own interrupt, the Arasan controller reaches
+		 * the chip over GPIO 34-39 and WL_ON is line 1 of the firmware
+		 * expander (the board's device tree).  The chip table names
+		 * the files of chip 0xa9a6 revision 1 on this board.
+		 */
+		.compatible = "raspberrypi,3-model-b",
+		.name = "Raspberry Pi 3 Model B",
+		.wlOnSocPin = -1,
+	},
+	{
 		.compatible = "raspberrypi,5-model-b",
 		.name = "Raspberry Pi 5 Model B",
 		.wlOnSocPin = -1,
