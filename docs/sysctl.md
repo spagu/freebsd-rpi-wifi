@@ -119,7 +119,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `mmc_unit`: -1 finds the unit by the controller's device tree node (`0x7e300000`). A number forces that unit. A unit that does not exist is read without touching the Wi-Fi hardware.
 
-- `debug`: Logs every command and frame, SSID and BSSID in join lines, and the BSSID in the line of a refused scan result (compiled, not run).
+- `debug`: Logs every command and frame, SSID and BSSID in join lines, and the BSSID in the line of a refused scan result (compiled, not run). An added scan record logs `scan result <bssid>, channel N, R dBm, raw_rssi R raw_noise N net80211_rssi X net80211_nf Y`: the values from the firmware, then the values handed to net80211 (host-tested, not run on a board).
 
   The one exception is the firmware and NVRAM download and the read-back after it. The download sends one CMD53 per 64 bytes, 7000 to 9700 commands, and a line for each went through the synchronous kernel console. So the CMD52 and CMD53 lines are off while an image is written and read back, on both bus layers, and one summary line per image replaces them: `image of N bytes written in about M CMD53 writes; per-command lines are off during the download and the read-back`. A command that fails still gets its line. The cause is read in the source and the times are measured, see `download_ms` ([below](#notes-on-read-only-values)).
 
@@ -456,7 +456,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 | Poll and frames | `polling`, `polls`, `poll_us`, `rx_control`, `rx_event`, `rx_data`, `rx_glom`, `rx_other`, `rx_errors`, `rx_bad_seq`, `rx_seq_early`, `rx_seq_lost`, `rx_seq_back`, `rx_seq_shared`, `rx_seq_overflow`, `tx_frames`, `tx_waits`, `ctl_rtt_us`, `mailbox` |
 | Commands | `ctl_calls`, `ctl_timeouts`, `ctl_fw_errors`, `ctl_dropped`, `ctl_if_mismatch` |
 | Events | `ev_frames`, `ev_bad`, `ev_dropped`, `ev_handled` |
-| Scan | `scans`, `scan_results`, `scan_refused`, `scan_stale`, `scan_busy`, `scan_join_cancels` |
+| Scan | `scans`, `scan_results`, `scan_refused`, `scan_stale`, `scan_noise_odd`, `scan_busy`, `scan_join_cancels` |
 | Link (state `RUN`, 0 when not read) | `link_rssi`, `link_noise` (dBm), `link_rate` (500 kbit/s units), `link_chan` (primary channel), `link_txpower` |
 | Data path | `tx_packets`, `tx_bytes`, `rx_packets`, `rx_bytes`, `tx_queued`, `tx_queue_peak` (at most 128), `fc_mask`, `flow_stops`, `flow_starts`, `fc_stalls` |
 | Drops | `tx_drop.down`, `.short`, `.long`, `.queue_full`, `.queue_full_credit`, `.queue_full_flow`, `.queue_full_round`, `.bus`, `.flush`, `.port`; `rx_drop.header`, `.short`, `.long`, `.event`, `.no_mbuf`, `.down`, `.port`, `.no_node`, `.no_if`, `.monitor` |
@@ -535,6 +535,8 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 - Scan, `scan_join_cancels`: cancel requests for a net80211 scan of the joining vap, made because a firmware join ran. When a join starts, the module cancels that scan, and while the join runs no escan is sent (`driver/cywfm_scan.c`, read in source). net80211 keeps its cancel flag private, so a repeated request counts again. Measured with 0.22.13: no `scan N not started: errno 16` line in any join on the Pi 4 and the Pi 5 (30 of 30 loads each on the first-join runs), and `scan_join_cancels` stayed 0 in those runs.
 
 - Scan, `scan_refused`: Result records the module refused, not scan requests. With `hw.cywfm.debug` each one logs `scan result <bssid> refused:` and the stage (compiled, not run).
+
+- Scan, `scan_noise_odd`: Read-only unsigned counter, from the module load. It counts the records added to the scan table whose noise value is not 0 and is above -40 dBm; 0 means the firmware gave no value and is not counted. The record is added with the unchanged conversion, so the counter changes nothing in what net80211 sees. It exists because one scan list on the Pi 3 Model B showed signal and noise as `-23:-23` in every row. A nonzero count says the firmware put something other than a measurement in the record. The noise measured on the Pi 3 Model B is -92 dBm. Read in source (`driver/cywfm_scan.c`, `driver/cywfm_wlscan.c`) and host-tested, 100% of lines and branches of `cywfm_wlscan.c`; not run on a board (0.22.21-t98).
 
 
   Such a BSS has no HT elements, and Linux brcmfmac reads the chanspec when the control channel byte (offset 88) of a record is 0 (Linux brcmfmac `cfg80211.c` line 3412, `brcmf_inform_single_bss()`, read in source). The module takes the control channel from the record's chanspec when that byte is 0 and refuses the record only when the chanspec does not decode either (`driver/cywfm_wlscan.c` `cywfmWlEscan()`, host-tested).
