@@ -20,7 +20,7 @@ The stock image runs nothing from the FAT partition at boot, and the files have 
 
 Download `FreeBSD-15.1-RELEASE-arm64-aarch64-RPI.img.xz` and its checksum file from the FreeBSD download site and compare the SHA-256 (`sha256sum` on Linux, `sha256` on FreeBSD, `Get-FileHash -Algorithm SHA256 <file>` in Windows PowerShell). The checksum file is `CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64-RPI` in the same folder of the download site.
 
-- **FreeBSD:** `xz -dc FreeBSD-15.1-RELEASE-arm64-aarch64-RPI.img.xz | dd of=/dev/da0 bs=1m conv=sync` (the card's device: `gpart show`, `da0` for a USB reader, `mmcsd0` for a built-in one).
+- **FreeBSD:** `xz -dc FreeBSD-15.1-RELEASE-arm64-aarch64-RPI.img.xz | dd of=/dev/da0 bs=1m conv=fsync status=progress` (`conv=sync` would pad each short read from the pipe with zeros and can corrupt the image; `conv=fsync` only flushes at the end; the card's device: `gpart show`, `da0` for a USB reader, `mmcsd0` for a built-in one).
 - **Linux:** `xz -dc FreeBSD-15.1-RELEASE-arm64-aarch64-RPI.img.xz | sudo dd of=/dev/sdX bs=1M conv=fsync` (the card's device: `lsblk`).
 - **Windows:** unpack the `.xz` file (Windows cannot do that itself: use an archive program that reads `.xz`; the `.img` is 5 GiB) and write the `.img` with a program that writes raw disk images. Check in Disk Management or `Get-Disk` that the target is the card (removable, card-sized, not your system disk) before writing. Afterwards Windows may offer to format the second partition, which it cannot read: answer no.
 
