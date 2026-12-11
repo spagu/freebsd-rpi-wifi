@@ -167,7 +167,8 @@ rfChannels() {
 		2g) channels="$channels 1 2 3 4 5 6 7 8 9 10 11 12 13" ;;
 		5g) channels="$channels 36 40 44 48 52 56 60 64 100 104 108 112 116 120 124 128 132 136 140 149 153 157 161 165" ;;
 		''|*[!0-9]*) rfDie "CYWFM_CHANNELS has '$rfC': channel numbers, 2g or 5g" ;;
-		*) { [ "$rfC" -ge 1 ] && [ "$rfC" -le 196 ]; } 2>/dev/null || rfDie "channel $rfC is out of range (1 to 196)"
+		*) rfC=${rfC#"${rfC%%[!0]*}"}	# 07 is channel 7
+		   { [ "${rfC:-0}" -ge 1 ] && [ "$rfC" -le 196 ]; } 2>/dev/null || rfDie "channel ${rfC:-0} is out of range (1 to 196)"
 		   channels="$channels $rfC" ;;
 		esac
 	done

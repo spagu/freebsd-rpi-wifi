@@ -436,7 +436,7 @@ bootBack "5g"
 
 # The same channel twice, also through 2g: each is visited once, in the order given.
 monReset
-mon CYWFM_CHANNELS="7 1 7 2g 1"
+mon CYWFM_CHANNELS="7 1 07 2g 1"
 same "duplicate channels: exit status 0" "$?" 0
 same "duplicate channels: 13 channels set, none twice" "$(grep -c '^ifconfig wlan0 channel' "$S/calls")" 13
 same "duplicate channels: channel 7 once" "$(grep -c '^ifconfig wlan0 channel 7 up' "$S/calls")" 1

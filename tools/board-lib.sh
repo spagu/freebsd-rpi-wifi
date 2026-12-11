@@ -42,10 +42,12 @@
 #                    kenv values put back, /boot/modules/cywfm.ko loaded and
 #                    the network of rc.conf started, as the board booted; 1
 #                    when no address came or a module step failed.  It
-#                    ignores INT, TERM and HUP from its first line on, so a
-#                    signal cannot end it halfway.  It never restarts the
-#                    board and never writes /etc/rc.conf, /boot/loader.conf
-#                    or /boot/modules.
+#                    catches INT, TERM and HUP from its first line on and
+#                    goes on, so a signal cannot end it halfway.  ^C on the
+#                    terminal still ends the one step that is running (a
+#                    step that hangs), and the next step follows.  It never
+#                    restarts the board and never writes /etc/rc.conf,
+#                    /boot/loader.conf or /boot/modules.
 # The scripts do not set hw.bcm2835.sdhci.pio_mode.
 #
 # CYWFM_BOOT_MODULE (default /boot/modules/cywfm.ko) names the module that
@@ -251,11 +253,14 @@ blWait() {
 }
 
 # The board as it booted, once, also after a failed run or a signal.  INT,
-# TERM and HUP are ignored from here on (the commands below inherit that), so
-# a signal during the restore cannot end it halfway: the handler of the
-# script would call blRestore again, which returns at once because of blDone.
+# TERM and HUP are caught by an empty handler from here on, so a signal during
+# the restore cannot end it halfway: the handler of the script would call
+# blRestore again, which returns at once because of blDone.  The signals are
+# caught, not ignored (trap ''): an ignored signal stays ignored in every
+# command started below, and the daemons that "service netif start" leaves
+# behind would then run with INT, TERM and HUP ignored.
 blRestore() {
-	trap '' INT TERM HUP
+	trap ':' INT TERM HUP
 	[ "$blDone" = 0 ] || return 0
 	blDone=1
 	service netif stop wlan0 >/dev/null 2>&1
