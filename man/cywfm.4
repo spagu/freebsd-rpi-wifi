@@ -1286,17 +1286,17 @@ A record with 0 does not report a noise value and is not counted.
 The counter is unsigned, read-only and counts from the module load.
 It changes nothing in what net80211 sees: the record is added with the
 unchanged conversion.
-It exists because one scan list on the Pi 3 Model B showed signal and noise
+It exists because scan lists on the Pi 3 Model B showed signal and noise
 as
 .Li -23:-23
-in every row.
+in every row at a cold start.
 A nonzero count means the firmware put something other than a measurement
 in the record.
 The noise measured on the Pi 3 Model B is \-92 dBm.
 The counter and the scan record line of
 .Va hw.cywfm.debug
-(0.22.21-t98) are host-tested and compiled on the Pi 3 Model B, not run on a
-board.
+(0.22.21-t98) are host-tested and ran on the Pi 3 Model B: the counter stayed
+0 in 5 scans, and it has not counted a record yet.
 .Va hw.cywfm.mon.*
 counts the frames a monitor interface received
 .Pf ( Va delivered ,
