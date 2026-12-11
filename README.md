@@ -107,6 +107,7 @@ Each item has run on a tested board.
 - **Firmware files** and their licences in the repository ([firmware/README.md](firmware/README.md)).
 - **Pi 4 SD card interrupt workaround,** on by default (`hw.cywfm.irq_fix`).
 - **Diagnostics:** counters, tunables and firmware probes under `sysctl hw.cywfm` ([docs/sysctl.md](docs/sysctl.md)).
+- **Signal survey** of the Wi-Fi channels with `tools/rf-survey.sh`, per channel from scans or from a monitor interface; host-tested only ([docs/development.md](docs/development.md)).
 - **Scripts for a board not yet reported:** a board report and a self-test ([Test your board](#test-your-board)).
 - **Host tests** for the code that needs no kernel.
 
