@@ -1,0 +1,7 @@
+# channel 14
+12:00:00.100000 2484 MHz 11b -60dBm signal antenna 1 Data
+# channel 165
+12:00:10.100000 5825 MHz 11a -70dBm signal antenna 1 Data
+12:00:10.200000 5900 MHz 11a -71dBm signal antenna 1 Data
+12:00:10.300000 2400 MHz 11b -72dBm signal antenna 1 Data
+12:00:10.400000 2413 MHz 11b -73dBm signal antenna 1 Data

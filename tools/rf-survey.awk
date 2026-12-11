@@ -7,17 +7,24 @@
 #   awk -f rf-survey.awk -v mode=scan -v fmt=text|csv [-v names=1] [-v scans=N] FILE
 #   awk -f rf-survey.awk -v mode=mon  -v fmt=text|csv [-v bin=5] FILE
 #
-# mode=scan reads the output of `ifconfig wlan0 list scan`, one or more scans
-# one after the other.  Columns, as ifconfig(8) prints them: SSID/MESH ID,
-# BSSID, CHAN, RATE, S:N, INT, CAPS.  The name is everything before the BSSID
-# (it may hold spaces; a hidden network has none).  S:N is the signal and
-# the noise floor in dBm.  A row is read only when it has a BSSID, a channel
-# number and a signal between -127 and -1; a row with a BSSID and anything
-# else wrong counts as "bad", a line with no BSSID (other than the header)
-# as "skipped".  Per channel: distinct BSSIDs, strongest and median signal
-# over every observation (a BSS seen in three scans gives three samples).
-# Per network (same name): the same, with the channels.  Names are replaced
-# by net1, net2, ... unless names=1; a hidden network is "(hidden)".
+# mode=scan reads the output of `ifconfig -v wlan0 list scan`, one or more
+# lists one after the other.  Columns, as ifconfig(8) prints them: SSID/MESH
+# ID, BSSID, CHAN, RATE, S:N, INT, CAPS, then more elements that are
+# ignored.  The name is everything before the BSSID (it may hold spaces, and
+# it may look like an address; a hidden network has none).  The BSSID is the
+# last address-like word with a channel number right after it and an S:N
+# field two words after that; S:N is the signal and the noise floor in dBm.
+# A row is read only when it has a BSSID, a channel number and a signal
+# between -127 and -1; a row with an address-like word and anything else
+# wrong counts as "bad", a line with none (other than the header) as
+# "skipped".  Per channel: distinct BSSIDs,
+# strongest and median signal over every row.  The rows come from the scan
+# cache of net80211, so a BSS may repeat between lists without having been
+# heard again, and the signal may be an average the stack keeps: that the
+# rows of different lists are independent samples is NOT measured, and the
+# output calls them "rows", never measurements.  Per network (same name):
+# the same, with the channels.  Names are replaced by net1, net2, ... unless
+# names=1; a hidden network is "(hidden)".
 #
 # mode=mon reads the output of `tcpdump -n -e -y IEEE802_11_RADIO`, with a
 # line "# channel N" written before the frames of each dwell (tools/
@@ -52,10 +59,14 @@ function bandOf(ch) {
 	return ch <= 14 ? "2.4" : "5"
 }
 
-function csvq(s) {
-	if (s ~ /^[=+@-]/)
+# A name that starts with = + - @ TAB or CR is a formula to a spreadsheet and
+# gets a ' in front; a name with a comma, a quote, a line break or a space at
+# an end is quoted.
+function csvq(s,   c) {
+	c = substr(s, 1, 1)
+	if (c != "" && index("=+-@\t\r", c) > 0)
 		s = "'" s
-	if (s ~ /[,"\n]/) {
+	if (s ~ /[,"\n\r]/ || s ~ /^ / || s ~ / $/) {
 		gsub(/"/, "\"\"", s)
 		s = "\"" s "\""
 	}
@@ -93,13 +104,36 @@ function notice() {
 
 # ---- scan ---------------------------------------------------------------
 
-function scanLine(   i, ssid, ch, sn, parts, sig, bssid, k, n) {
+# Start of word i in the line, 1-based: the name is what comes before it.
+function wordStart(w,   j, rest, off, st) {
+	rest = $0
+	off = 0
+	for (j = 1; j <= w; j++) {
+		match(rest, /[^ \t]+/)
+		st = off + RSTART
+		off += RSTART + RLENGTH - 1
+		rest = substr($0, off + 1)
+	}
+	return st
+}
+
+function scanLine(   i, found, anyMac, ssid, ch, sn, parts, sig, bssid, k, n) {
 	if ($0 ~ /^[ \t]*$/)
 		return
-	for (i = 1; i <= NF; i++)
-		if (isMac($i))
-			break
-	if (i > NF) {
+	found = 0
+	anyMac = 0
+	for (i = 1; i <= NF; i++) {
+		if (!isMac($i))
+			continue
+		anyMac = i
+		if ($(i + 1) ~ /^[0-9]+$/ && $(i + 3) ~ /^-?[0-9]+:-?[0-9]+$/)
+			found = i
+	}
+	if (found > 0)
+		i = found
+	else if (anyMac > 0)
+		i = anyMac
+	else {
 		if ($1 !~ /^SSID/)
 			skipped++
 		return
@@ -119,7 +153,7 @@ function scanLine(   i, ssid, ch, sn, parts, sig, bssid, k, n) {
 	}
 	ch += 0
 	bssid = tolower($i)
-	ssid = substr($0, 1, index($0, $i) - 1)
+	ssid = substr($0, 1, wordStart(i) - 1)
 	sub(/[ \t]+$/, "", ssid)
 
 	obs++
@@ -195,9 +229,9 @@ function netBands(n,   ch, lo, hi) {
 function scanReport(   ch, i, n, nc, k, cnn) {
 	if (obs == 0) {
 		if (fmt == "csv")
-			print "kind,name,channel,band,bss,strongest_dbm,median_dbm,samples,calibrated"
+			print "kind,name,channel,band,bss,strongest_dbm,median_dbm,rows,calibrated"
 		else {
-			print "rf-survey scan: no network in the scan output" (bad + skipped > 0 ? " (" bad " bad row(s), " skipped " skipped line(s))" : "")
+			print "rf-survey scan: no network in the scan output" (bad + skipped > 0 ? " (" bad + 0 " bad row(s), " skipped + 0 " skipped line(s))" : "")
 			print notice()
 		}
 		exit 3
@@ -213,7 +247,7 @@ function scanReport(   ch, i, n, nc, k, cnn) {
 		if (ch in chanSeen)
 			nc++
 	if (fmt == "csv") {
-		print "kind,name,channel,band,bss,strongest_dbm,median_dbm,samples,calibrated"
+		print "kind,name,channel,band,bss,strongest_dbm,median_dbm,rows,calibrated"
 		for (ch = 1; ch <= 196; ch++) {
 			if (!(ch in chanSeen))
 				continue
@@ -227,13 +261,14 @@ function scanReport(   ch, i, n, nc, k, cnn) {
 		}
 		return
 	}
-	print "rf-survey scan: " obs " observation(s) of " nBss " BSS on " nc " channel(s)" (scans > 0 ? " from " scans " scan(s)" : "")
+	print "rf-survey scan: " obs " row(s) of " nBss " BSS on " nc " channel(s)" (scans > 0 ? " from " scans " scan(s)" : "")
 	print notice()
+	print "Rows are lines of the scan cache of net80211, not independent measurements: a BSS can stay in the cache between scans, and a signal may be an average."
 	if (bad + skipped > 0)
-		print "Not read: " bad " bad row(s), " skipped " skipped line(s)."
+		print "Not read: " bad + 0 " bad row(s), " skipped + 0 " skipped line(s)."
 	print ""
 	print "Per channel (dBm)"
-	printf "%5s %-5s %4s %9s %7s %8s\n", "chan", "band", "BSS", "strongest", "median", "samples"
+	printf "%5s %-5s %4s %9s %7s %8s\n", "chan", "band", "BSS", "strongest", "median", "rows"
 	for (ch = 1; ch <= 196; ch++) {
 		if (!(ch in chanSeen))
 			continue
@@ -242,7 +277,7 @@ function scanReport(   ch, i, n, nc, k, cnn) {
 	}
 	print ""
 	print "Per network (dBm)" (names ? "" : ", names masked; CYWFM_SHOW_NAMES=1 shows them")
-	printf "%-24s %-6s %4s %9s %7s %8s  %s\n", "network", "band", "BSS", "strongest", "median", "samples", "channels"
+	printf "%-24s %-6s %4s %9s %7s %8s  %s\n", "network", "band", "BSS", "strongest", "median", "rows", "channels"
 	for (i = 1; i <= nNet; i++) {
 		n = order[i]
 		k = "n" n
@@ -301,7 +336,7 @@ function monLine(   i, f, ch, tok, val, hasSig, lo) {
 		chanNoSig[ch]++
 		return
 	}
-	if (val !~ /^-[0-9]+$/ || val + 0 < -127) {
+	if (val !~ /^-[1-9][0-9]*$/ || val + 0 < -127) {
 		chanBad[ch]++
 		return
 	}

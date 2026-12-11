@@ -1,0 +1,4 @@
+# channel 1
+12:00:00.100000 2412 MHz 11g -0dBm signal antenna 1 Data
+12:00:00.200000 2412 MHz 11g -00dBm signal antenna 1 Data
+12:00:00.300000 2412 MHz 11g -50dBm signal antenna 1 Data

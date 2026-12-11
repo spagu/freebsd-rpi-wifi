@@ -1,0 +1,4 @@
+SSID/MESH ID                    BSSID              CHAN RATE      S:N     INT CAPS
+Neighbourhood Network Alpha     02:00:00:00:00:d1    1  54M   -50:-95  100 EPS RSN WME WPS 02:00:00:00:00:ee
+Neighbourhood Network Beta      02:00:00:00:00:d2    1  54M   -60:-95  100 EPS RSN WME HTCAP WPS
+Neighbourhood Network Beta      02:00:00:00:00:d3    6  54M   -70:-95  100 EPS RSN WME HTCAP

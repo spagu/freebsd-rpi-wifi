@@ -4,7 +4,7 @@
 # A signal survey of the Wi-Fi channels, from what the module already
 # reports.  Two live commands and two that only read text:
 #
-#   rf-survey.sh scan              N scans of wlan0 (`ifconfig wlan0 list
+#   rf-survey.sh scan              N scans of wlan0 (`ifconfig -v wlan0 list
 #                                  scan`): per channel the number of BSS and
 #                                  the strongest and median signal, then the
 #                                  same per network.  wlan0 stays as it is.
@@ -32,6 +32,16 @@
 # are skipped).  What the firmware leaves out of its scan or does not
 # receive in monitor mode is not in the result.
 #
+# What a scan row is: `list scan` reads the scan cache of net80211.  A BSS
+# can stay in the cache from one scan to the next without being heard again,
+# and the signal in it may be an average, so the rows of different scans are
+# NOT known to be independent samples (not measured).  The output counts
+# "rows", gives the strongest and the median over the rows, and says so; do
+# not read the number of rows as a number of measurements.  The -v flag is
+# there because without it ifconfig cuts a name to 14 characters and networks
+# with a common start merge (from memory of ifconfig, not checked on a
+# board or in the 15.1 tree).
+#
 # Names and addresses: the table of networks shows net1, net2, ... for the
 # names (a hidden network is "(hidden)"); CYWFM_SHOW_NAMES=1 shows the
 # names.  No address is ever printed, and a monitor capture lives only in a
@@ -48,7 +58,8 @@
 # CYWFM_LINK_LOSS_OK=1 to say you know.  Without it nothing is changed and
 # the exit status is 2.  The run lasts about
 #   (CYWFM_DWELL + 2) * channels + the load and the restore
-# seconds.  At the end, also after a failure or INT, TERM, HUP, the board is
+# seconds, and up to 5 s more per channel for a tcpdump that does not stop at
+# INT (timeout -k 5 kills it).  At the end, also after a failure or INT, TERM, HUP, the board is
 # as it booted (tools/board-lib.sh): monitor wlan0 destroyed, test module
 # unloaded, kenv values back, CYWFM_BOOT_MODULE loaded, the network of
 # rc.conf started; exit 1 when no address comes within CYWFM_NET_WAIT s.
@@ -58,7 +69,9 @@
 # rf-survey.awk; the commands tcpdump and timeout.
 #
 # The scan command starts a scan with `ifconfig wlan0 up scan` and reads the
-# list after CYWFM_SCAN_WAIT s, CYWFM_SCANS times.  When wlan0 is associated
+# list after CYWFM_SCAN_WAIT s, CYWFM_SCANS times (whether `up scan` waits for
+# the end of the scan itself is not measured; the wait is a reserve to check
+# on a board).  When wlan0 is associated
 # it starts none (a scan of a station in use can disturb the link): it reads
 # the list net80211 holds once, unless CYWFM_SCAN_FORCE=1.  A wlan0 that was
 # down is put down again at the end.
@@ -142,17 +155,23 @@ fi
 [ -r "$rfAwk" ] || rfDie "$rfAwk missing (copy tools/rf-survey.awk next to the script)"
 
 # 2g and 5g stand for the channel lists the firmware may offer; ifconfig
-# refuses the ones it does not, and the run skips them.
+# refuses the ones it does not, and the run skips them.  Run in the main
+# shell (no pipe, no $(...)): one bad value ends the script with status 2
+# before anything is changed.  The list is left in $channels.
 rfChannels() {
+	channels=
+	set -f
 	for rfC in $chanSpec; do
 		case $rfC in
-		2g) echo 1 2 3 4 5 6 7 8 9 10 11 12 13 ;;
-		5g) echo 36 40 44 48 52 56 60 64 100 104 108 112 116 120 124 128 132 136 140 149 153 157 161 165 ;;
+		2g) channels="$channels 1 2 3 4 5 6 7 8 9 10 11 12 13" ;;
+		5g) channels="$channels 36 40 44 48 52 56 60 64 100 104 108 112 116 120 124 128 132 136 140 149 153 157 161 165" ;;
 		''|*[!0-9]*) rfDie "CYWFM_CHANNELS has '$rfC': channel numbers, 2g or 5g" ;;
-		*) [ "$rfC" -ge 1 ] && [ "$rfC" -le 196 ] || rfDie "channel $rfC is out of range"
-		   echo "$rfC" ;;
+		*) { [ "$rfC" -ge 1 ] && [ "$rfC" -le 196 ]; } 2>/dev/null || rfDie "channel $rfC is out of range (1 to 196)"
+		   channels="$channels $rfC" ;;
 		esac
-	done | tr '\n' ' '
+	done
+	set +f
+	channels=${channels# }
 }
 
 # rfParse mode file: the text to stdout, the CSV to $csv when it is set.
@@ -211,10 +230,12 @@ rfScan() {
 	while [ "$rfI" -le "$rfN" ]; do
 		if [ -z "$rfNote" ]; then
 			rfStarted=1
+			# If `up scan` itself waits for the end of the scan, the sleep and the
+			# second read are spare; not measured, to check on a board.
 			ifconfig wlan0 up scan >/dev/null 2>&1
 			sleep "$scanWait"
 		fi
-		ifconfig wlan0 list scan >> "$rfTmp/scan.txt" 2>/dev/null
+		ifconfig -v wlan0 list scan >> "$rfTmp/scan.txt" 2>/dev/null
 		rfI=$((rfI + 1))
 	done
 	rfScansDone=$rfN
@@ -236,7 +257,7 @@ rfMonitor() {
 	command -v tcpdump >/dev/null 2>&1 || rfDie "no tcpdump"
 	command -v timeout >/dev/null 2>&1 || rfDie "no timeout(1)"
 	[ -r "$module" ] || rfDie "no module at $module"
-	channels=$(rfChannels)
+	rfChannels
 	[ -n "$channels" ] || rfDie "no channel to visit"
 
 	blDir=$rfDir
@@ -249,12 +270,20 @@ rfMonitor() {
 	blTuneCheck "$tune" || { rm -rf "$work"; exit 2; }
 
 	tunSaved=0
+	touched=0
 	rc=0
 	dataRc=0
 	capPid=
 
+	# Before the module is touched only the kenv values can differ: put those
+	# back and do not unload, load or restart the network.
 	cleanup() {
-		[ "$tunSaved" = 0 ] || [ "$blDone" = 1 ] || blRestore
+		if [ "$touched" = 1 ]; then
+			[ "$blDone" = 1 ] || blRestore
+		elif [ "$tunSaved" = 1 ]; then
+			kenvRestore
+			blStep "restore: kenv values back, nothing else was changed"
+		fi
 		rm -rf "$work"
 	}
 	finish() {
@@ -268,6 +297,7 @@ rfMonitor() {
 	onSignal() {
 		trap '' INT TERM HUP
 		blStep "interrupted"
+		[ "$touched" = 1 ] || exit 2
 		if [ -n "$capPid" ]; then
 			kill "$capPid" 2>/dev/null
 			wait "$capPid" 2>/dev/null
@@ -285,7 +315,8 @@ rfMonitor() {
 	kenvSaveAll monitor $(blTuneNames "$tune")
 	tunSaved=1
 	blTune "monitor=1 $tune"
-	blGuard || { blRestore; exit 2; }
+	blGuard || exit 2
+	touched=1
 	if kldstat -q -m cywfm; then
 		service netif stop wlan0 >/dev/null 2>&1
 		ifconfig wlan0 destroy 2>/dev/null
@@ -312,7 +343,7 @@ rfMonitor() {
 		fi
 		sleep "$settle"
 		echo "# channel $ch" >> "$work/cap.txt"
-		timeout -s INT "$dwell" tcpdump -l -n -e -s 256 -y IEEE802_11_RADIO -i wlan0 \
+		timeout -k 5 -s INT "$dwell" tcpdump -l -n -e -s 256 -y IEEE802_11_RADIO -i wlan0 \
 		    >> "$work/cap.txt" 2>> "$work/tcpdump.err" &
 		capPid=$!
 		wait "$capPid"

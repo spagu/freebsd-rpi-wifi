@@ -1,0 +1,3 @@
+SSID/MESH ID                    BSSID              CHAN RATE      S:N     INT CAPS
+02:00:00:00:00:99               02:00:00:00:00:b1    6  54M   -60:-95  100 EPS RSN
+02:00:00:00:00:b2               02:00:00:00:00:b2   11  54M   -61:-95  100 EPS RSN

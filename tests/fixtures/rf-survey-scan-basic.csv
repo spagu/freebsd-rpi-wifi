@@ -1,4 +1,4 @@
-kind,name,channel,band,bss,strongest_dbm,median_dbm,samples,calibrated
+kind,name,channel,band,bss,strongest_dbm,median_dbm,rows,calibrated
 channel,,1,2.4,2,-50,-56,4,no
 channel,,6,2.4,2,-70,-75,4,no
 channel,,11,2.4,2,-65,-67,3,no
