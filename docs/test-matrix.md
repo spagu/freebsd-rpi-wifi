@@ -16,6 +16,7 @@ Runs behind the tables, by module version:
 - f1, the Pi 3 Model B (`0.22.18-t95`): the board profile, firmware start, 20 reload cycles with a scan, a WPA2-PSK join, DHCP and pings.
 - f2, the Pi 3 Model B (`0.22.18-t95`): self-test and board report on the board, 20 loads each with `irq_fix` 1 and 0, the teardown race in three modes, the unload gate, `btc_mode`, reloads with a ping flood and with the board defaults on and off, TCP both ways, the monitor interface, the access point without a client, three boots from `rc.conf`.
 - f3, the Pi 3 Model B (`0.22.19-t96` and `0.22.18-t95`): reloads with the network; the kernel panicked in `ip6_output()` while `wlan0` was removed, with both versions.
+- g1, the Pi 3 Model B (`0.22.20-t97`): `tools/rf-survey.sh` `scan` and `monitor` at 2.4 GHz.
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -93,7 +94,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | `btc_mode` read, command count, listing, non-root, no poll thread (`tools/btc-mode-test.sh`) | ✓ | ✓ | ✓ | ✓ |
 | Monitor probe (`mon_probe`, `mon_set`) | · | ✓ | · | · |
 | Monitor interface (`hw.cywfm.monitor`) | ◐ | ◐ | · | ◐ |
-| Signal survey at 2.4 GHz: scan table and monitor histogram (`tools/rf-survey.sh`) | · | · | · | · |
+| Signal survey at 2.4 GHz: scan table and monitor histogram (`tools/rf-survey.sh`) | · | · | · | ◐ |
 | Signal survey at 5 GHz (`tools/rf-survey.sh`, `CYWFM_CHANNELS=5g`) | · | n/a | · | n/a |
 | Pi 5 `WL_ON` from the module (`pi5_wl_on`, own mapping and gpio(4) route) | n/a | n/a | · | n/a |
 
@@ -276,6 +277,7 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | f1 | P3 15.1 | `0.22.18-t95` (`mmcbr`) | [boards.md](boards.md#raspberry-pi-3-model-b): load stopped at `chipid`, full start, 20 reload cycles with the network and a scan; board report from the board's saved device tree |
 | f2 | P3 15.1 | `0.22.18-t95` (`mmcbr`) | [boards.md](boards.md#raspberry-pi-3-model-b): self-test 9 of 9 rows and the board report on the board; 20 of 20 loads with `irq_fix` 1 and 20 of 20 with 0; teardown race R, W and S, 60 of 60; unload gate 20 of 20; `btc_mode` in 3 loads; 20 reload cycles with a 2000-packet flood; 20 with card interrupt, block mode and high speed on and 20 with them off; TCP both ways, 3 runs each; monitor modes 1 and 3; access point open and WPA2-PSK started without a client; 3 of 3 boots from `rc.conf` |
 | f3 | P3 15.1 | `0.22.19-t96` and `0.22.18-t95` (`mmcbr`) | [boards.md](boards.md#raspberry-pi-3-model-b): `0.22.19-t96` built on the board, 31 loads in three runs of `tools/reload-test.sh` with the network, 29 full cycles; 2 kernel panics in `ip6_output()` while `wlan0` was removed; the same panic with `0.22.18-t95` by its sixth load |
+| g1 | P3 15.1 | `0.22.20-t97` (`mmcbr`), scripts of an earlier commit | [boards.md](boards.md#pi-3-model-b-signal-survey-02220-t97): `tools/rf-survey.sh` `scan` 6 of 6 and `monitor` 22 of 22 runs ended with exit 0, 20 of 20 monitor loop runs restored the network and the boot module; 0 panics, hangs or restarts |
 | d30 | Z 15.1 | `0.22.14-t91` (`mmcbr`) | [boards.md](boards.md#zero-2-w-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 and B2, 20 cycles each |
 | e20 | P5 15.1 | `0.22.14-t91` (`mmcbr`, two builds) | [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 (20 cycles on each build) and B2 (20 cycles on each build) |
 
@@ -285,6 +287,7 @@ Newest runs per feature, by key. Runs below `0.22` are named without results.
 
 - **Module load, firmware start, reload:** P4 15.1 b1, b7, b22; Z 15.1 d1, d5, d29; P5 15.1 e18, e19; P3 15.1 f1, f2, f3.
 - **Pi 3 Model B:** f1 (scan, association at 2.4 GHz, WPA2-PSK, DHCP, country GB); f2 (everything else marked in the column). The access point cells are ◐: both kinds started 3 of 3 times and no open BSS stayed after a stop, but no client joined and no second radio looked for the beacon. The monitor cell is ◐: modes 1 and 3 captured on channel 1 and channel changes were read back, the chip has no 5 GHz. f3: a kernel panic in `ip6_output()` while `wlan0` is removed, 2 in 31 loads of `0.22.19-t96` and once in 6 loads of `0.22.18-t95`; the runs of f1 and f2 with the same script did not show it. The cause is in the FreeBSD kernel: a route lookup that still returns the removed interface to a bound IPv6 UDP socket ([boards.md](boards.md#raspberry-pi-3-model-b)).
+- **Signal survey, Pi 3 Model B:** g1 (2.4 GHz only). The cell is ◐: the table parser and the monitor histogram ran on real `ifconfig` and `tcpdump` output, but the cut of names to 14 characters without `-v`, Ctrl-C during a dwell and the exit status after `timeout -k` were not run, and the scripts were from before the restore-signal and channel-list fixes. Pi 4, Pi 5 and Zero 2 W: not run.
 - **Boot from `rc.conf`:** b1, b7, d1, d5, d24, e18, f2.
 - **Released binary:** no run of the release file at this version on 15.1. b1 and d1 ran an earlier file.
 - **Card-install script:** host tests only (`tests/test_card.sh`, `test_card_install.sh`, the Windows script on folders). Never run on a card or a board ([install-card.md](install-card.md)).

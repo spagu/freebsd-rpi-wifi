@@ -39,8 +39,9 @@
 # "rows", gives the strongest and the median over the rows, and says so; do
 # not read the number of rows as a number of measurements.  The -v flag is
 # there because without it ifconfig cuts a name to 14 characters and networks
-# with a common start merge (from memory of ifconfig, not checked on a
-# board or in the 15.1 tree).
+# with a common start merge (from memory of ifconfig; the cut was not
+# checked, no name in range was long enough).  The -v format itself was read
+# on a Pi 3 Model B, where a name shows twice in a row and the parser copes.
 #
 # Names and addresses: the table of networks shows net1, net2, ... for the
 # names (a hidden network is "(hidden)"); CYWFM_SHOW_NAMES=1 shows the
@@ -70,9 +71,9 @@
 # rf-survey.awk; the commands tcpdump and timeout.
 #
 # The scan command starts a scan with `ifconfig wlan0 up scan` and reads the
-# list after CYWFM_SCAN_WAIT s, CYWFM_SCANS times (whether `up scan` waits for
-# the end of the scan itself is not measured; the wait is a reserve to check
-# on a board).  When wlan0 is associated it starts none (a scan of a station
+# list after CYWFM_SCAN_WAIT s, CYWFM_SCANS times (on a Pi 3 Model B `up scan`
+# returned after the scan and the list was current at once, so the wait was
+# not needed there; it stays as a reserve for other boards).  When wlan0 is associated it starts none (a scan of a station
 # in use can disturb the link): it reads the list net80211 holds once, unless
 # CYWFM_SCAN_FORCE=1.  A wlan0 that was
 # down is put down again at the end.

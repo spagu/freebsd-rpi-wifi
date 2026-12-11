@@ -418,6 +418,19 @@ It also says when the boot configuration has to change first (`dtoverlay=mmc`, a
 
 **Checked against:** two captured device trees. For the Zero 2 W the report gives SoC GPIO 41, card pins left alone, separate interrupts and both firmware entries; for the Pi 4 the expander line, freed card pins and the shared interrupt: the values of the module's own profiles (`tests/test_board_report.sh`, made-up device trees for boards without a profile). It has run on the Pi 4, the Zero 2 W and the Pi 5 (the Pi 5 through SMBIOS; board-report cells in [test-matrix.md](test-matrix.md)). The Pi 3 Model B profile was made with `-f` from that board's device tree dump.
 
+### Pi 3 Model B: signal survey (`0.22.20-t97`)
+
+`tools/rf-survey.sh` on the Pi 3 Model B (15.1-RELEASE-p7, GENERIC, `mmcbr`), module `0.22.20-t97` built on the board, country GB, 2.4 GHz only (the board has no 5 GHz radio). The scripts were from a commit before the fixes to the restore signal handling in `tools/board-lib.sh` and to duplicate channels in the channel list. All results below are measured.
+
+- **`scan`: 6 of 6 runs exit 0.** Five used the defaults with `wlan0` associated, which read the list once. One used `CYWFM_SCAN_FORCE=1 CYWFM_SCANS=5` with a CSV: 15 rows, 3 BSS, 2 channels, 23 s, the link survived, 3 of 3 pings answered. 0 rows reported as "bad" or "skipped": the parser reads the real `ifconfig -v wlan0 list scan`. In the `-v` format a network name appears twice, as the name column and as the `SSID<...>` element at the end of the row; the parser copes with both.
+- **`ifconfig wlan0 up scan` returns after the scan, and the list is already current.** Reads at 0, 0.5, 1, 2 and 4 s were identical, so `CYWFM_SCAN_WAIT` was not needed on this board.
+- **Rows of different scans are not independent.** The same BSS came back with values 0 to 1 dBm apart, and an identical signal:noise pair appeared in consecutive scans, as the script header warns.
+- **List read before the first own scan: S:N `-23:-23`.** With `wlan0` associated, all 3 rows of the list read before the script's first scan showed `-23:-23` in the raw `ifconfig` output, while `hw.cywfm.link_rssi` read -70 and -71 dBm. After `up scan` the values were realistic (-76 to -92). The cause is not investigated. The default `scan` on an associated interface can therefore show placeholder values; `CYWFM_SCAN_FORCE=1` gave real ones.
+- **`monitor`: 22 of 22 runs exit 0.** One short run (channels 1, 6 and 11, 5 s dwell): 310 frames, 310 with a signal. One run with the list "6 36": `ifconfig` refused channel 36, the script skipped it and finished correctly. Twenty in a loop (channels 1, 6 and 11, 5 s dwell): 20 of 20 exit 0, network back after 0 s, boot module back, 0 panics, 0 hangs, 0 restarts, about 31 to 32 s per run. Without `CYWFM_LINK_LOSS_OK=1`: exit 2 and nothing changed (1 of 1).
+- **`tcpdump -e` lines** carry `NNNN MHz` and `-NNdBm signal`, as the parser expects. `timeout -k 5 -s INT` returned 124 (1 of 1). The exit status after a kill by `-k` was not measured, because `tcpdump` did not hang.
+- **Frames without a signal field:** in the loop, 56 of about 8940 frames (in 8 of 20 runs) had no signal field. All were QoS data frames on channel 1. The script counts them as "without a signal field" and leaves them out of the histogram. Whether the module or `tcpdump` is the cause is not investigated.
+- **Not measured:** the cut of names to 14 characters without `-v` (no name long enough in range), 5 GHz (no radio), Ctrl-C during a dwell. The Pi 4, Pi 5 and Zero 2 W have not run the script.
+
 ## Raspberry Pi 5
 
 Pi 5 Model B (8 GB), GENERIC arm64, module built on the board. Steps to repeat: [pi5.md](pi5.md). The facts below about the chip, the firmware and the controller were measured on the board with earlier modules and were not rerun on the current one; the runs on 15.1 are in the last section of this board.
