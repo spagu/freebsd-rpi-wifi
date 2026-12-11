@@ -47,7 +47,7 @@ static const char *const cywfmGioGuardTexts[CYWFM_GIO_GUARD_NUM] = {
 	[CYWFM_GIO_GUARD_FIRMWARE] = "boot firmware not on the list",
 	[CYWFM_GIO_GUARD_REVISION] = "SMBIOS SKU is not a Pi 5 revision "
 	    "code",
-	[CYWFM_GIO_GUARD_GPIO] = "a GPIO driver is attached",
+	[CYWFM_GIO_GUARD_GPIO] = "a GPIO driver without the WL_ON pin is attached",
 	[CYWFM_GIO_GUARD_RESERVE] = "GIO bank 0 is not free to reserve",
 	[CYWFM_GIO_GUARD_LINE] = "WL_ON not as the firmware leaves it",
 };
@@ -107,7 +107,8 @@ cywfmGioRevisionOk(const char *sku)
 
 /*
  * Guards 0-4 of the design that need no hardware, in order; the first
- * that fails is returned.  The reservation and the line's state are
+ * that fails is returned.  Guard 4 fails on a GPIO driver only when none
+ * of them names the WL_ON pin; with one that does, the route is gpio(4).  The reservation and the line's state are
  * checked by cywfm_gio.c afterwards.
  */
 enum cywfmGioGuard
@@ -132,7 +133,7 @@ cywfmGioGuardCheck(const struct cywfmGioFacts *f)
 		return (CYWFM_GIO_GUARD_FIRMWARE);
 	if (!cywfmGioRevisionOk(f->sku))
 		return (CYWFM_GIO_GUARD_REVISION);
-	if (f->gpioAttached)
+	if (f->gpioAttached && !f->gpioWlOn)
 		return (CYWFM_GIO_GUARD_GPIO);
 	return (CYWFM_GIO_GUARD_OK);
 }
@@ -144,6 +145,30 @@ cywfmGioGuardText(enum cywfmGioGuard guard)
 	if ((unsigned)guard >= CYWFM_GIO_GUARD_NUM)
 		return ("unknown guard");
 	return (cywfmGioGuardTexts[guard]);
+}
+
+bool
+cywfmGioNameIsWlOn(const char *name)
+{
+
+	return (cywfmStrEq(name, CYWFM_WL_ON_NAME));
+}
+
+enum cywfmGioRoute
+cywfmGioRouteOf(const struct cywfmGioFacts *f)
+{
+
+	return (f->gpioWlOn ? CYWFM_GIO_ROUTE_GPIO : CYWFM_GIO_ROUTE_OWN);
+}
+
+void
+cywfmGioWordsOf(bool output, bool high, int pin, uint32_t *data,
+    uint32_t *dir)
+{
+	uint32_t bit = 1u << pin;
+
+	*data = high ? bit : 0;
+	*dir = output ? 0 : bit;
 }
 
 bool
@@ -214,6 +239,18 @@ cywfmGioText(char *buf, size_t len, enum cywfmGioState state,
 	case CYWFM_GIO_STATE_FAILED:
 		snprintf(buf, len, "failed: before 0x%08x after 0x%08x",
 		    (unsigned)word1, (unsigned)word2);
+		break;
+	case CYWFM_GIO_STATE_CHECKED_GPIO:
+		snprintf(buf, len, "checked through gpio(4): pin %u out high",
+		    (unsigned)word1);
+		break;
+	case CYWFM_GIO_STATE_CYCLED_GPIO:
+		snprintf(buf, len, "cycled through gpio(4): pin %u",
+		    (unsigned)word1);
+		break;
+	case CYWFM_GIO_STATE_FAILED_GPIO:
+		snprintf(buf, len, "failed through gpio(4): pin %u error %d",
+		    (unsigned)word1, (int)word2);
 		break;
 	default:
 		snprintf(buf, len, "off");

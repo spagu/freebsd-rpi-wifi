@@ -101,6 +101,7 @@
 #include "cywfm_wlif.h"
 #include "cywfm_wlkey.h"
 #include "cywfm_wlmvap.h"
+#include "cywfm_wlonrule.h"
 
 #define	CYWFM_NUM_MUX_PINS	12	/* GPIO 48-53 and 34-39 */
 #define	CYWFM_FUNC_NAME_LEN	8	/* "input", "alt3", ... */
@@ -564,6 +565,15 @@ void	cywfmWlOnRelease(struct cywfmSoftc *sc);
 /* cywfm_gio.c (Pi 5: WL_ON on GIO, hw.cywfm.pi5_wl_on) */
 int	cywfmGioUp(struct cywfmSoftc *sc, bool managePins, bool *stage,
 	    bool *cycled);
+void	cywfmGioSetState(enum cywfmGioState state, enum cywfmGioGuard guard,
+	    uint32_t word1, uint32_t word2);
+void	cywfmGioNotUsed(enum cywfmGioGuard guard, const char *detail);
+
+/* cywfm_giogpio.c (the same through a gpio(4) controller naming WL_ON) */
+void	cywfmGioGpioScan(const struct cywfmBoard *board, bool *attached,
+	    bool *wlOn);
+int	cywfmGioGpioRun(const struct cywfmBoard *board,
+	    enum cywfmGioMode mode, bool *cycled);
 
 /* cywfm_card.c */
 int	cywfmOpCond(struct cywfmSoftc *sc);

@@ -25,8 +25,7 @@
 #include "gpio_if.h"
 
 #include "cywfm_var.h"
-
-#define	CYWFM_WL_ON_NAME	"WL_ON"
+#include "cywfm_wlonrule.h"
 
 /* Pin of the expander that carries the line's name, or an error. */
 static int

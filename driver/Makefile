@@ -57,7 +57,7 @@ SRCS+=	sdio_if.h opt_cam.h
 SRCS+=	cywfm_mmcbr.c cywfm_card.c cywfm_guard.c cywfm_host.c cywfm_io.c
 SRCS+=	cywfm_ioblock.c
 SRCS+=	cywfm_irqfix.c cywfm_pins.c cywfm_wlon.c cywfm_hshost.c cywfm_cardhost.c
-SRCS+=	cywfm_gio.c cywfm_wlonrule.c cywfm_cardpins.c
+SRCS+=	cywfm_gio.c cywfm_giogpio.c cywfm_wlonrule.c cywfm_cardpins.c
 SRCS+=	gpio_if.h mmcbr_if.h sdhci_if.h
 # dev/sdhci/sdhci.h (cywfm_irqfix.c) includes it.
 SRCS+=	opt_mmccam.h

@@ -22,13 +22,20 @@
  * profile has the line, the board was found by SMBIOS and not by
  * hw.cywfm.board, its product name matches, the boot firmware is on
  * the list (worproject v0.3), the SKU is a Pi 5 Model B revision code,
- * no GPIO driver is attached, the range of bank 0 can be reserved in
- * nexus's memory manager, and the line is an output driven high.
+ * no GPIO driver without the WL_ON pin is attached, and, on the own
+ * route, the range of bank 0 can be reserved in nexus's memory manager
+ * and the line is an output driven high.
  *
- * The range is held only while the stage runs: a child of nexus0 that
- * no driver attaches to (and that is disabled, so none probes it)
- * owns it, and both are gone when the stage ends.  The line is left
- * high, as the firmware had it, so unload changes nothing here.
+ * Route: when an attached gpio(4) controller names the board's WL_ON
+ * pin "WL_ON", the line is driven through it (cywfm_giogpio.c), with no
+ * mapping of ours.  Otherwise, and on every kernel without such a
+ * controller, the own mapping below does the work.
+ *
+ * On the own route the range is held only while the stage runs: a
+ * child of nexus0 that no driver attaches to (and that is disabled, so
+ * none probes it) owns it, and both are gone when the stage ends.  The
+ * line is left high, as the firmware had it, so unload changes nothing
+ * here.
  *
  * Each write is a read-modify-write of the bank's data word inside
  * spinlock_enter() (interrupts off on this CPU): read, store the word
@@ -71,7 +78,7 @@ SYSCTL_INT(_hw_cywfm, OID_AUTO, pi5_wl_on, CTLFLAG_RWTUN, &cywfmPi5WlOn, 0,
 SYSCTL_STRING(_hw_cywfm, OID_AUTO, pi5_wl_on_state, CTLFLAG_RD,
     cywfmGioStateText, 0, "What hw.cywfm.pi5_wl_on did at this load");
 
-static void
+void
 cywfmGioSetState(enum cywfmGioState state, enum cywfmGioGuard guard,
     uint32_t word1, uint32_t word2)
 {
@@ -81,7 +88,7 @@ cywfmGioSetState(enum cywfmGioState state, enum cywfmGioGuard guard,
 }
 
 /* A guard failed: one log line, and the module goes on as with 0. */
-static void
+void
 cywfmGioNotUsed(enum cywfmGioGuard guard, const char *detail)
 {
 
@@ -90,28 +97,10 @@ cywfmGioNotUsed(enum cywfmGioGuard guard, const char *detail)
 	cywfmGioSetState(CYWFM_GIO_STATE_NOT_USED, guard, 0, 0);
 }
 
-static bool
-cywfmGioGpioAttached(void)
-{
-	devclass_t dc;
-	device_t dev;
-	bool found = false;
-	int unit;
-
-	bus_topo_lock();
-	dc = devclass_find("gpio");
-	for (unit = 0; dc != NULL && !found &&
-	    unit < devclass_get_maxunit(dc); unit++) {
-		dev = devclass_get_device(dc, unit);
-		found = dev != NULL && device_is_attached(dev);
-	}
-	bus_topo_unlock();
-	return (found);
-}
-
 /* Guards 0-4; on a failure the SMBIOS strings go into the log line. */
 static bool
-cywfmGioGuardsHold(struct cywfmSoftc *sc, bool managePins)
+cywfmGioGuardsHold(struct cywfmSoftc *sc, bool managePins,
+    enum cywfmGioRoute *route)
 {
 	const struct cywfmBoard *board = sc->boardInfo;
 	struct cywfmGioFacts f;
@@ -133,7 +122,7 @@ cywfmGioGuardsHold(struct cywfmSoftc *sc, bool managePins)
 	f.biosVendor = vendor;
 	f.biosVersion = version;
 	f.sku = sku;
-	f.gpioAttached = cywfmGioGpioAttached();
+	cywfmGioGpioScan(board, &f.gpioAttached, &f.gpioWlOn);
 	guard = cywfmGioGuardCheck(&f);
 	if (guard != CYWFM_GIO_GUARD_OK) {
 		snprintf(detail, sizeof(detail), " (product \"%s\", firmware "
@@ -142,6 +131,7 @@ cywfmGioGuardsHold(struct cywfmSoftc *sc, bool managePins)
 		    version != NULL ? version : "", sku != NULL ? sku : "");
 		cywfmGioNotUsed(guard, detail);
 	}
+	*route = cywfmGioRouteOf(&f);
 	freeenv(sku);
 	freeenv(version);
 	freeenv(vendor);
@@ -303,6 +293,7 @@ cywfmGioUp(struct cywfmSoftc *sc, bool managePins, bool *stage,
     bool *cycled)
 {
 	struct cywfmGio g;
+	enum cywfmGioRoute route;
 	enum cywfmGioMode mode;
 	int error;
 
@@ -318,8 +309,10 @@ cywfmGioUp(struct cywfmSoftc *sc, bool managePins, bool *stage,
 		return (0);
 	}
 	*stage = true;
-	if (!cywfmGioGuardsHold(sc, managePins))
+	if (!cywfmGioGuardsHold(sc, managePins, &route))
 		return (0);
+	if (route == CYWFM_GIO_ROUTE_GPIO)
+		return (cywfmGioGpioRun(sc->boardInfo, mode, cycled));
 	g.pin = sc->boardInfo->gioWlOnPin;
 	if (cywfmGioReserve(&g, sc->boardInfo->gioBase) != 0) {
 		cywfmGioUnreserve(&g);

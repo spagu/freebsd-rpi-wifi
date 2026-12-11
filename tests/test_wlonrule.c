@@ -138,9 +138,19 @@ testGuards(void)
 	f.sku = NULL;
 	CHECK(cywfmGioGuardCheck(&f) == CYWFM_GIO_GUARD_REVISION);
 
+	/* A GPIO driver without the WL_ON pin; with it, the guard holds. */
 	f = pi5Facts();
 	f.gpioAttached = true;
 	CHECK(cywfmGioGuardCheck(&f) == CYWFM_GIO_GUARD_GPIO);
+	f.gpioWlOn = true;
+	CHECK(cywfmGioGuardCheck(&f) == CYWFM_GIO_GUARD_OK);
+	/* The controller does not unlock the guards before it. */
+	f.sku = "0000000000D04180";
+	CHECK(cywfmGioGuardCheck(&f) == CYWFM_GIO_GUARD_REVISION);
+	f = pi5Facts();
+	f.boardOverride = true;
+	f.gpioAttached = f.gpioWlOn = true;
+	CHECK(cywfmGioGuardCheck(&f) == CYWFM_GIO_GUARD_OVERRIDE);
 
 	/* The order: the first failing guard is the one reported. */
 	f = pi5Facts();
@@ -166,6 +176,43 @@ testGuardText(void)
 	    "unknown guard") == 0);
 	CHECK(strcmp(cywfmGioGuardText((enum cywfmGioGuard)-1),
 	    "unknown guard") == 0);
+}
+
+static void
+testRoute(void)
+{
+	struct cywfmGioFacts f;
+
+	f = pi5Facts();
+	CHECK(cywfmGioRouteOf(&f) == CYWFM_GIO_ROUTE_OWN);
+	f.gpioAttached = true;
+	CHECK(cywfmGioRouteOf(&f) == CYWFM_GIO_ROUTE_OWN);
+	f.gpioWlOn = true;
+	CHECK(cywfmGioRouteOf(&f) == CYWFM_GIO_ROUTE_GPIO);
+	CHECK(strcmp(CYWFM_WL_ON_NAME, "WL_ON") == 0);
+	CHECK(cywfmGioNameIsWlOn("WL_ON"));
+	CHECK(!cywfmGioNameIsWlOn("WL_ON "));
+	CHECK(!cywfmGioNameIsWlOn("wl_on"));
+	CHECK(!cywfmGioNameIsWlOn("BT_ON"));
+	CHECK(!cywfmGioNameIsWlOn(""));
+	CHECK(!cywfmGioNameIsWlOn(NULL));
+}
+
+static void
+testWords(void)
+{
+	uint32_t data, dir;
+
+	cywfmGioWordsOf(true, true, PIN, &data, &dir);
+	CHECK(data == BIT && dir == 0);
+	CHECK(cywfmGioLineAsFirmware(data, dir, PIN));
+	cywfmGioWordsOf(true, false, PIN, &data, &dir);
+	CHECK(data == 0 && dir == 0 && !cywfmGioLineAsFirmware(data, dir, PIN));
+	cywfmGioWordsOf(false, true, PIN, &data, &dir);
+	CHECK(data == BIT && dir == BIT &&
+	    !cywfmGioLineAsFirmware(data, dir, PIN));
+	cywfmGioWordsOf(false, false, 20, &data, &dir);
+	CHECK(data == 0 && dir == (1u << 20));
 }
 
 static void
@@ -287,6 +334,22 @@ testText(void)
 	cywfmGioText(buf, sizeof(buf), CYWFM_GIO_STATE_FAILED,
 	    CYWFM_GIO_GUARD_OK, 0x10000002u, 0x00000002u);
 	CHECK(strcmp(buf, "failed: before 0x10000002 after 0x00000002") == 0);
+	cywfmGioText(buf, sizeof(buf), CYWFM_GIO_STATE_CHECKED_GPIO,
+	    CYWFM_GIO_GUARD_OK, PIN, 0);
+	CHECK(strcmp(buf, "checked through gpio(4): pin 28 out high") == 0);
+	cywfmGioText(buf, sizeof(buf), CYWFM_GIO_STATE_CYCLED_GPIO,
+	    CYWFM_GIO_GUARD_OK, PIN, 0);
+	CHECK(strcmp(buf, "cycled through gpio(4): pin 28") == 0);
+	cywfmGioText(buf, sizeof(buf), CYWFM_GIO_STATE_FAILED_GPIO,
+	    CYWFM_GIO_GUARD_OK, PIN, 5);
+	CHECK(strcmp(buf, "failed through gpio(4): pin 28 error 5") == 0);
+	cywfmGioText(buf, sizeof(buf), CYWFM_GIO_STATE_FAILED_GPIO,
+	    CYWFM_GIO_GUARD_OK, 31, (uint32_t)-2147483647 - 1);
+	CHECK(strlen(buf) < sizeof(buf) - 1);
+	cywfmGioText(buf, sizeof(buf), CYWFM_GIO_STATE_NOT_USED,
+	    CYWFM_GIO_GUARD_GPIO, 0, 0);
+	CHECK(strcmp(buf, "not used: a GPIO driver without the WL_ON pin is "
+	    "attached") == 0);
 	/* Every guard text fits the sysctl's buffer. */
 	cywfmGioText(buf, sizeof(buf), CYWFM_GIO_STATE_NOT_USED,
 	    CYWFM_GIO_GUARD_OVERRIDE, 0, 0);
@@ -301,6 +364,8 @@ main(void)
 	testRevision();
 	testGuards();
 	testGuardText();
+	testRoute();
+	testWords();
 	testLine();
 	testWord();
 	testWriteCheck();
