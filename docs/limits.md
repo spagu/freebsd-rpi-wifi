@@ -19,6 +19,7 @@ What the module cannot do, what is not written and what has not passed on a boar
 - **Access point, first WPA2 join of a `cywfm` station:** `hostapd` without WMM refuses it once and the retry joins; `wmm_enabled=1` avoids it, and `hw.cywfm.join_ie_rejoin` (on by default) shortens the wait ([net80211-design.md](net80211-design.md), section 8).
 - **Pi 4 and Pi 5, first join after a load:** the first attempt often fails and a retry joins (13 of 30 first attempts joined on the Pi 4 and 27 of 30 on the Pi 5 in the delayed-join loop); from the Pi 4's position channel 36 mostly does not join within 40 s; the Zero 2 W does not show it ([boards.md](boards.md#pi-4-first-join-after-a-load-02210-t87)).
 - **Pi 5, silence:** the Pi 5 has stopped answering at rest; the cause is open ([boards.md](boards.md#pi-5-teardown-and-join-scans-02213-t90)).
+- **Removing `wlan0` under IPv6 traffic, FreeBSD 15.1:** the kernel can panic in `ip6_output()` when a UDP socket bound to an IPv6 address of the interface still sends; the fault is in the kernel's route lookup, and `sysctl net.route.algo.inet6.algo=radix6` avoided it in a short test ([boards.md](boards.md#raspberry-pi-3-model-b)).
 - **Pi 4, `tx_drop.queue_full` while receiving TCP:** one run counted about 118 thousand drops, mostly acknowledgements; a later run counted 0, and what bounded the first is open ([teardown-and-scan-findings.md](teardown-and-scan-findings.md), section 3).
 
 ## Untested

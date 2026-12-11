@@ -1703,6 +1703,23 @@ The module works around that with
 Load it only on a machine you can reach physically.
 The Zero 2 W is not affected.
 .Pp
+On
+.Fx 15.1
+the kernel can panic in
+.Fn ip6_output
+when
+.Li wlan0
+is destroyed, or the module unloaded, while a UDP socket bound to one of
+the interface's IPv6 addresses is still sending;
+.Xr ntpd 8
+has such sockets.
+The fault is in the kernel's IPv6 route lookup and not in the driver.
+Setting
+.Va net.route.algo.inet6.algo
+to
+.Li radix6
+avoided it in a short test.
+.Pp
 The module has run only on one revision of each tested board and with the
 firmware files named above.
 .Sh BUGS
