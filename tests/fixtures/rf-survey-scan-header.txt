@@ -1,0 +1,1 @@
+SSID/MESH ID                    BSSID              CHAN RATE      S:N     INT CAPS

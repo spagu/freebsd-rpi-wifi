@@ -1,0 +1,22 @@
+# channel 1
+tcpdump: listening on wlan0, link-type IEEE802_11_RADIO (802.11 plus radiotap header), capture size 256 bytes
+12:00:00.100000 1.0 Mb/s 2412 MHz 11b -50dBm signal -95dBm noise antenna 1 BSSID:02:00:00:00:00:a1 DA:ff:ff:ff:ff:ff:ff SA:02:00:00:00:00:a1 Beacon (Test-Net-A) [1.0* 2.0* Mbit] ESS CH: 1
+12:00:00.200000 6.0 Mb/s 2412 MHz 11g -52dBm signal antenna 1 02:00:00:00:00:f1 > 02:00:00:00:00:f2, Data
+12:00:00.300000 2412 MHz 11g -52dBm signal antenna 1 Acknowledgment RA:02:00:00:00:00:f1
+12:00:00.400000 2412 MHz 11g -61dBm signal antenna 1 Probe Request () [1.0 2.0 Mbit]
+12:00:00.500000 6.0 Mb/s -63dBm signal antenna 1 Data
+12:00:00.600000 2412 MHz 11g -70dBm signal antenna 1 Beacon (Test-Net-B) [1.0* Mbit] ESS CH: 1
+12:00:00.700000 2412 MHz 11g antenna 1 Clear-To-Send RA:02:00:00:00:00:f1
+12:00:00.800000 2412 MHz 11g -6x2dBm signal antenna 1 Data
+# channel 6
+12:00:10.100000 2437 MHz 11g -40dBm signal antenna 1 Beacon (Test-Net-A) [1.0* Mbit] ESS CH: 6
+12:00:10.200000 2437 MHz 11g -45dBm signal antenna 1 Data
+12:00:10.300000 2437 MHz 11g -48dBm signal antenna 1 Data
+# channel 11
+# channel 36
+12:00:30.100000 6.0 Mb/s 5180 MHz 11a -80dBm signal antenna 1 Beacon (Test-Net-C) [6.0* Mbit] ESS CH: 36
+12:00:30.200000 6.0 Mb/s 5180 MHz 11a -80dBm signal antenna 1 Data
+12:00:30.300000 6.0 Mb/s 5180 MHz 11a -80dBm signal antenna 1 Data
+12:00:30.400000 6.0 Mb/s 5180 MHz 11a -81dBm signal antenna 1 Data
+12:00:30.500000 9999 MHz 11a -50dBm signal antenna 1 Data
+12 packets captured

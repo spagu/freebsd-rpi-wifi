@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Sourced by tools/unload-gate-test.sh, tools/btc-mode-test.sh,
-# tools/first-join-delay.sh and tools/teardown-race-test.sh (not run on its
-# own): the parts that scripts which take wlan0 down have in common.  Copy
-# it to the board with the script, together with tools/kenv-keep.sh,
-# tools/join-summary.sh, tools/join-count.awk and tools/sysctl-read.c.
+# tools/first-join-delay.sh, tools/teardown-race-test.sh and the monitor
+# command of tools/rf-survey.sh (not run on its own): the parts that scripts
+# which take wlan0 down have in common.  Copy it to the board with the
+# script, together with tools/kenv-keep.sh, tools/join-summary.sh,
+# tools/join-count.awk and tools/sysctl-read.c.
 #
 # The script sets before the "." command:
 #   blDir    the directory of the script ($(dirname "$0"))

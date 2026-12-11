@@ -1,0 +1,15 @@
+SSID/MESH ID                    BSSID              CHAN RATE      S:N     INT CAPS
+Test-Net-A                      02:00:00:00:00:a1    1  54M   -50:-95  100 EPS RSN
+Guest Net 2                     02:00:00:00:00:a2    1  54M   -60:-95  100 EP
+Test-Net-A                      02:00:00:00:00:a3    6  54M   -70:-95  100 EPS RSN
+                                02:00:00:00:00:a4    6  54M   -80:-95  100 EP
+Test-Net-B                      02:00:00:00:00:b1   11  54M   -65:-95  100 EPS WPA
+Test-Net-C                      02:00:00:00:00:c1   11  54M   -70:-95  100 EPS RSN
+Test-Net-A                      02:00:00:00:00:a5   36  54M   -55:-92  100 EPS RSN
+Test-Net-B                      02:00:00:00:00:b2  100  54M   -75:-92  100 EPS RSN
+SSID/MESH ID                    BSSID              CHAN RATE      S:N     INT CAPS
+Test-Net-A                      02:00:00:00:00:A1    1  54M   -52:-95  100 EPS RSN
+Guest Net 2                     02:00:00:00:00:a2    1  54M   -62:-95  100 EP
+Test-Net-A                      02:00:00:00:00:a3    6  54M   -72:-95  100 EPS RSN
+                                02:00:00:00:00:a4    6  54M   -78:-95  100 EP
+Test-Net-B                      02:00:00:00:00:b1   11  54M   -67:-95  100 EPS WPA

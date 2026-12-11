@@ -1,0 +1,11 @@
+kind,name,channel,band,bss,strongest_dbm,median_dbm,samples,calibrated
+channel,,1,2.4,2,-50,-56,4,no
+channel,,6,2.4,2,-70,-75,4,no
+channel,,11,2.4,2,-65,-67,3,no
+channel,,36,5,1,-55,-55,1,no
+channel,,100,5,1,-75,-75,1,no
+network,net1,1+6+36,2.4+5,3,-50,-55,5,no
+network,net2,1,2.4,1,-60,-61,2,no
+network,net3,11+100,2.4+5,2,-65,-67,3,no
+network,net4,11,2.4,1,-70,-70,1,no
+network,(hidden),6,2.4,1,-78,-79,2,no

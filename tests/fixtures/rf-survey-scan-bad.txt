@@ -1,0 +1,11 @@
+SSID/MESH ID                    BSSID              CHAN RATE      S:N     INT CAPS
+Test-Net-A                      02:00:00:00:00:a1    1  54M   -50:-95  100 EPS RSN
+Test-Net-A                      02:00:00:00:00:a3    x  54M   -70:-95  100 EPS RSN
+Test-Net-A                      02:00:00:00:00:a5    6  54M   -7095  100 EPS RSN
+Test-Net-A                      02:00:00:00:00:a6    6  54M    0:0   100 EPS RSN
+Test-Net-A                      02:00:00:00:00:a7    6
+Test-Net-A                      02:00:00:00:00:a8  999  54M   -60:-95  100 EPS RSN
+
+Test-Ne
+wlan0: scan failed, busy
+Test-Net-B                      02:00:00:00:00:b1   11  54M   -64:-95  100 EPS WPA

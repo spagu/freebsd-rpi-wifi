@@ -93,6 +93,8 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | `btc_mode` read, command count, listing, non-root, no poll thread (`tools/btc-mode-test.sh`) | ✓ | ✓ | ✓ | ✓ |
 | Monitor probe (`mon_probe`, `mon_set`) | · | ✓ | · | · |
 | Monitor interface (`hw.cywfm.monitor`) | ◐ | ◐ | · | ◐ |
+| Signal survey at 2.4 GHz: scan table and monitor histogram (`tools/rf-survey.sh`) | · | · | · | · |
+| Signal survey at 5 GHz (`tools/rf-survey.sh`, `CYWFM_CHANNELS=5g`) | · | n/a | · | n/a |
 | Pi 5 `WL_ON` from the module (`pi5_wl_on`, own mapping and gpio(4) route) | n/a | n/a | · | n/a |
 
 ## Access point, bus and power, offloads

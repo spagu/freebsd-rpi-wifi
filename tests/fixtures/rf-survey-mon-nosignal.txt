@@ -1,0 +1,2 @@
+# channel 6
+12:00:10.100000 2437 MHz 11g antenna 1 Clear-To-Send RA:02:00:00:00:00:f1

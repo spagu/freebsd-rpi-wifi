@@ -47,6 +47,7 @@ test:
 	sh tests/test_first_join_delay.sh
 	sh tests/test_teardown_race.sh
 	sh tests/test_sae_test.sh
+	sh tests/test_rf_survey.sh
 
 coverage:
 	cd tests && $(MAKE) coverage
