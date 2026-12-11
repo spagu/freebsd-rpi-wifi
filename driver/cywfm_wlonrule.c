@@ -47,7 +47,8 @@ static const char *const cywfmGioGuardTexts[CYWFM_GIO_GUARD_NUM] = {
 	[CYWFM_GIO_GUARD_FIRMWARE] = "boot firmware not on the list",
 	[CYWFM_GIO_GUARD_REVISION] = "SMBIOS SKU is not a Pi 5 revision "
 	    "code",
-	[CYWFM_GIO_GUARD_GPIO] = "a GPIO driver without the WL_ON pin is attached",
+	[CYWFM_GIO_GUARD_GPIO] = "a GPIO driver without the WL_ON pin is "
+	    "attached",
 	[CYWFM_GIO_GUARD_RESERVE] = "GIO bank 0 is not free to reserve",
 	[CYWFM_GIO_GUARD_LINE] = "WL_ON not as the firmware leaves it",
 };
@@ -108,8 +109,9 @@ cywfmGioRevisionOk(const char *sku)
 /*
  * Guards 0-4 of the design that need no hardware, in order; the first
  * that fails is returned.  Guard 4 fails on a GPIO driver only when none
- * of them names the WL_ON pin; with one that does, the route is gpio(4).  The reservation and the line's state are
- * checked by cywfm_gio.c afterwards.
+ * of them names the WL_ON pin; with one that does, the route is gpio(4).
+ * The reservation and the line's state are checked by cywfm_gio.c
+ * afterwards.
  */
 enum cywfmGioGuard
 cywfmGioGuardCheck(const struct cywfmGioFacts *f)

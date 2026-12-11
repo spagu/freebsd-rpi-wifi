@@ -63,8 +63,10 @@ cywfmGioGpioFind(const struct cywfmBoard *board, bool *attached)
 		    board->gioWlOnPin > maxPin)
 			continue;
 		memset(name, 0, sizeof(name));
-		if (GPIO_PIN_GETNAME(dev, board->gioWlOnPin, name) == 0 &&
-		    cywfmGioNameIsWlOn(name))
+		if (GPIO_PIN_GETNAME(dev, board->gioWlOnPin, name) != 0)
+			continue;
+		name[sizeof(name) - 1] = '\0';
+		if (cywfmGioNameIsWlOn(name))
 			found = dev;
 	}
 	return (found);
@@ -150,11 +152,10 @@ cywfmGioGpioFail(const struct cywfmBoard *board, int error,
 	    board->gioWlOnPin, error);
 	cywfmGioSetState(CYWFM_GIO_STATE_FAILED_GPIO, CYWFM_GIO_GUARD_OK,
 	    board->gioWlOnPin, error);
-	l->high = false;
 	error2 = cywfmGioGpioWrite(board, true, l);
 	printf("cywfm: WL_ON put back high through gpio(4): error %d, now "
 	    "%s; no more writes until the next load\n", error2,
-	    l->high ? "high" : "low");
+	    error2 != 0 ? "unknown" : l->high ? "high" : "low");
 	return (EIO);
 }
 
@@ -190,16 +191,16 @@ cywfmGioGpioRun(const struct cywfmBoard *board, enum cywfmGioMode mode,
     bool *cycled)
 {
 	struct cywfmGioLevel l;
-	char text[32];
+	char text[64];
 	uint32_t data, dir;
 	int error;
 
 	memset(&l, 0, sizeof(l));
 	error = cywfmGioGpioRead(board, &l);
 	if (error != 0) {
-		printf("cywfm: WL_ON through gpio(4): cannot read pin %d: "
-		    "error %d\n", board->gioWlOnPin, error);
-		cywfmGioNotUsed(CYWFM_GIO_GUARD_LINE, "");
+		snprintf(text, sizeof(text), " (gpio(4): cannot read pin %d: "
+		    "error %d)", board->gioWlOnPin, error);
+		cywfmGioNotUsed(CYWFM_GIO_GUARD_LINE, text);
 		return (0);
 	}
 	cywfmGioWordsOf(l.output, l.high, board->gioWlOnPin, &data, &dir);

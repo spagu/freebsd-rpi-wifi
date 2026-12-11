@@ -38,8 +38,10 @@ cywfmWlOnByName(device_t dev, uint32_t *found)
 		return (ENXIO);
 	for (pin = 0; pin <= maxPin; pin++) {
 		memset(name, 0, sizeof(name));
-		if (GPIO_PIN_GETNAME(dev, pin, name) == 0 &&
-		    strcmp(name, CYWFM_WL_ON_NAME) == 0) {
+		if (GPIO_PIN_GETNAME(dev, pin, name) != 0)
+			continue;
+		name[sizeof(name) - 1] = '\0';
+		if (strcmp(name, CYWFM_WL_ON_NAME) == 0) {
 			*found = pin;
 			return (0);
 		}
