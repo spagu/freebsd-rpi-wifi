@@ -258,7 +258,7 @@ cywfmWlSignal(int rssiDbm, int noiseDbm, int *rssi, int *nf)
 /*
  * Whether a noise floor of a scan record is no measurement: 0 means
  * not reported and is fine; above CYWFM_WL_NOISE_ODD_MIN (-40 dBm, far
- * above any noise floor of the radio, which sits near -90) it is
+ * above the noise floor measured on the Pi 3 Model B, -92) it is
  * counted (hw.cywfm.scan_noise_odd).  The value itself goes to net80211
  * unchanged.
  */

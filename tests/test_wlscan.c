@@ -510,7 +510,9 @@ testNoiseOdd(void)
 	CHECK(!cywfmWlNoiseOdd(-92));
 	CHECK(!cywfmWlNoiseOdd(CYWFM_WL_NOISE_ODD_MIN));
 	CHECK(cywfmWlNoiseOdd(CYWFM_WL_NOISE_ODD_MIN + 1));
-	CHECK(cywfmWlNoiseOdd(-23));			/* BCME_UNSUPPORTED */
+	CHECK(cywfmWlNoiseOdd(-23));			/* seen on the Pi 3 B */
+	CHECK(!cywfmWlNoiseOdd(CYWFM_WL_NOISE_ODD_MIN - 1));
+	CHECK(!cywfmWlNoiseOdd(-128));
 	CHECK(cywfmWlNoiseOdd(-1));
 	CHECK(cywfmWlNoiseOdd(1));
 	CHECK(cywfmWlNoiseOdd(127));

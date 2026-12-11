@@ -68,8 +68,9 @@
 #define	CYWFM_WL_CHAN_MAX	64	/* channels kept per band */
 #define	CYWFM_WL_NOISE_DEFAULT	(-95)	/* dBm, when the firmware says 0 */
 /*
- * Noise floors seen on the chip are -92 to -95 dBm; a floor above this
- * (dBm) is not a measurement (cywfmWlNoiseOdd()).
+ * Noise floors measured on the Pi 3 Model B are -92 dBm (-95 is the
+ * default above); a floor above this (dBm) is not a measurement
+ * (cywfmWlNoiseOdd()).
  */
 #define	CYWFM_WL_NOISE_ODD_MIN	(-40)
 
