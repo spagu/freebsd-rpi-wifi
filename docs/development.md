@@ -50,6 +50,8 @@ The order is written at the top of `driver/cywfm_poll.c`: bus access owned by th
 
 The probe burst of `hw.cywfm.join_seq_burst` adds no lock and no task. It runs inside the join, in net80211's task, and polls every 10 ms for the end of its scan with no lock held across the pause. Each poll takes `sc->evMtx` (is the event queue still open) and then the vap lock `cywfmWlSx` (does the station vap still exist, is it up), one after the other and never together. The busy flag `sc->scanBusy` holds the scan number of the scan that owns it (0 is free), and whoever moves it to 0 from that number does the cleanup.
 
+`driver/cywfm_giogpio.c` calls a foreign controller's gpio methods under the bus topology lock (Giant on 15.1) and holds none of the module's own locks there; it keeps no device pointer and runs its waits outside the lock.
+
 The softc is static, but `cywfmInit()` creates its mutexes and the end of `cywfmStop()` destroys them. On `sdiob` the module can stay loaded without them (no card, a detach by `devctl`, a failed attach). A sysctl or task handler that takes one of those locks passes `cywfmLifeEnter()` first and `cywfmLifeExit()` when it no longer uses them: it gets `ENXIO` outside the state `UP`, and `cywfmStop()` waits for the handlers inside the gate. Handlers that only read static values need no gate. `cywfmLifeNext()` and `cywfmLifeErrno()` in `driver/cywfm_start.c` hold the state transitions (`tests/test_start.c`).
 
 ## On-board test scripts

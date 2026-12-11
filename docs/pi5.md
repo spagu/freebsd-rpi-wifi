@@ -94,7 +94,7 @@ There is no way from the OS on firmware v0.3 that uses an interface the firmware
    What could go wrong:
    - The address comes from the dts and the UEFI sources, not from anything the firmware publishes. A board revision or firmware that moves the line would be switched blindly, and the Pi 500 and CM5 must stay out.
    - The data register is shared by the bank's 32 pins, among them `BT_ON` (29) and the power button (20). A read-modify-write that races another writer, or a wrong bit, switches something else. No FreeBSD driver writes the bank; whether the firmware's runtime services do was not determined.
-   - A GPIO driver for this block in a later FreeBSD, or a firmware that hands the line to ACPI, would then fight the module for it.
+   - A firmware that hands the line to ACPI would fight the module for it. A GPIO driver for this block that names the pin as `WL_ON` is used through gpio(4) instead of the module's own mapping ([pi5-wlon-design.md](pi5-wlon-design.md#the-gpio4-route)).
    - With the chip off, its SDIO pins sit on the SoC's pull-ups. Linux switches the line with the same pulls, but what that does to the chip was not checked against the data sheet (not read).
    - Whether `WL_ON` low also resets the chip's Bluetooth side was not determined.
    - It would also be the first register poke of the module outside its controller and the chip.
@@ -112,14 +112,14 @@ Plan 1, built as an option of bus `mmcbr`: compiled on the Pi 5 with no warning 
 | `hw.cywfm.pi5_wl_on` | What the module does at load |
 | --- | --- |
 | 0 (default) | nothing: no mapping, no read, no wait, no log line, no stage; the load is the one described above |
-| 1 | checks the guards (board found by SMBIOS and not by `hw.cywfm.board`, product `Raspberry Pi 5 Model B`, firmware `worproject` `v0.3`, SKU a Pi 5 Model B revision code, no GPIO driver attached, GIO bank 0 free to reserve), reads the data and direction words of GIO bank 0 once, logs them with pins 28, 20 and 29, writes nothing, completes stage `pins`, then loads as with 0 |
+| 1 | checks the guards (board found by SMBIOS and not by `hw.cywfm.board`, product `Raspberry Pi 5 Model B`, firmware `worproject` `v0.3`, SKU a Pi 5 Model B revision code, no GPIO driver attached that lacks the `WL_ON` pin; on the own mapping also GIO bank 0 free to reserve), reads the data and direction words of GIO bank 0 once (through a gpio(4) controller that names pin 28 `WL_ON`: the pin's flags and level), logs them, writes nothing, completes stage `pins`, then loads as with 0 |
 | 2 | as 1, then `WL_ON` low for 100 ms and high again, 250 ms to settle, each write checked by a read-back; the chip then counts as cold: no I/O reset before CMD5, no `chip state at load`, no wait for the first interrupt of the firmware |
 
 - A failing guard logs `WL_ON on GIO: not used: <reason>` once and the load goes on as with 0. `hw.cywfm.manage_pins=0` is one of the guards.
-- The block is reserved and mapped only during stage `pins` and released at its end.
+- On the own mapping the block is reserved and mapped only during stage `pins` and released at its end. On the gpio(4) route nothing is mapped or reserved, the direction is never changed, and each access takes the bus topology lock and drops it before the waits. Compiled, not run: FreeBSD 15.1 has no driver for this block.
 - **At unload nothing changes:** the CPU halt and `hw.cywfm.unload_reset` as before, and the line stays high, so a module without the option still finds the chip powered.
 - If a read-back shows any other bit changed, the module logs both words, puts the line back high if it reads low (one write), and stops the bring-up after `host`.
-- `hw.cywfm.pi5_wl_on_state` reports the outcome of this load (`off`, `not used: …`, `checked: …`, `cycled: …`, `failed: …`).
+- `hw.cywfm.pi5_wl_on_state` reports the outcome of this load (`off`, `not used: …`, `checked: …`, `cycled: …`, `failed: …`; through gpio(4): `checked through gpio(4): pin 28 out high`, `cycled through gpio(4): pin 28`, `failed through gpio(4): pin 28 error E`). On the gpio(4) route a failed set or read-back stops the bring-up with `EIO` and always tries one more set-high.
 - On bus `sdiob` the option does not exist; a non-zero value is logged as not available there.
 
 Whether a cycle brings the chip back after `unload_reset` 1 or 2 is the open question the test plan answers.

@@ -2,7 +2,7 @@
 
 A review on paper of plan 1 in [pi5.md](pi5.md#what-it-would-take): on the Pi 5 Model B the module would switch the Wi-Fi chip's power line, `WL_ON` (GIO pin 28), itself, so that a chip lost after a reset or a stuck firmware comes back without a restart of the board. The review itself (sections 1-3 and 5) was written without building or running anything, and no register was read or written for it.
 
-**Status: built, compiled, not run.** The owner decided the open questions ([Decisions](#decisions)), and section 4 is the specification as built: `driver/cywfm_gio.c` (mapping and writes, bus `mmcbr` only) and `driver/cywfm_wlonrule.c` (the decisions, host-tested in `tests/test_wlonrule.c`). The module was compiled on the Pi 5 for both buses with no warning. It was not loaded, and no GIO register has been read or written yet. The first run is the [test plan](#test-plan-a-later-session-with-the-owner-at-the-board).
+**Status: built, compiled, not run.** The owner decided the open questions ([Decisions](#decisions)), and section 4 is the specification as built: `driver/cywfm_gio.c` (mapping and writes, bus `mmcbr` only) and `driver/cywfm_wlonrule.c` (the decisions, host-tested in `tests/test_wlonrule.c`). The module was compiled on the Pi 5 for both buses with no warning. It was not loaded, and no GIO register has been read or written yet. A second route, through a gpio(4) controller that names the pin ([below](#the-gpio4-route)), is compiled for `mmcbr` on the Pi 5 and the Pi 3 Model B and for `sdiob` against the 15.1 headers; it has not run either. The first run is the [test plan](#test-plan-a-later-session-with-the-owner-at-the-board).
 
 ## Decisions
 
@@ -116,13 +116,28 @@ The module touches the block only if all of these hold, in this order. At the fi
 | 1c | `smbios.system.product` is the profile's product, `Raspberry Pi 5 Model B` | `SMBIOS product is not the board's` |
 | 2 | `smbios.bios.vendor` is `worproject` and `smbios.bios.version` is `v0.3`, exactly (decision 3) | `boot firmware not on the list` |
 | 3 | `smbios.system.sku` is at most 16 hex digits, fits 32 bits, has bit 23 set and type (bits 4-11) 0x17. This keeps the CM5 (0x18, 0x1a) and the Pi 500 (0x19) out | `SMBIOS SKU is not a Pi 5 revision code` |
-| 4 | no device of class `gpio` is attached | `a GPIO driver is attached` |
-| 5 | the range `0x107d508500`-`0x107d50851f` (bank 0 only) can be reserved in nexus's memory manager (below) | `GIO bank 0 is not free to reserve` |
-| 6 | the first read shows pin 28 an output (IODIR bit 0) driven high (DATA bit 1), the state `Peripherals.c` leaves | `WL_ON not as the firmware leaves it` |
+| 4 | no device of class `gpio` is attached, or every attached one names pin 28 `WL_ON`. This guard is the switch between the two routes: it fails only for an attached GPIO driver that does not name the pin | `a GPIO driver without the WL_ON pin is attached` |
+| 5 | own mapping only: the range `0x107d508500`-`0x107d50851f` (bank 0 only) can be reserved in nexus's memory manager (below) | `GIO bank 0 is not free to reserve` |
+| 6 | the first read shows pin 28 an output (IODIR bit 0 on the own route) driven high (DATA bit 1), the state `Peripherals.c` leaves | `WL_ON not as the firmware leaves it` |
 
-Guards 0-4 are pure functions in `driver/cywfm_wlonrule.c`, host-tested in `tests/test_wlonrule.c`. Guards 5 and 6 and the writes are in `driver/cywfm_gio.c`. The profile fields `gioBase` (`0x107d508500`) and `gioWlOnPin` (28) are in `driver/cywfm_board.c`; `gioBase` 0 means none, so the other profiles needed no change.
+Guards 0-3 hold for both routes. Guard 5 does not exist on the gpio(4) route; guard 6 there is the pin's flags (output) and level (high) read through the controller.
+
+Guards 0-4 are pure functions in `driver/cywfm_wlonrule.c`, host-tested in `tests/test_wlonrule.c`. Guards 5 and 6 and the writes of the own route are in `driver/cywfm_gio.c`; the gpio(4) route is in `driver/cywfm_giogpio.c`. The profile fields `gioBase` (`0x107d508500`) and `gioWlOnPin` (28) are in `driver/cywfm_board.c`; `gioBase` 0 means none, so the other profiles needed no change.
 
 **The reservation (checked when building, from the FreeBSD sources on the board; not rechecked against 15.1).** `nexus_alloc_resource()` with an explicit range calls `bus_generic_rman_alloc_resource()`, which reserves the range in nexus's `mem_rman` for the child and, with `RF_ACTIVE`, activates it; `nexus_activate_resource()` maps it with `pmap_mapdev_attr()`. Neither path checks that the child is attached, so a child that no driver attaches to can hold the range. The module adds the child `cywfm_gio` with `BUS_ADD_CHILD(nexus0)`, marks it quiet and disabled (so a driver loaded later does not probe it), allocates the range, and releases the range and deletes the child **at the end of the same stage**, not at unload. The range is held for about 350 ms per load in mode 2 and for two reads in mode 1. Nexus allocates a small ivar structure for each child and does not free it when the child is deleted (its own comment says so), so each load with mode 1 or 2 that gets that far leaves one such structure behind. That was accepted as smaller than keeping the child for the life of the module.
+
+### The gpio(4) route
+
+Used when an attached controller of device class `gpio` names pin 28 `WL_ON` (`GPIO_PIN_GETNAME`; the module NUL-terminates the buffer before comparing it with `CYWFM_WL_ON_NAME`, defined in `driver/cywfm_wlonrule.h`). Read in source and compiled; no such controller exists in FreeBSD 15.1, so it needs a controller driver loaded separately and has not run.
+
+Why: with each module mapping bank 0 itself, the Wi-Fi power cycle and another user of the same data word (`BT_ON`, pin 29) exclude each other. One controller that owns the bank removes that.
+
+1. Guards 0-4 as above. Mode 1: read the pin's flags and level through `GPIO_PIN_GETFLAGS` and `GPIO_PIN_GET`; guard 6 needs an output driven high. State `checked through gpio(4): pin 28 out high`. Go on warm.
+2. Mode 2: `GPIO_PIN_SET` low, read back, wait 100 ms, set high, read back, wait 250 ms. State `cycled through gpio(4): pin 28`. The chip then counts as cold, as on the own route.
+
+What it does not do: no reservation of bank 0, no child of `nexus0`, no register access, and `GPIO_PIN_SETFLAGS` is never called, so the direction stays with the controller's owner.
+
+Locking: each access takes the bus topology lock (Giant on 15.1, `kern/subr_bus.c:427-438`, read in source), finds the controller again and drops the lock. No device pointer is kept, because detaching the controller needs the same lock. The waits run outside it. The module's own locks are not held there.
 
 ### The tunable
 
@@ -137,7 +152,7 @@ Guards 0-4 are pure functions in `driver/cywfm_wlonrule.c`, host-tested in `test
 
 `hw.cywfm.manage_pins=0` overrides it (guard 0). With 1 or 2 the stage `pins` completes after the check, whatever the guards said, so `stop_after=pins` ends the load right after it.
 
-`hw.cywfm.pi5_wl_on_state` (read-only string) says what the feature did at this load: `off`, `not used: <reason>`, `checked: data 0x… dir 0x…`, `cycled: data 0x…`, `failed: before 0x… after 0x…`.
+`hw.cywfm.pi5_wl_on_state` (read-only string) says what the feature did at this load: `off`, `not used: <reason>`, `checked: data 0x… dir 0x…`, `cycled: data 0x…`, `failed: before 0x… after 0x…`. The gpio(4) route reports `checked through gpio(4): pin 28 out high`, `cycled through gpio(4): pin 28` and `failed through gpio(4): pin 28 error E`.
 
 ### Stages
 
@@ -178,6 +193,8 @@ With 0, with 1, and after any failed guard, `warmChip` is true as before and all
 | --- | --- | --- |
 | A. A guard fails (0-6) | logs the reason, writes nothing, takes the warm path | as without the option |
 | B. A read-back shows another bit changed, or bit 28 not as written, or an output other than 28 differs from `d0` | logs `GIO bank 0 changed outside bit 28: before 0x%08x after 0x%08x` (the word read before the store, or `d0` for the output check); `pi5_wl_on_state` reads `failed: …`. If bit 28 reads low, **one** more checked write puts it high and its words are logged (`WL_ON put back high: …; no more writes until the next load`); otherwise nothing is written. The range is released and the bring-up stops after `host` (`pins` is not completed) | bit 28 high as the firmware had it, if that one write took; whatever else changed is logged. The change could be another writer's, or a write the module lost |
+| B'. gpio(4) route, mode 2: a set returns an error, or a read-back is not the level written (reported as error 5) | logs it and **always** tries one more set-high (the own route does that only when the bit reads low); state `failed through gpio(4): pin 28 error E`; the bring-up stops with `EIO` before stage `pins` | the line high if that set took; the controller's own state otherwise |
+| B''. gpio(4) route: a read error before any write | one `not used: WL_ON not as the firmware leaves it (gpio(4): cannot read pin 28: error E)` line; nothing written; the load goes on as with 0 | as without the option |
 | C. The cycle ran, but CMD5 gets no answer within its 100 tries | the existing `cmd5` failure; the stage stays at `powered`; unload as usual, line high | chip powered; a later load cycles it again; a restart of the board as before |
 
 On `mmcbr` the bring-up runs inside `kldload`, so an unload cannot arrive during the waits (the design's case D applied to the start thread of `sdiob`, where the option does not exist).
@@ -190,7 +207,7 @@ The first version of this design lowered the line at unload: the chip off betwee
 
 ### Test plan (a later session, with the owner at the board)
 
-Least risky first. Nobody presses the power button (decision 5). Keep the serial console free for the owner. Before each load: `kenv` the values named, `kldload ./cywfm.ko`, then `sysctl hw.cywfm.stage hw.cywfm.pi5_wl_on_state` and `dmesg | grep cywfm: | tail -30`. Words to note each time: DATA and IODIR, and in them bit 28, bit 20 (power button: must stay an input, IODIR 1) and bit 29 (`BT_ON`: direction and value must be the same in every logged word).
+The gpio(4) route needs a controller driver for GIO bank 0 first; with none attached, the steps below exercise the own mapping only. Least risky first. Nobody presses the power button (decision 5). Keep the serial console free for the owner. Before each load: `kenv` the values named, `kldload ./cywfm.ko`, then `sysctl hw.cywfm.stage hw.cywfm.pi5_wl_on_state` and `dmesg | grep cywfm: | tail -30`. Words to note each time: DATA and IODIR, and in them bit 28, bit 20 (power button: must stay an input, IODIR 1) and bit 29 (`BT_ON`: direction and value must be the same in every logged word).
 
 1. **Regression, mode 0.** `pi5_wl_on` unset, a full load. Expected: no `GIO` or `WL_ON on GIO` line, no stage `pins`, `pi5_wl_on_state` `off`, the log otherwise as in a load without the option. **Stop** if any GIO line appears.
 2. **Mode 1 alone.** `hw.cywfm.pi5_wl_on=1`, `hw.cywfm.stop_after=pins`. Expected: the `GIO bank 0: data … dir …` line with pin 28 `out high`, `checked, nothing written`, state `checked: …`, stage `pins`. Unload. Repeat once after a restart: the same words are expected (bit 20 may differ only if the button was pressed). **Stop** if a guard fails (the reason line says which; the module did nothing), if pin 28 is not `out high`, or if pin 20 is not `in`.
@@ -211,7 +228,7 @@ After every step the line is high: the module never leaves it low (decision 4), 
 | The address is wrong on some board revision or firmware | Low on this board: the dts (C1 and D0), the UEFI source and Linux agree; the firmware allowlist and the revision type check stop other cases | A write to whatever lives at that address |
 | `WL_ON` also gates VDDIO, so the pull-ups back-power the I/O ring while the chip is off | Not known. Linux does the same thing on every slot power cycle | Leakage, out of the data sheet's ratings while the chip is off (100 ms per load, since the line is left high at unload) |
 | `BT_ON` is high, so `WL_ON` low leaves the regulators on and resets only the WLAN part | Not known; nothing drives pin 29 high in the firmware read | None for Wi-Fi: the WLAN section is reset either way |
-| A future FreeBSD GPIO driver or firmware AML for GIO | Low for the next releases (nothing in `main`) | A driver conflict is refused by the reservation. AML is not covered; the firmware allowlist is the guard |
+| A GPIO driver for this block or firmware AML for GIO | Low for the next releases (no driver for this block in 15.1) | On the own route a driver conflict is refused by the reservation. A controller driver that names pin 28 `WL_ON` moves the module to the gpio(4) route and no mapping is made; one that does not name it fails guard 4. AML is not covered; the firmware allowlist is the guard |
 | The cycle does not bring the chip back (a stuck state that survives `WL_REG_ON` low, for example with `BT_REG_ON` high) | Not known | Unchanged: a restart |
 
 ### Not known, and not learnable without trying
