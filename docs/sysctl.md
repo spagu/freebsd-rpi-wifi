@@ -50,7 +50,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 | `manage_pins` | 1 | the module switches the controller pins and cycles `WL_ON` itself, and restores them on unload ([boards.md](boards.md)) |
 | `keep_power` | 0 | diagnostic: leave the slot powered at unload |
 | `unload_reset` | 0 | diagnostic: reset after the CPU halt at unload (1 SDIO core, 2 chip watchdog); *live* |
-| `pi5_wl_on` | 0 | Raspberry Pi 5, bus `mmcbr`: the module drives `WL_ON` itself (0 off, 1 check, 2 cycle); compiled, not run; read at load |
+| `pi5_wl_on` | 0 | Raspberry Pi 5, bus `mmcbr`: the module drives `WL_ON` itself or through gpio(4) (0 off, 1 check, 2 cycle); compiled, not run; read at load |
 | `fw_verify` | 1 | read firmware and NVRAM back after download and compare |
 | `card_guard` | 0 | hold the SD card controller during load and unload |
 | `irq_fix` | 1 | filter the interrupt status that the stock `sdhci_bcm` driver passes to the generic handler |
@@ -133,15 +133,15 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
   On the Zero 2 W with `keep_power=1` both are harmless (measured). With 1 the reset write at unload fails with error 60 (`SDIO core reset at unload: error 60`) and the next load answers, 2 of 2. With 2 the log reads `chip common watchdog at unload: error 0` and the next load answers, 2 of 2. No restart was needed. Whether the slot stayed powered was not read.
 
-- `pi5_wl_on`: Raspberry Pi 5 Model B, bus `mmcbr` (**compiled, not run**). The module drives the chip's power line `WL_ON`, GIO pin 28 of the SoC, itself. Read at load.
+- `pi5_wl_on`: Raspberry Pi 5 Model B, bus `mmcbr` (**compiled, not run**). The module drives the chip's power line `WL_ON`, GIO pin 28 of the SoC. Read at load. There are two routes. If an attached controller of device class `gpio` names pin 28 "WL_ON", the module drives the line through gpio(4): it reads the pin's flags and level, and in mode 2 sets the level and reads it back. It maps nothing itself: no reservation of GIO bank 0, no register access, and the direction of the pin is never changed. Each access takes the bus topology lock and looks the controller up again; the waits (100 ms low, 250 ms settle) run outside it. With no GPIO driver attached the module maps GIO bank 0 itself, as described below. A GPIO driver that is attached but does not name the pin keeps the feature off. FreeBSD 15.1 has no GPIO driver for this block, so the gpio(4) route needs a controller driver loaded separately. It is compiled on the Pi 5 for both buses without warnings and never run.
 
   0: nothing is mapped, read or logged and the load is unchanged.
 
-  1: check only. The guards are the board by SMBIOS and not by `board`, the product, boot firmware `worproject` `v0.3`, a SKU that is a Pi 5 Model B revision code, no GPIO driver attached, GIO bank 0 free to reserve, and the line an output driven high. One read of the bank's data and direction words is logged and nothing is written. Stage `pins` completes.
+  1: check only. The guards are the board by SMBIOS and not by `board`, the product, boot firmware `worproject` `v0.3`, a SKU that is a Pi 5 Model B revision code, and the line an output driven high. On the own-mapping route also no GPIO driver attached and GIO bank 0 free to reserve; on the gpio(4) route the pin must read as an output driven high, else `not used: WL_ON not as the firmware leaves it`. One read of the bank's data and direction words is logged and nothing is written. Stage `pins` completes.
 
   2: as 1, then the line low for 100 ms and high, 250 ms to settle. Each write is a read-modify-write checked by a read-back that only bit 28 changed. The chip then counts as cold: no I/O reset before CMD5, no `chip state at load`, no first-interrupt wait.
 
-  Any other value is logged, then treated as 0. A failing guard logs `WL_ON on GIO: not used: <reason>` and the load goes on as with 0; `manage_pins=0` is a guard. The line is left high at unload, which is unchanged (CPU halt, `unload_reset`). On bus `sdiob` a non-zero value is only logged as not available.
+  Any other value is logged, then treated as 0. A failing guard logs `WL_ON on GIO: not used: <reason>` (with a GPIO driver that lacks the pin: `a GPIO driver without the WL_ON pin is attached`; a read error: `gpio(4): cannot read pin 28: error E`) and the load goes on as with 0; `manage_pins=0` is a guard. The line is left high at unload, which is unchanged (CPU halt, `unload_reset`). On bus `sdiob` a non-zero value is only logged as not available.
 
   See [pi5.md](pi5.md#wl_on-from-the-module-compiled-not-run) and [pi5-wlon-design.md](pi5-wlon-design.md).
 
@@ -629,7 +629,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
   CYW43455 only: `mon.hdr_short` (refused, shorter than the receive status header), `mon.hdr_len` (refused, the header's length neither the frame nor up to 2 more), `mon.hdr_err` (delivered, the header's error word not 0), `mon.hdr_chan_other` (delivered, the header's channel not the set one). All four 0 on the Pi 4.
 
-- Pi 5 power line: `pi5_wl_on_state` is what `pi5_wl_on` did at this load: `off`; `not used: <reason>` (the first guard that failed); `checked: data 0x… dir 0x…` (mode 1, the words of GIO bank 0); `cycled: data 0x…` (mode 2, the data word after the line went high); `failed: before 0x… after 0x…` (a read-back showed a change outside bit 28; the bring-up stopped). Bus `mmcbr` only.
+- Pi 5 power line: `pi5_wl_on_state` is what `pi5_wl_on` did at this load: `off`; `not used: <reason>` (the first guard that failed); `checked: data 0x… dir 0x…` (mode 1, the words of GIO bank 0); `cycled: data 0x…` (mode 2, the data word after the line went high); `failed: before 0x… after 0x…` (a read-back showed a change outside bit 28; the bring-up stopped). Through gpio(4): `checked through gpio(4): pin 28 out high`; `cycled through gpio(4): pin 28`; `failed through gpio(4): pin 28 error E` (E is an errno, 5 also when the read-back was not the level written; the bring-up stopped). Log lines on that route: `WL_ON through gpio(4): <gpioN>: pin 28 out high`, `WL_ON on GIO: checked, nothing written`, `WL_ON cycled through <gpioN>: low 100 ms, settle 250 ms`; on failure `WL_ON through gpio(4): pin 28 error E`, then `WL_ON put back high through gpio(4): error E2, now high|low|unknown; no more writes until the next load`. Bus `mmcbr` only.
 
 - Error recovery: `fault` is the text of the last fault of this load and what followed, `none` before the first; `restarts` is the number of automatic restarts in this load, 0 at each load. After `down` the counters of the failed load are cleared, so `fault` and the log line are the only record of the fault. The text is one class and one ending:
 

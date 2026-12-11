@@ -413,14 +413,35 @@ write checked by a read-back, and the chip is then handled as a cold one.
 Default 0.
 The guards: the board found by SMBIOS and not by
 .Va board ,
-boot firmware worproject v0.3, a Pi 5 Model B revision code, no GPIO driver
-attached, the register range free to reserve, the line an output driven
-high, and
+boot firmware worproject v0.3, a Pi 5 Model B revision code, the line an
+output driven high, and
 .Va manage_pins
 not 0.
+There are two routes to the line.
+If an attached controller of device class
+.Li gpio
+names pin 28
+.Qq WL_ON ,
+the module drives the line through
+.Xr gpio 4 :
+it reads the pin's flags and level, and in mode 2 sets the level and reads it
+back.
+It then maps nothing itself: no reservation of GIO bank 0, no register
+access, and the direction of the pin is never changed.
+Each access takes the bus topology lock and looks the controller up again.
+The waits run outside the lock.
+With no GPIO driver attached the module maps GIO bank 0 itself, as described
+above, and the register range must be free to reserve.
+A GPIO driver that is attached but does not name the pin keeps the feature
+off.
+No GPIO driver for this block exists in
+.Fx 15.1 ,
+so the
+.Xr gpio 4
+route needs a controller driver loaded separately.
 A failing guard is logged once and the load goes on as with 0.
 The line is left high at unload.
-Compiled,
+Compiled on the Pi 5 for both buses without warnings,
 .Sy never run .
 .It Va ev_dump
 Dump the next N event frames in hex.
@@ -945,6 +966,15 @@ with the guard that failed,
 or
 .Li failed
 with the data words before and after.
+Through
+.Xr gpio 4
+the values are
+.Li "checked through gpio(4): pin 28 out high" ,
+.Li "cycled through gpio(4): pin 28" ,
+and
+.Li "failed through gpio(4): pin 28 error E" ,
+where E is an errno; it is 5 also when the read-back was not the level
+written.
 Compiled,
 .Sy never run .
 .It Va hw.cywfm.reset_status , hw.cywfm.irq_fix_active , hw.cywfm.irq_hidden
@@ -1455,7 +1485,30 @@ The module is up.
 With
 .Va pi5_wl_on
 set, a guard failed; the message names it.
+It can read
+.Dq a GPIO driver without the WL_ON pin is attached ,
+or
+.Dq WL_ON not as the firmware leaves it
+with
+.Dq (gpio(4): cannot read pin 28: error E)
+when the pin could not be read.
 The module touched nothing and loads as with 0.
+.It "cywfm: WL_ON through gpio(4): <gpioN>: pin 28 out high"
+The controller named the pin and it reads as an output driven high.
+.It "cywfm: WL_ON on GIO: checked, nothing written"
+Mode 1 through
+.Xr gpio 4
+finished.
+.It "cywfm: WL_ON cycled through <gpioN>: low 100 ms, settle 250 ms"
+Mode 2 through
+.Xr gpio 4
+finished.
+.It "cywfm: WL_ON through gpio(4): pin 28 error E"
+A write failed, or the read-back was not the level written.
+The next line,
+.Dq cywfm: WL_ON put back high through gpio(4): error E2, now high|low|unknown; no more writes until the next load ,
+gives the result of the one write that puts the line high again.
+The bring-up stops.
 .It "cywfm: GIO bank 0 changed outside bit 28: before 0xN after 0xN"
 A read-back after a write of the power line showed another bit changed.
 The line is put back high if it reads low, and the load stops.
@@ -1602,6 +1655,7 @@ at 1, and keys are never logged.
 .Sh SEE ALSO
 .Xr kenv 1 ,
 .Xr devctl 4 ,
+.Xr gpio 4 ,
 .Xr net80211 4 ,
 .Xr sdhci 4 ,
 .Xr wlan 4 ,
