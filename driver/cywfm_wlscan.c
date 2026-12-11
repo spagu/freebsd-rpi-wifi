@@ -255,6 +255,20 @@ cywfmWlSignal(int rssiDbm, int noiseDbm, int *rssi, int *nf)
 	*rssi = v < 0 ? 0 : v > 127 ? 127 : v;
 }
 
+/*
+ * Whether a noise floor of a scan record is no measurement: 0 means
+ * not reported and is fine; above CYWFM_WL_NOISE_ODD_MIN (-40 dBm, far
+ * above any noise floor of the radio, which sits near -90) it is
+ * counted (hw.cywfm.scan_noise_odd).  The value itself goes to net80211
+ * unchanged.
+ */
+bool
+cywfmWlNoiseOdd(int noiseDbm)
+{
+
+	return (noiseDbm != 0 && noiseDbm > CYWFM_WL_NOISE_ODD_MIN);
+}
+
 static void
 cywfmWlChanAdd(uint8_t *list, size_t *n, uint8_t chan)
 {

@@ -123,6 +123,9 @@ SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_refused, CTLFLAG_RD,
     &cywfmSc.scanRefused, 0, "Scan results refused by the checks");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_stale, CTLFLAG_RD, &cywfmSc.scanStale,
     0, "Scan results of an earlier scan");
+SYSCTL_UINT(_hw_cywfm, OID_AUTO, scan_noise_odd, CTLFLAG_RD,
+    &cywfmSc.scanNoiseOdd, 0,
+    "Scan records with a noise floor above -40 dBm, counted since attach");
 SYSCTL_UINT(_hw_cywfm, OID_AUTO, join_seq_bursts, CTLFLAG_RD,
     &cywfmScanBursts, 0,
     "Probe bursts sent before a first join since attach (join_seq_burst)");
@@ -365,12 +368,16 @@ cywfmScanAdd(struct cywfmSoftc *sc, const uint8_t *data,
 		goto out_m;
 	}
 	cywfmWlSignal(bss->rssi, bss->noise, &rssi, &nf);
+	if (cywfmWlNoiseOdd(bss->noise))
+		sc->scanNoiseOdd++;	/* the event task is the one writer */
 	ieee80211_add_scan(vap, chan, &sp, mtod(m, struct ieee80211_frame *),
 	    IEEE80211_FC0_SUBTYPE_PROBE_RESP, rssi, nf);
 	sc->scanResults++;
 	if (cywfmDebug)
-		printf("cywfm: scan result %6D, channel %u, %d dBm\n",
-		    bss->bssid, ":", bss->chan, bss->rssi);
+		printf("cywfm: scan result %6D, channel %u, %d dBm, "
+		    "raw_rssi %d raw_noise %d net80211_rssi %d net80211_nf %d\n",
+		    bss->bssid, ":", bss->chan, bss->rssi, bss->rssi,
+		    bss->noise, rssi, nf);
 out_m:
 	m_freem(m);
 out:

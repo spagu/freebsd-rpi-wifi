@@ -432,6 +432,7 @@ struct cywfmSoftc {
 	u_int		scanResults;	/* networks added by the last scan */
 	u_int		scanRefused;	/* results that failed the checks */
 	u_int		scanStale;	/* results of an earlier scan */
+	u_int		scanNoiseOdd;	/* records with a noise above -40 dBm */
 	u_int		rawDropped;	/* 802.11 frames from net80211 */
 	/* The ioctl gate (cywfm_wlgate.h), under cywfmWlIoMtx. */
 	u_int		ioctlRefused;	/* ioctls refused while the vap went */

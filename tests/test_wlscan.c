@@ -499,6 +499,26 @@ testSignal(void)
 	CHECK(nf == CYWFM_WL_NOISE_DEFAULT);
 }
 
+/* A noise in the record that no radio measures: counted, not changed. */
+static void
+testNoiseOdd(void)
+{
+	int rssi, nf;
+
+	CHECK(!cywfmWlNoiseOdd(0));			/* not reported */
+	CHECK(!cywfmWlNoiseOdd(-95));
+	CHECK(!cywfmWlNoiseOdd(-92));
+	CHECK(!cywfmWlNoiseOdd(CYWFM_WL_NOISE_ODD_MIN));
+	CHECK(cywfmWlNoiseOdd(CYWFM_WL_NOISE_ODD_MIN + 1));
+	CHECK(cywfmWlNoiseOdd(-23));			/* BCME_UNSUPPORTED */
+	CHECK(cywfmWlNoiseOdd(-1));
+	CHECK(cywfmWlNoiseOdd(1));
+	CHECK(cywfmWlNoiseOdd(127));
+	/* The values for net80211 stay what cywfmWlSignal() makes of them. */
+	cywfmWlSignal(-60, -23, &rssi, &nf);
+	CHECK(nf == -23 && rssi == 0);
+}
+
 static void
 testBand(void)
 {
@@ -637,6 +657,7 @@ main(void)
 	testCtlFromChanspec();
 	testZeroSsid();
 	testSignal();
+	testNoiseOdd();
 	testBand();
 	testChanList();
 	testNames();

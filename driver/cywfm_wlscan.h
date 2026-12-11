@@ -67,6 +67,11 @@
 #define	CYWFM_WL_FRAME_MAX	(CYWFM_WL_FRAME_FIXED + 2048)
 #define	CYWFM_WL_CHAN_MAX	64	/* channels kept per band */
 #define	CYWFM_WL_NOISE_DEFAULT	(-95)	/* dBm, when the firmware says 0 */
+/*
+ * Noise floors seen on the chip are -92 to -95 dBm; a floor above this
+ * (dBm) is not a measurement (cywfmWlNoiseOdd()).
+ */
+#define	CYWFM_WL_NOISE_ODD_MIN	(-40)
 
 enum cywfmWlBand {
 	CYWFM_WL_BAND_2G = 0,
@@ -117,6 +122,7 @@ enum cywfmWlResult cywfmWlFrame(const struct cywfmWlBss *bss,
 	    const uint8_t *data, uint8_t *buf, size_t bufSize,
 	    size_t *outLen);
 void	cywfmWlSignal(int rssiDbm, int noiseDbm, int *rssi, int *nf);
+bool	cywfmWlNoiseOdd(int noiseDbm);
 bool	cywfmWlBandOf(unsigned chan, enum cywfmWlBand *band);
 enum cywfmWlResult cywfmWlChanList(const uint8_t *buf, size_t len,
 	    uint8_t *ch2g, size_t *n2g, uint8_t *ch5g, size_t *n5g);
