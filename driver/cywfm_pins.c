@@ -23,6 +23,12 @@
  * The SoC GPIO driver exposes the pin function only through its sysctl
  * nodes (dev.gpio.N.pin.M.function); those are used from the kernel.
  *
+ * Any other board (no profile), GPIO 48-53: freed only when all six
+ * read the Arasan function (alt3).  The host check that runs before
+ * (cywfmFindHost()) has already refused an Arasan controller with a
+ * card on it.  Otherwise they are left alone, as on the Zero 2 W: on a
+ * Raspberry Pi 3 they carry the SD card.
+ *
  * Everything taken over is recorded in the softc and put back by
  * cywfmPinsRestore().
  */
@@ -42,12 +48,12 @@
 
 #include "gpio_if.h"
 
+#include "cywfm_cardpins.h"
 #include "cywfm_var.h"
 #include "cywfm_wlonrule.h"
 
 #define	CYWFM_SOC_GPIO_UNIT	"@7e200000"
 #define	CYWFM_FW_GPIO_PARENT	"bcm2835_firmware"
-#define	CYWFM_CARD_PINS		6	/* table entries of GPIO 48-53 */
 #define	CYWFM_CLK_PIN		34	/* the one line without a pull-up */
 
 static const struct {
@@ -56,8 +62,9 @@ static const struct {
 } cywfmMux[CYWFM_NUM_MUX_PINS] = {
 	{ 48, "input" }, { 49, "input" }, { 50, "input" },
 	{ 51, "input" }, { 52, "input" }, { 53, "input" },
-	{ 34, "alt3" }, { 35, "alt3" }, { 36, "alt3" },
-	{ 37, "alt3" }, { 38, "alt3" }, { 39, "alt3" },
+	{ 34, CYWFM_ARASAN_FUNC }, { 35, CYWFM_ARASAN_FUNC },
+	{ 36, CYWFM_ARASAN_FUNC }, { 37, CYWFM_ARASAN_FUNC },
+	{ 38, CYWFM_ARASAN_FUNC }, { 39, CYWFM_ARASAN_FUNC },
 };
 
 /*
@@ -104,33 +111,71 @@ cywfmFindGpio(struct cywfmSoftc *sc)
 	return (0);
 }
 
+/* Name of the sysctl node holding the function of one SoC pin. */
+static void
+cywfmMuxName(struct cywfmSoftc *sc, int pin, char *name, size_t len)
+{
+
+	snprintf(name, len, "dev.gpio.%d.pin.%d.function", sc->socGpioUnit,
+	    pin);
+}
+
+/* Read the function of one SoC pin into old. */
+static int
+cywfmMuxGet(struct cywfmSoftc *sc, int pin, char *old)
+{
+	char name[48];
+	size_t oldLen = CYWFM_FUNC_NAME_LEN;
+	int error;
+
+	cywfmMuxName(sc, pin, name, sizeof(name));
+	memset(old, 0, CYWFM_FUNC_NAME_LEN);
+	error = kernel_sysctlbyname(curthread, name, old, &oldLen,
+	    NULL, 0, NULL, 0);
+	old[CYWFM_FUNC_NAME_LEN - 1] = '\0';
+	if (error != 0)
+		printf("cywfm: %s: error %d\n", name, error);
+	return (error);
+}
+
 /* Read the function of one SoC pin into old (if not NULL), then set it. */
 static int
 cywfmMuxSet(struct cywfmSoftc *sc, int pin, const char *func, char *old)
 {
 	char name[48], value[CYWFM_FUNC_NAME_LEN];
-	size_t oldLen;
 	int error;
 
-	snprintf(name, sizeof(name), "dev.gpio.%d.pin.%d.function",
-	    sc->socGpioUnit, pin);
 	if (old != NULL) {
-		oldLen = CYWFM_FUNC_NAME_LEN;
-		memset(old, 0, CYWFM_FUNC_NAME_LEN);
-		error = kernel_sysctlbyname(curthread, name, old, &oldLen,
-		    NULL, 0, NULL, 0);
+		error = cywfmMuxGet(sc, pin, old);
 		if (error != 0)
-			goto fail;
-		old[CYWFM_FUNC_NAME_LEN - 1] = '\0';
+			return (error);
 	}
+	cywfmMuxName(sc, pin, name, sizeof(name));
 	strlcpy(value, func, sizeof(value));
 	error = kernel_sysctlbyname(curthread, name, NULL, NULL, value,
 	    strlen(value) + 1, NULL, 0);
-	if (error == 0)
-		return (0);
-fail:
-	printf("cywfm: %s: error %d\n", name, error);
+	if (error != 0)
+		printf("cywfm: %s: error %d\n", name, error);
 	return (error);
+}
+
+/*
+ * Whether GPIO 48-53 may be freed on a board without a profile: all six
+ * on the Arasan function.  A pin that cannot be read counts as not.
+ */
+static bool
+cywfmCardPinsSafe(struct cywfmSoftc *sc)
+{
+	char buf[CYWFM_CARD_PINS][CYWFM_FUNC_NAME_LEN];
+	const char *funcs[CYWFM_CARD_PINS];
+	int i;
+
+	for (i = 0; i < CYWFM_CARD_PINS; i++) {
+		if (cywfmMuxGet(sc, cywfmMux[i].pin, buf[i]) != 0)
+			buf[i][0] = '\0';
+		funcs[i] = buf[i];
+	}
+	return (cywfmCardPinsFreeable(funcs) != 0);
 }
 
 /*
@@ -198,12 +243,19 @@ int
 cywfmPinsSetUp(struct cywfmSoftc *sc)
 {
 	const struct cywfmBoard *board = sc->boardInfo;
+	bool freeCard;
 	int error;
 
 	error = cywfmFindGpio(sc);
 	if (error != 0)
 		return (error);
-	sc->muxFirst = board->freeCardPins ? 0 : CYWFM_CARD_PINS;
+	freeCard = board->freeCardPins;
+	if (freeCard && board->compatible == NULL && !cywfmCardPinsSafe(sc)) {
+		printf("cywfm: unlisted board: GPIO 48-53 not on alt3, "
+		    "left alone\n");
+		freeCard = false;
+	}
+	sc->muxFirst = freeCard ? 0 : CYWFM_CARD_PINS;
 	sc->numMuxSaved = 0;
 	if (!board->pullUpStart) {
 		/* Lines to the controller first, then the power cycle. */

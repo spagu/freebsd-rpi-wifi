@@ -89,6 +89,8 @@
 #              events 187 and 188, mgmt_frame and auth_status buffers,
 #              state machine, record ring) and the ABI of
 #              driver/cywfm_extauth.h (sizes and offsets)
+#   test_cardpins driver/cywfm_cardpins.c (whether GPIO 48-53 may be freed
+#              on a board without a profile: pin functions, card controllers)
 #   test_fault driver/cywfm_fault.c (fault classes of the poll thread,
 #              their action and text); the trap record parser is in
 #              test_fw
@@ -137,6 +139,7 @@ START_SRCS =	$(DRIVER)/cywfm_start.c
 WLONRULE_SRCS =	$(DRIVER)/cywfm_wlonrule.c
 FCSTALL_SRCS =	$(DRIVER)/cywfm_fcstall.c
 FAULT_SRCS =	$(DRIVER)/cywfm_fault.c
+CARDPINS_SRCS =	$(DRIVER)/cywfm_cardpins.c
 STATE_SRCS =	$(DRIVER)/cywfm_state.c
 WLSAE_SRCS =	$(DRIVER)/cywfm_wlsae.c
 WLCC_SRCS =	$(DRIVER)/cywfm_wlcc.c
@@ -246,6 +249,9 @@ test_wlonrule: test_wlonrule.c $(WLONRULE_SRCS) $(DRIVER)/cywfm_wlonrule.h
 test_fcstall: test_fcstall.c $(FCSTALL_SRCS) $(DRIVER)/cywfm_fcstall.h
 	$(CC) $(TESTFLAGS) -o test_fcstall test_fcstall.c $(FCSTALL_SRCS)
 
+test_cardpins: test_cardpins.c $(CARDPINS_SRCS) $(DRIVER)/cywfm_cardpins.h
+	$(CC) $(TESTFLAGS) -o test_cardpins test_cardpins.c $(CARDPINS_SRCS)
+
 test_fault: test_fault.c $(FAULT_SRCS) $(DRIVER)/cywfm_fault.h $(DRIVER)/cywfm_fw.h
 	$(CC) $(TESTFLAGS) -o test_fault test_fault.c $(FAULT_SRCS)
 
@@ -273,7 +279,7 @@ test_wlif: test_wlif.c $(WLIF_SRCS) $(DRIVER)/cywfm_wlif.h $(DRIVER)/cywfm_bcdc.
 test: test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc \
     test_event test_data test_wlscan test_wlkey test_wlreqie test_wlburst test_wlgate test_wllink test_wlcc test_wlchan test_wldfs \
     test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl \
-    test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state test_wlsae
+    test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state test_wlsae test_cardpins
 	./test_sdio
 	./test_chip
 	./test_irq
@@ -309,6 +315,7 @@ test: test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_s
 	./test_wlonrule
 	./test_fcstall
 	./test_fault
+	./test_cardpins
 	./test_wlaplive
 	./test_monframe
 	./test_state
@@ -398,6 +405,8 @@ coverage: test
 	    grep -A3 "cywfm_wlonrule.c'"
 	gcov -b -o . test_fcstall-cywfm_fcstall.gcda 2>/dev/null | \
 	    grep -A3 "cywfm_fcstall.c'"
+	gcov -b -o . test_cardpins-cywfm_cardpins.gcda 2>/dev/null | \
+	    grep -A3 "cywfm_cardpins.c'"
 	gcov -b -o . test_fault-cywfm_fault.gcda 2>/dev/null | \
 	    grep -A3 "cywfm_fault.c'"
 	gcov -b -o . test_wlaplive-cywfm_wlaplive.gcda 2>/dev/null | \
@@ -414,6 +423,6 @@ coverage: test
 	    grep -A3 "cywfm_wlsae.c'"
 
 clean:
-	rm -f test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc test_event test_data test_wlscan test_wlkey test_wlreqie test_wlburst test_wlgate test_wllink test_wlcc test_wlchan test_wldfs test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state test_wlsae wlapcfg_golden *.gcda *.gcno *.gcov
+	rm -f test_sdio test_chip test_irq test_intr test_board test_erom test_fw test_sdpcm test_sdpcmseq test_glom test_bcdc test_event test_data test_wlscan test_wlkey test_wlreqie test_wlburst test_wlgate test_wllink test_wlcc test_wlchan test_wldfs test_wlap test_wlapcfg test_fwprobe test_wlif test_wlmvap test_hs test_sleep test_wlofl test_monprobe test_start test_wlonrule test_fcstall test_fault test_wlaplive test_monframe test_state test_wlsae test_cardpins wlapcfg_golden *.gcda *.gcno *.gcov
 
 .PHONY: all test coverage clean wlapcfg-golden

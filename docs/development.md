@@ -37,7 +37,7 @@ A change to shared code has to compile for both bus layers.
 ## Rules a change keeps
 
 - Code style is `style(9)`; identifiers are camelCase with the prefix `cywfm`.
-- Board differences go through the profiles in `driver/cywfm_board.c`, not through `#ifdef`. A default of a switch for one board is a field of that board's entry in `cywfmBoards[]`, resolved by `cywfmBoardTune()`; [board-defaults.md](board-defaults.md) has the rule and the check a default needs. `tests/test_board.c` covers it.
+- Board differences go through the profiles in `driver/cywfm_board.c`, not through `#ifdef`. A default of a switch for one board is a field of that board's entry in `cywfmBoards[]`, resolved by `cywfmBoardTune()`; [board-defaults.md](board-defaults.md) has the rule and the check a default needs. `tests/test_board.c` covers it. On a board without a profile, GPIO 48-53 are freed only when `cywfmCardPinsFreeable()` (`driver/cywfm_cardpins.c`, `tests/test_cardpins.c`) agrees.
 - Every step of `cywfmInit()` and the bring-up has a mirror step in `cywfmStop()`, and the stop works after a start that failed halfway.
 - Nothing sleeps under a mutex. Nothing is logged in the hot path; messages are for errors and for `hw.cywfm.debug`.
 - A new `hw.cywfm.*` switch is off by default until 20 loads on a board show that it helps. Document it in [sysctl.md](sysctl.md) and in `man/cywfm.4`.

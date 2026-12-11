@@ -74,6 +74,7 @@ tests/test_start
 tests/test_wlonrule
 tests/test_fcstall
 tests/test_fault
+tests/test_cardpins
 tests/test_state
 tests/test_wlsae
 
@@ -82,6 +83,7 @@ tests/test_wlsae
 
 # Work planning, kept outside the repository
 BACKLOG.md
+BACKLOG*.md
 tasks/
 
 # Diagnostic captures from the boards, kept outside the repository

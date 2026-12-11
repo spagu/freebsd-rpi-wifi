@@ -1,6 +1,6 @@
 # Test matrix
 
-Every feature of `cywfm` against every board and kernel it is tested on. The tree is module version `0.22.18-t95` (README badge); `0.22.18-t95` adds the Raspberry Pi 3 Model B profile and its firmware list entry and was built and run on that board alone (run f1); `0.22.17-t94` changes only when the flow control stall guard forgets its re-join (host-tested, not compiled on a board); `0.22.16-t93` changes only source comments, not compiled on a board; `0.22.15-t92` adds only the split SAE drop counters and their debug line, compiled for `mmcbr` and `sdiob` on the Pi 4 and not run. The main tables are for FreeBSD 15.1, RELEASE, arm64: each column is one board on that release, and another release gets its own column or replaces these. Measured at `0.22.13-t90`: the tree was built on the Pi 4, the Zero 2 W and the Pi 5 for `mmcbr` (15.1-RELEASE-p7), `-Werror`, 0 warnings, the same `cywfm.ko` on all three (SHA-256 starting `f4bbd475`), and run on each (runs b22, d29 and e19). The Pi 5 `sdiob` build was compiled against the 15.1 headers and not loaded. The runs of `0.22.14-t91` are the external SAE steps B1 and B2 on the Pi 5 and the Zero 2 W (runs e20 and d30); every other cell is from the runs named in the run key. The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
+Every feature of `cywfm` against every board and kernel it is tested on. The tree is module version `0.22.19-t96` (README badge); `0.22.19-t96` changes only what a board without a profile gets (GPIO 48 to 53 are freed only when all six read `alt3`): host-tested, built on the Pi 3 Model B for `mmcbr` with `-Werror` and 0 warnings and loaded there 31 times, where the board's own profile keeps the new check from running (run f3); `0.22.18-t95` adds the Raspberry Pi 3 Model B profile and its firmware list entry and was built and run on that board alone (runs f1 and f2); `0.22.17-t94` changes only when the flow control stall guard forgets its re-join (host-tested, not compiled on a board); `0.22.16-t93` changes only source comments, not compiled on a board; `0.22.15-t92` adds only the split SAE drop counters and their debug line, compiled for `mmcbr` and `sdiob` on the Pi 4 and not run. The main tables are for FreeBSD 15.1, RELEASE, arm64: each column is one board on that release, and another release gets its own column or replaces these. Measured at `0.22.13-t90`: the tree was built on the Pi 4, the Zero 2 W and the Pi 5 for `mmcbr` (15.1-RELEASE-p7), `-Werror`, 0 warnings, the same `cywfm.ko` on all three (SHA-256 starting `f4bbd475`), and run on each (runs b22, d29 and e19). The Pi 5 `sdiob` build was compiled against the 15.1 headers and not loaded. The runs of `0.22.14-t91` are the external SAE steps B1 and B2 on the Pi 5 and the Zero 2 W (runs e20 and d30); every other cell is from the runs named in the run key. The error recovery and board default cells of the Pi 4 and the Zero 2 W come from runs of `0.22.8-t85` (b19, d25). Cells not named below are from earlier runs, named in the run key.
 
 Runs behind the tables, by module version:
 
@@ -14,6 +14,8 @@ Runs behind the tables, by module version:
 - e18, the Pi 5 (`0.22.11-t88`): three boots from `rc.conf` with the board profile, firmware start, WPA2-PSK join and DHCP.
 - b22, d29 and e19 (`0.22.13-t90`, the Pi 4, the Zero 2 W, the Pi 5): 20 reload cycles with the network, the teardown race in three modes (20 loads each), `btc_mode` after each bring-up step; on the Pi 4 and the Pi 5 30 first joins at fixed delays with the scan counts; on the Pi 4 TCP towards the board with the drop classes.
 - f1, the Pi 3 Model B (`0.22.18-t95`): the board profile, firmware start, 20 reload cycles with a scan, a WPA2-PSK join, DHCP and pings.
+- f2, the Pi 3 Model B (`0.22.18-t95`): self-test and board report on the board, 20 loads each with `irq_fix` 1 and 0, the teardown race in three modes, the unload gate, `btc_mode`, reloads with a ping flood and with the board defaults on and off, TCP both ways, the monitor interface, the access point without a client, three boots from `rc.conf`.
+- f3, the Pi 3 Model B (`0.22.19-t96` and `0.22.18-t95`): reloads with the network; the kernel panicked in `ip6_output()` while `wlan0` was removed, with both versions.
 
 A ✓ is a result from a run named in the run key; nothing is inferred from another board, version or kernel. The module version of that run is in the run key below.
 
@@ -51,7 +53,7 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Module load, card and chip ID read | ✓ | ✓ | ✓ | ✓ |
 | Firmware start | ✓ | ✓ | ✓ | ✓ |
 | Reload without restart | ✓ | ✓ | ✓ | ✓ |
-| Boot from `rc.conf` | ✓ | ✓ | ✓ | · |
+| Boot from `rc.conf` | ✓ | ✓ | ✓ | ✓ |
 | Card-install script (`prepare-card`, `card-install.sh`) | · | · | · | · |
 | Released binary from `release/` | · | · | · | · |
 | **Station** | | | | |
@@ -64,13 +66,13 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | WEP | · | ◐ | · | · |
 | Open network | · | · | · | · |
 | DHCP | ✓ | ✓ | ✓ | ✓ |
-| Traffic: ping flood and TCP | ✓ | ✓ | ◐ | · |
-| TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | ✓ | · | · | · |
-| Queue-full drops by class (`tx_drop.queue_full_credit`, `_flow`, `_round`) | ◐ | · | · | · |
+| Traffic: ping flood and TCP | ✓ | ✓ | ◐ | ✓ |
+| TCP rate script (`tools/tcp-throughput.sh`, host side `tools/tcp-throughput-host.py`) | ✓ | · | · | ✓ |
+| Queue-full drops by class (`tx_drop.queue_full_credit`, `_flow`, `_round`) | ◐ | · | · | ✓ |
 | First join at a fixed delay after `wlan0` is created (`tools/first-join-delay.sh`) | ✓ | · | ✓ | · |
 | No scan refused during a join (`scan_busy`, cancel at join start `scan_join_cancels`) | ◐ | · | ◐ | · |
 | Probe burst before the first join (`join_seq_burst`) | · | · | · | · |
-| Destroy `wlan0` while ioctls run, three modes (`tools/teardown-race-test.sh`) | ✓ | ✓ | ✓ | · |
+| Destroy `wlan0` while ioctls run, three modes (`tools/teardown-race-test.sh`) | ✓ | ✓ | ✓ | ✓ |
 | Reassociation after an access point restart | · | · | · | · |
 | Regulatory country | ✓ | ✓ | · | ✓ |
 | Firmware country claimed at attach (`country_claim`) | ✓ | ◐ | · | · |
@@ -84,13 +86,13 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | **Diagnostics** | | | | |
 | `fw_get` probes | ✓ | ✓ | · | · |
 | Counters and stage under `sysctl hw.cywfm` | ✓ | ✓ | · | · |
-| Board report (`board-report.sh`) | ✓ | ✓ | · | ◐ |
-| Self-test (`self-test.sh`) | ◐ | ✓ | · | · |
+| Board report (`board-report.sh`) | ✓ | ✓ | · | ✓ |
+| Self-test (`self-test.sh`) | ◐ | ✓ | · | ✓ |
 | Chip state and unload reset (`chip_state`, `unload_reset`) | ◐ | ◐ | · | · |
-| Unload against concurrent reads, errno counted (`tools/unload-gate-test.sh`, `tools/sysctl-read.c`) | · | · | · | · |
-| `btc_mode` read, command count, listing, non-root, no poll thread (`tools/btc-mode-test.sh`) | ✓ | ✓ | ✓ | · |
+| Unload against concurrent reads, errno counted (`tools/unload-gate-test.sh`, `tools/sysctl-read.c`) | · | · | · | ✓ |
+| `btc_mode` read, command count, listing, non-root, no poll thread (`tools/btc-mode-test.sh`) | ✓ | ✓ | ✓ | ✓ |
 | Monitor probe (`mon_probe`, `mon_set`) | · | ✓ | · | · |
-| Monitor interface (`hw.cywfm.monitor`) | ◐ | ◐ | · | · |
+| Monitor interface (`hw.cywfm.monitor`) | ◐ | ◐ | · | ◐ |
 | Pi 5 `WL_ON` from the module (`pi5_wl_on`) | n/a | n/a | · | n/a |
 
 ## Access point, bus and power, offloads
@@ -98,14 +100,14 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Feature | P4 15.1 | Z 15.1 | P5 15.1 | P3 15.1 |
 | --- | --- | --- | --- | --- |
 | **Access point** | | | | |
-| `hostap`, open | ◐ | ◐ | · | · |
-| `hostap`, WPA2-PSK (`hostapd`) | ◐ | ◐ | · | · |
+| `hostap`, open | ◐ | ◐ | · | ◐ |
+| `hostap`, WPA2-PSK (`hostapd`) | ◐ | ◐ | · | ◐ |
 | `hostap`, static WEP | · | ◐ | · | · |
 | `hostap`, WPA/WPA2 mixed, CCMP in both elements | ◐ | ✓ | · | · |
 | `hostap`, WPA-PSK (TKIP) only, and mixed with TKIP in both elements | · | ◐ | · | · |
 | `hostap`, hidden SSID (`hidessid`): client returns after a kick and a vap re-create | · | ✓ | · | · |
 | `hostap`, hidden SSID on a running BSS without a restart (`ap_hide_live`) | ◐ | ◐ | · | · |
-| `hostap`, no open BSS after `hostapd` stops | ✓ | ✓ | · | · |
+| `hostap`, no open BSS after `hostapd` stops | ✓ | ✓ | · | ✓ |
 | `hostap`, interface-up started again (`ap_up_retry`) | ◐ | ◐ | · | · |
 | 40 and 80 MHz (`ap_wide`) | · | n/a | · | n/a |
 | DFS channels | · | n/a | · | n/a |
@@ -116,13 +118,13 @@ No column for a patched kernel on the Pi 4. `patches/bcm2835_sdhci-shared-irq.di
 | Unload with the access point vap up | · | ✓ | · | · |
 | **Bus and power** | | | | |
 | Shared-interrupt filter (`irq_fix`) | ✓ | n/a | n/a | n/a |
-| Start with `irq_fix=0` | ✓ | ✓ | · | · |
+| Start with `irq_fix=0` | ✓ | ✓ | · | ✓ |
 | `card_guard=1` | ✓ | ✓ | · | · |
-| High-speed bus (`bus_hs`) | ✓ | ✓ | · | · |
+| High-speed bus (`bus_hs`) | ✓ | ✓ | · | ✓ |
 | Aggregated receive (`glom_rx`) | ✓ | ✓ | · | · |
-| CMD53 in block mode on function 2 (`f2_block`) | ✓ | ✓ | · | · |
-| Card interrupt (`card_intr`) | ✓ | ✓ | · | · |
-| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | ◐ | ◐ | · | · |
+| CMD53 in block mode on function 2 (`f2_block`) | ✓ | ✓ | · | ✓ |
+| Card interrupt (`card_intr`) | ✓ | ✓ | · | ✓ |
+| Board defaults (`card_intr` on the Pi 4 from the profile; `f2_block`, `bus_hs` and the other boards off) | ◐ | ◐ | · | ✓ |
 | Bus sleep (`bus_sleep`) | ✓ | n/a | · | n/a |
 | Error recovery (`recover`, `fault`, `fault_inject`) | ◐ | ◐ | · | · |
 | Flow control stall guard (`fc_stall_ms`) | ✓ | · | · | · |
@@ -270,6 +272,8 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 | d29 | Z 15.1 | `0.22.13-t90` | [boards.md](boards.md#zero-2-w-teardown-and-reload-02213-t90): 20 reload cycles with the network and a scan, teardown race R, W and S, `btc_mode` in 3 loads |
 | e19 | P5 15.1 | `0.22.13-t90` (`mmcbr`) | [boards.md](boards.md#pi-5-teardown-and-join-scans-02213-t90): dump device set, 20 reload cycles with the network, 30 first joins at delays of 2, 8 and 30 s, teardown race R, W and S, `btc_mode` in 3 loads |
 | f1 | P3 15.1 | `0.22.18-t95` (`mmcbr`) | [boards.md](boards.md#raspberry-pi-3-model-b): load stopped at `chipid`, full start, 20 reload cycles with the network and a scan; board report from the board's saved device tree |
+| f2 | P3 15.1 | `0.22.18-t95` (`mmcbr`) | [boards.md](boards.md#raspberry-pi-3-model-b): self-test 9 of 9 rows and the board report on the board; 20 of 20 loads with `irq_fix` 1 and 20 of 20 with 0; teardown race R, W and S, 60 of 60; unload gate 20 of 20; `btc_mode` in 3 loads; 20 reload cycles with a 2000-packet flood; 20 with card interrupt, block mode and high speed on and 20 with them off; TCP both ways, 3 runs each; monitor modes 1 and 3; access point open and WPA2-PSK started without a client; 3 of 3 boots from `rc.conf` |
+| f3 | P3 15.1 | `0.22.19-t96` and `0.22.18-t95` (`mmcbr`) | [boards.md](boards.md#raspberry-pi-3-model-b): `0.22.19-t96` built on the board, 31 loads in three runs of `tools/reload-test.sh` with the network, 29 full cycles; 2 kernel panics in `ip6_output()` while `wlan0` was removed; the same panic with `0.22.18-t95` by its sixth load |
 | d30 | Z 15.1 | `0.22.14-t91` (`mmcbr`) | [boards.md](boards.md#zero-2-w-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 and B2, 20 cycles each |
 | e20 | P5 15.1 | `0.22.14-t91` (`mmcbr`, two builds) | [boards.md](boards.md#pi-5-external-sae-steps-b1-and-b2-02214-t91): external SAE steps B1 (20 cycles on each build) and B2 (20 cycles on each build) |
 
@@ -277,9 +281,9 @@ Marks with a run key below `0.22` were set by earlier runs whose records are in 
 
 Newest runs per feature, by key. Runs below `0.22` are named without results.
 
-- **Module load, firmware start, reload:** P4 15.1 b1, b7, b22; Z 15.1 d1, d5, d29; P5 15.1 e18, e19; P3 15.1 f1.
-- **Pi 3 Model B:** f1 (scan, association at 2.4 GHz, WPA2-PSK, DHCP, country GB). The board report ◐ was made on another computer from the board's `ofwdump -ap` output, not by the script on the board. Boot from `rc.conf` was not run.
-- **Boot from `rc.conf`:** b1, b7, d1, d5, d24, e18.
+- **Module load, firmware start, reload:** P4 15.1 b1, b7, b22; Z 15.1 d1, d5, d29; P5 15.1 e18, e19; P3 15.1 f1, f2, f3.
+- **Pi 3 Model B:** f1 (scan, association at 2.4 GHz, WPA2-PSK, DHCP, country GB); f2 (everything else marked in the column). The access point cells are ◐: both kinds started 3 of 3 times and no open BSS stayed after a stop, but no client joined and no second radio looked for the beacon. The monitor cell is ◐: modes 1 and 3 captured on channel 1 and channel changes were read back, the chip has no 5 GHz. f3: a kernel panic in `ip6_output()` while `wlan0` is removed, 2 in 31 loads of `0.22.19-t96` and once in 6 loads of `0.22.18-t95`; the runs of f1 and f2 with the same script did not show it.
+- **Boot from `rc.conf`:** b1, b7, d1, d5, d24, e18, f2.
 - **Released binary:** no run of the release file at this version on 15.1. b1 and d1 ran an earlier file.
 - **Card-install script:** host tests only (`tests/test_card.sh`, `test_card_install.sh`, the Windows script on folders). Never run on a card or a board ([install-card.md](install-card.md)).
 - **Scan, 2.4 GHz, WPA2-PSK, DHCP, 5 GHz, traffic, country:** b1, b7; d1, d5. On the Pi 5, e18 covers the WPA2-PSK join and DHCP (3 of 3 boots) and 3 pings after the cold start; the other rows have no run on 15.1.
