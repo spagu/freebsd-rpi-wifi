@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Sourced by tools/unload-gate-test.sh, tools/btc-mode-test.sh,
-# tools/first-join-delay.sh, tools/teardown-race-test.sh and the monitor
-# command of tools/rf-survey.sh (not run on its own): the parts that scripts
-# which take wlan0 down have in common.  Copy it to the board with the
-# script, together with tools/kenv-keep.sh, tools/join-summary.sh,
-# tools/join-count.awk and tools/sysctl-read.c.
+# tools/first-join-delay.sh, tools/teardown-race-test.sh,
+# tools/sae-test.sh and the monitor command of tools/rf-survey.sh (not run
+# on its own): the parts that scripts which take wlan0 down have in common.
+# Copy it to the board with the script, together with tools/kenv-keep.sh,
+# tools/join-summary.sh, tools/join-count.awk and tools/sysctl-read.c.
 #
 # The script sets before the "." command:
 #   blDir    the directory of the script ($(dirname "$0"))
@@ -41,9 +41,11 @@
 #   blRestore        once: wlan0 destroyed, the test module unloaded, the
 #                    kenv values put back, /boot/modules/cywfm.ko loaded and
 #                    the network of rc.conf started, as the board booted; 1
-#                    when no address came or a module step failed.  It never restarts the board and
-#                    never writes /etc/rc.conf, /boot/loader.conf or
-#                    /boot/modules.
+#                    when no address came or a module step failed.  It
+#                    ignores INT, TERM and HUP from its first line on, so a
+#                    signal cannot end it halfway.  It never restarts the
+#                    board and never writes /etc/rc.conf, /boot/loader.conf
+#                    or /boot/modules.
 # The scripts do not set hw.bcm2835.sdhci.pio_mode.
 #
 # CYWFM_BOOT_MODULE (default /boot/modules/cywfm.ko) names the module that
@@ -248,8 +250,12 @@ blWait() {
 	blHasAddr
 }
 
-# The board as it booted, once, also after a failed run or a signal.
+# The board as it booted, once, also after a failed run or a signal.  INT,
+# TERM and HUP are ignored from here on (the commands below inherit that), so
+# a signal during the restore cannot end it halfway: the handler of the
+# script would call blRestore again, which returns at once because of blDone.
 blRestore() {
+	trap '' INT TERM HUP
 	[ "$blDone" = 0 ] || return 0
 	blDone=1
 	service netif stop wlan0 >/dev/null 2>&1

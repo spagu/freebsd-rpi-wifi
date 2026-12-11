@@ -259,6 +259,22 @@ has "TERM: network again" "$LOG" "restore: network again"
 envAfterEqualsBefore "TERM: kenv as before"
 same "TERM: no reader left running" "$(pgrep -f "$bin/sysctl-read" | wc -l | tr -d ' ')" 0
 
+# --- signal while the boot module is loaded at the restore (load 2) -------------------
+reset
+canned
+echo 'hw.cywfm.debug=1' > "$S/env"
+cp "$S/env" "$S/env.before"
+cat > "$S/onload" <<'EOS'
+[ "$n" != 2 ] || kill -TERM $PPID
+EOS
+run 1
+rc=$?
+same "TERM in the restore: exit status 0 (the run itself was good)" "$rc" 0
+same "TERM in the restore: boot module loaded once" "$(grep -c 'kldload .*boot-cywfm.ko' "$S/calls")" 1
+same "TERM in the restore: network started once" "$(grep -c 'netif start wlan0' "$S/order")" 1
+has "TERM in the restore: network again" "$LOG" "restore: network again"
+envAfterEqualsBefore "TERM in the restore: kenv as before"
+
 # --- no address after the restore ------------------------------------------------------
 reset
 STUB_NOADDR=1

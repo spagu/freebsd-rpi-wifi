@@ -434,6 +434,27 @@ has "5g: channel 36" "$S/calls" "ifconfig wlan0 channel 36 up"
 has "5g: channel 165" "$S/calls" "ifconfig wlan0 channel 165 up"
 bootBack "5g"
 
+# The same channel twice, also through 2g: each is visited once, in the order given.
+monReset
+mon CYWFM_CHANNELS="7 1 7 2g 1"
+same "duplicate channels: exit status 0" "$?" 0
+same "duplicate channels: 13 channels set, none twice" "$(grep -c '^ifconfig wlan0 channel' "$S/calls")" 13
+same "duplicate channels: channel 7 once" "$(grep -c '^ifconfig wlan0 channel 7 up' "$S/calls")" 1
+same "duplicate channels: the order is 7, 1, then the rest of 2g" "$(grep '^ifconfig wlan0 channel' "$S/calls" | sed -n '1p;2p;3p' | tr '\n' ' ')" "ifconfig wlan0 channel 7 up ifconfig wlan0 channel 1 up ifconfig wlan0 channel 2 up "
+bootBack "duplicate channels"
+
+# A signal while the restore runs (TERM at the second unload, that of the test
+# module at the end of a good run): the restore is finished, once, and the data exit status stays.
+monReset
+cat > "$S/onunload" <<'EOS'
+[ "$u" != 2 ] || kill -TERM $PPID
+EOS
+mon
+same "TERM during the restore: exit status 0" "$?" 0
+same "TERM during the restore: boot module loaded once" "$(grep -c 'kldload .*boot-cywfm.ko' "$S/calls")" 1
+same "TERM during the restore: network started once" "$(grep -c 'netif start wlan0' "$S/order")" 1
+bootBack "TERM during the restore"
+
 monReset
 printf '1\n6\n' > "$S/refuse"
 mon

@@ -42,6 +42,7 @@ test:
 	sh tests/test_fw_counters.sh
 	sh tests/test_tcp_throughput.sh
 	sh tests/test_sysctl_read.sh
+	sh tests/test_board_lib.sh
 	sh tests/test_unload_gate.sh
 	sh tests/test_btc_mode.sh
 	sh tests/test_first_join_delay.sh

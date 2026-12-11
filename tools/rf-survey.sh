@@ -59,10 +59,11 @@
 # the exit status is 2.  The run lasts about
 #   (CYWFM_DWELL + 2) * channels + the load and the restore
 # seconds, and up to 5 s more per channel for a tcpdump that does not stop at
-# INT (timeout -k 5 kills it).  At the end, also after a failure or INT, TERM, HUP, the board is
-# as it booted (tools/board-lib.sh): monitor wlan0 destroyed, test module
-# unloaded, kenv values back, CYWFM_BOOT_MODULE loaded, the network of
-# rc.conf started; exit 1 when no address comes within CYWFM_NET_WAIT s.
+# INT (timeout -k 5 kills it).  At the end, also after a failure or INT,
+# TERM, HUP, the board is as it booted (tools/board-lib.sh): monitor wlan0
+# destroyed, test module unloaded, kenv values back, CYWFM_BOOT_MODULE
+# loaded, the network of rc.conf started; exit 1 when no address comes
+# within CYWFM_NET_WAIT s.
 # Nothing is written to /etc/rc.conf, /boot/loader.conf or /boot/modules;
 # hw.bcm2835.sdhci.pio_mode is not touched and a load with card_guard and
 # irq_fix both 0 is refused.  Needs next to it: board-lib.sh, kenv-keep.sh,
@@ -71,9 +72,9 @@
 # The scan command starts a scan with `ifconfig wlan0 up scan` and reads the
 # list after CYWFM_SCAN_WAIT s, CYWFM_SCANS times (whether `up scan` waits for
 # the end of the scan itself is not measured; the wait is a reserve to check
-# on a board).  When wlan0 is associated
-# it starts none (a scan of a station in use can disturb the link): it reads
-# the list net80211 holds once, unless CYWFM_SCAN_FORCE=1.  A wlan0 that was
+# on a board).  When wlan0 is associated it starts none (a scan of a station
+# in use can disturb the link): it reads the list net80211 holds once, unless
+# CYWFM_SCAN_FORCE=1.  A wlan0 that was
 # down is put down again at the end.
 #
 # Variables (all optional):
@@ -171,7 +172,15 @@ rfChannels() {
 		esac
 	done
 	set +f
-	channels=${channels# }
+	# each channel once, in the order given
+	rfList=
+	for rfC in $channels; do
+		case " $rfList " in
+		*" $rfC "*) ;;
+		*) rfList="$rfList $rfC" ;;
+		esac
+	done
+	channels=${rfList# }
 }
 
 # rfParse mode file: the text to stdout, the CSV to $csv when it is set.
