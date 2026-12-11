@@ -1,0 +1,9 @@
+cywfm is a FreeBSD kernel module for the Cypress/Broadcom Wi-Fi chips
+(CYW43455, CYW43456, CYW43436s, CYW43430) on Raspberry Pi 3, 4, 400, 5 and
+Zero 2 W boards. It attaches to the SDIO bus, downloads the firmware and
+presents a net80211 wlan(4) interface.
+
+The package also installs the firmware, NVRAM and regulatory files under
+/boot/firmware, named per board as the module asks for them. The firmware
+files are redistributed under the Cypress and Synaptics licences shipped
+with the package.
