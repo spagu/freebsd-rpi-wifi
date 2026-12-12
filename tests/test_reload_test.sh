@@ -77,7 +77,7 @@ hw.cywfm.version) echo 0.1.0-a ;;
 hw.cywfm.card_intr|hw.cywfm.f2_block|hw.cywfm.bus_hs) echo -1 ;;
 hw.cywfm.bus_hs_why) echo "default speed" ;;
 hw.cywfm.tx_drop.bus) echo 0 ;;
-hw.cywfm) printf "hw.cywfm.flow_stops: 3\nhw.cywfm.scan_busy: 1\nhw.cywfm.scan_join_cancels: 2\nhw.cywfm.scans: 9\n" ;;
+hw.cywfm) printf "hw.cywfm.flow_stops: 3\nhw.cywfm.scan_busy: 1\nhw.cywfm.scan_join_cancels: 2\nhw.cywfm.scan_noise_odd: 4\nhw.cywfm.scans: 9\n" ;;
 *) echo 7 ;;
 esac'
 stub iperf3 'ls "$TMPDIR" >> $S/tmpnames; f=$S/tx; for a in "$@"; do [ "$a" = -R ] && f=$S/rx; done
@@ -310,6 +310,7 @@ same "restore: the boot module is loaded last" "$(tail -n 1 "$S/order")" kldload
 has "restore: card_intr removed" "$S/kenv" '-u hw.cywfm.card_intr'
 has "counters line: flow_stops" "$LOG" 'counters: flow_stops: 3 '
 has "counters line: scan_busy and scan_join_cancels" "$LOG" 'scan_busy: 1 scan_join_cancels: 2 '
+has "counters line: scan_noise_odd" "$LOG" 'scan_join_cancels: 2 scan_noise_odd: 4 '
 hasNot "counters line: other counters left out" "$LOG" ' scans: 9'
 
 # --- the operator's kenv values are back after the run ---------------------

@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
   - Host-tested (`tests/test_board.c`, `tests/test_firmware.sh`); not compiled for `sdiob`.
 
 ### Changed
+- **Scripts, no module change.** `tools/reload-test.sh` logs `scan_noise_odd` in the `counters:` line of every network cycle (host test in `tests/test_reload_test.sh`; not run on a board). The header of `tools/rf-survey.sh` now says what a signal does while `monitor` puts the board back: it is dropped, the restore runs to its end, no `interrupted` line is logged and the exit status stays that of the survey (measured on a Pi 3 Model B with TERM, 3 of 3).
 - **Raspberry Pi 3 Model B: more runs of `0.22.18-t95`.** Self-test, 20 loads each with `irq_fix` 1 and 0, the teardown race (60 of 60), the unload gate (20 of 20), `btc_mode`, reloads with a ping flood and with card interrupt, block mode and high-speed bus on and off (20 of 20 each), TCP (median 29.5 Mbit/s towards the board, 26.7 from it), the monitor interface, the access point started without a client, and 3 of 3 boots from `rc.conf`. [docs/boards.md](docs/boards.md#raspberry-pi-3-model-b), [docs/test-matrix.md](docs/test-matrix.md).
 
 ### Fixed

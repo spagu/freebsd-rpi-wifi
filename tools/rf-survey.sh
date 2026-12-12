@@ -64,7 +64,13 @@
 # TERM, HUP, the board is as it booted (tools/board-lib.sh): monitor wlan0
 # destroyed, test module unloaded, kenv values back, CYWFM_BOOT_MODULE
 # loaded, the network of rc.conf started; exit 1 when no address comes
-# within CYWFM_NET_WAIT s.
+# within CYWFM_NET_WAIT s.  A signal that arrives while the board is being
+# put back is caught and dropped (board-lib.sh, blRestore): the restore runs
+# to its end, no "interrupted" line is logged and the exit status is the one
+# the run had earned by then, 0 after a complete survey (measured on a Pi 3
+# Model B with TERM, 3 of 3).  The survey was complete before the restore
+# began, so the status stays that of the survey; a caller that sent the
+# signal cannot tell from the status that it arrived.
 # Nothing is written to /etc/rc.conf, /boot/loader.conf or /boot/modules;
 # hw.bcm2835.sdhci.pio_mode is not touched and a load with card_guard and
 # irq_fix both 0 is refused.  Needs next to it: board-lib.sh, kenv-keep.sh,
