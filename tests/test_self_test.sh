@@ -197,12 +197,60 @@ reset; sed -i.bak '/inet /d' "$S/ifconfig"
 is "no address: fails" "$(run)" 1
 has "no address: said" "no IPv4 address on wlan0"
 
+pingFile() {	# pingFile received: a 20-ping summary with that many answers
+	lostN=$((20 - $1))
+	printf '%s\n' "20 packets transmitted, $1 packets received, $((lostN * 5)).0% packet loss" \
+	    'round-trip min/avg/max/stddev = 9/10/12/0.5 ms' > "$S/ping"
+}
+
+reset; pingFile 19
+is "1 of 20 lost: passes" "$(run)" 0
+has "1 of 20 lost: shown" "| Ping, 20 to the default router | ok | 1 of 20 lost (5.0%), within the limit of 2; round trip min/avg/max/stddev = 9/10/12/0.5 ms |"
+has "1 of 20 lost: result" "- Result: passed"
+
+reset; pingFile 18
+is "2 of 20 lost: passes" "$(run)" 0
+has "2 of 20 lost: shown" "2 of 20 lost (10.0%), within the limit of 2; round trip"
+has "2 of 20 lost: result" "- Result: passed"
+
+reset; printf '%s\n' '20 packets transmitted, 18 packets received, 10.0% packet loss' 'round-trip min/avg/max/stddev = 9/10/12/0.5 ms' > "$S/ping"
+is "10.0% lost: passes" "$(run)" 0
+
+reset; pingFile 17
+is "3 of 20 lost: fails" "$(run)" 1
+has "3 of 20 lost: shown" "| Ping, 20 to the default router | FAIL | 3 of 20 lost (15.0%), above the limit of 2;"
+has "3 of 20 lost: result" "Result: 1 step(s) FAILED"
+
 reset; printf '%s\n' '20 packets transmitted, 15 packets received, 25.0% packet loss' 'round-trip min/avg/max/stddev = 9/10/12/0.5 ms' > "$S/ping"
-is "lost pings: fails" "$(run)" 1
-has "lost pings: counted" "25.0% lost"
+is "25 percent lost: fails" "$(run)" 1
+has "25 percent lost: counted" "5 of 20 lost (25.0%), above the limit of 2"
+
+reset; printf '%s\n' '20 packets transmitted, 0 packets received, 100.0% packet loss' > "$S/ping"
+is "all lost: fails" "$(run)" 1
+has "all lost: shown" "20 of 20 lost (100.0%), above the limit of 2"
+has "all lost: result" "Result: 1 step(s) FAILED"
+
+reset; printf '%s\n' '20 packets transmitted, 18 packets received, 10.0% packet loss' > "$S/ping"
+is "no round trip line: passes" "$(run)" 0
+
+# Only the percentage in the summary line: the same limit applies.
+reset; printf '%s\n' 'PING summary: 10.0% packet loss' > "$S/ping"
+is "percentage only, 10.0: passes" "$(run)" 0
+has "percentage only, 10.0: shown" "2 of 20 lost (10.0%), within the limit of 2"
+reset; printf '%s\n' 'PING summary: 15.0% packet loss' > "$S/ping"
+is "percentage only, 15.0: fails" "$(run)" 1
 
 reset; : > "$S/ping"
 is "no ping answer: fails" "$(run)" 1
+has "no ping answer: said" "| Ping, 20 to the default router | FAIL | no answer"
+has "no ping answer: result" "Result: 1 step(s) FAILED"
+
+# A limit set in the environment: 0 allows no loss, 5 allows 5.
+reset; pingFile 19
+is "limit 0, 1 lost: fails" "$(CYWFM_PING_LOST_MAX=0 run)" 1
+reset; pingFile 15
+is "limit 5, 5 lost: passes" "$(CYWFM_PING_LOST_MAX=5 run)" 0
+has "limit 5: shown" "within the limit of 5"
 
 reset; : > "$S/route"
 is "no default route: passes" "$(run)" 0

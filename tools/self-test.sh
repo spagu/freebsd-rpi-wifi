@@ -15,7 +15,10 @@
 # unloaded again and a wlan0 it created is destroyed, unless -k is given.
 # It joins no network by itself: with wlan0 already associated
 # (rc.conf, or wpa_supplicant started by hand) the association, the
-# lease and 20 pings to the default router are checked too.
+# lease and 20 pings to the default router are checked too.  The ping step
+# passes with up to CYWFM_PING_LOST_MAX lost pings (default 2 of 20): a
+# 2.4 GHz link that works loses a ping now and then.  Lost pings are
+# shown in the row either way.
 # A board without a profile in the module is refused before any load.
 #
 # Two rules keep the run from disturbing or misjudging a board that is on
@@ -58,6 +61,7 @@ shift $((OPTIND - 1))
 [ $# -eq 0 ] || usage
 [ "$(id -u)" -eq 0 ] || { echo "$0: run as root" >&2; exit 77; }
 
+pingLostMax=${CYWFM_PING_LOST_MAX:-2}
 fails=0
 rows=
 detail=$(mktemp) || exit 1
@@ -174,9 +178,25 @@ if [ "$stage" = net80211 ] && isAssociated; then
 	router=$(route -n get default 2>/dev/null | awk '/gateway:/ { print $2 }')
 	if [ -n "$router" ]; then
 		ping=$(ping -c 20 -i 0.2 -q "$router" 2>&1 | tail -2)
-		lost=$(echo "$ping" | sed -n 's/.* \([0-9.]*\)% packet loss.*/\1/p')
-		if [ "${lost:-100}" = "0.0" ] || [ "${lost:-100}" = "0" ]; then res=ok; else res=FAIL; fi
-		row "Ping, 20 to the default router" $res "${lost:-no answer, 100}% lost, $(echo "$ping" | sed -n 's/^round-trip/round trip/p')"
+		sent=$(echo "$ping" | sed -n 's/^\([0-9]*\) packets transmitted.*/\1/p')
+		got=$(echo "$ping" | sed -n 's/.*, \([0-9]*\) packets received.*/\1/p')
+		pct=$(echo "$ping" | sed -n 's/.* \([0-9.]*\)% packet loss.*/\1/p')
+		rtt=$(echo "$ping" | sed -n 's/^round-trip/round trip/p')
+		if [ -n "$sent" ] && [ -n "$got" ]; then
+			nLost=$((sent - got))
+		elif [ -n "$pct" ]; then	# no counts: whole percent of 20, rounded up
+			sent=20; nLost=$(( (${pct%%.*} * 20 + 99) / 100 ))
+		else
+			nLost=
+		fi
+		if [ -z "$nLost" ]; then
+			res=FAIL; txt="no answer, 100% lost"; sep=", "
+		else
+			if [ "$nLost" -le "$pingLostMax" ]; then res=ok; lim=within; else res=FAIL; lim=above; fi
+			if [ "$nLost" -eq 0 ]; then txt="${pct:-0.0}% lost"; sep=", "
+			else sep="; "; txt="$nLost of $sent lost (${pct:-?}%), $lim the limit of $pingLostMax"; fi
+		fi
+		row "Ping, 20 to the default router" $res "$txt${rtt:+$sep$rtt}"
 	else
 		row "Ping" skip "no default route"
 	fi
