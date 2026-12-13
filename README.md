@@ -96,7 +96,8 @@ Each item has run on a tested board.
 - **A normal `wlan0`:** a net80211 interface for `ifconfig(8)`, `wpa_supplicant(8)`, `dhclient(8)` and `rc.conf(5)`.
 - **Station mode** at 2.4 GHz on every tested board and at 5 GHz on the Pi 4.
 - **WPA2-PSK** and open networks.
-- **Access point mode** with `hostapd(8)` ([test plan](docs/hostap-test-plan.md)).
+- **Access point mode** with `hostapd(8)`, open and WPA2-PSK, with clients on the Pi 5 and the Zero 2 W ([test plan](docs/hostap-test-plan.md), [runs](docs/boards.md)).
+- **IPv6** as a station: link-local, global and ULA addresses on the Pi 3 Model B, Pi 4 and Pi 5 ([docs/boards.md](docs/boards.md)).
 - **Start at boot** from `rc.conf(5)`.
 - **Reassociation** after the access point restarts.
 - **Safe interface teardown:** `ifconfig wlan0 destroy` waits for ioctls in progress ([design](docs/vap-teardown-and-scan-design.md)).
@@ -107,7 +108,7 @@ Each item has run on a tested board.
 - **Firmware files** and their licences in the repository ([firmware/README.md](firmware/README.md)).
 - **Pi 4 SD card interrupt workaround,** on by default (`hw.cywfm.irq_fix`).
 - **Diagnostics:** counters, tunables and firmware probes under `sysctl hw.cywfm` ([docs/sysctl.md](docs/sysctl.md)).
-- **Signal survey** of the Wi-Fi channels with `tools/rf-survey.sh`, per channel from scans or from a monitor interface; run on the Pi 3 Model B ([docs/development.md](docs/development.md)).
+- **Signal survey** of the Wi-Fi channels with `tools/rf-survey.sh`, per channel from scans or from a monitor interface; run on the Pi 3 Model B and the Pi 5 ([docs/development.md](docs/development.md)).
 - **Scripts for a board not yet reported:** a board report and a self-test ([Test your board](#test-your-board)).
 - **Host tests** for the code that needs no kernel.
 
@@ -149,7 +150,7 @@ Each is switched on with a loader tunable and leaves the module as it is when of
 | 802.11w | `hw.cywfm.mfp` | protected management frames ([doc](docs/net80211-design.md)) |
 | WPA3-SAE, driver side | `hw.cywfm.sae` | passes the SAE exchange between the firmware and a `wpa_supplicant` with external SAE (Pi 4 and Pi 5 chips); FreeBSD 15.1 has no such `wpa_supplicant` yet, so WPA3 joins do not work ([doc](docs/wpa3-sae.md)) |
 | Hidden SSID without a restart | `hw.cywfm.ap_hide_live` | access point: `ifconfig wlan0 hidessid` on a running network takes effect without restarting it ([doc](docs/sysctl.md)) |
-| Monitor interface | `hw.cywfm.monitor` | `wlanmode monitor` with radiotap headers for `tcpdump(1)`; run on the Zero 2 W and the Pi 4 ([doc](docs/monitor-mode.md)) |
+| Monitor interface | `hw.cywfm.monitor` | `wlanmode monitor` with radiotap headers for `tcpdump(1)`; run on the Zero 2 W, the Pi 4, the Pi 3 Model B and the Pi 5 ([doc](docs/monitor-mode.md)) |
 | Access point start retry | `hw.cywfm.ap_up_retry` | starts again an interface-up that net80211 dropped; on by default, 0 switches it off; run on the Pi 4 and the Zero 2 W ([doc](docs/hostap-net80211.md)) |
 | Station rejoin | `hw.cywfm.join_ie_rejoin` | leaves and joins again once when the first WPA2 request carried another element than `wpa_supplicant` gave; on by default, `0` switches it off ([doc](docs/net80211-design.md)) |
 | Probe burst before the first join | `hw.cywfm.join_seq_burst` | sends 1 to 16 probe requests on the join's channel before the first join after a load; off by default ([doc](docs/sysctl.md)) |

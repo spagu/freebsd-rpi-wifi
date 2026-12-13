@@ -262,7 +262,7 @@ Set with `kenv` before `kldload`, or in `/boot/loader.conf`. Those marked *live*
 
 - `mon_probe`: Run on the Zero 2 W only. 0 sends nothing, logs nothing and leaves the receive path as it is; the tunable `monitor` uses the same command on its own. [monitor-mode.md](monitor-mode.md), section 7.
 
-- `monitor`: Run on the Zero 2 W and the Pi 4, measured. [monitor-mode.md](monitor-mode.md), section 8.
+- `monitor`: Run on the Zero 2 W, the Pi 4, the Pi 3 Model B and the Pi 5, measured. [monitor-mode.md](monitor-mode.md), section 8.
 
   The frame format comes from the chip table. On the CYW43455 (Pi 4, Pi 5) a 64-byte receive status header precedes each frame and the module strips it. The frame keeps its FCS (radiotap flag `FCS`) and its duration, and rate, channel and signal come from the header ([monitor-mode.md](monitor-mode.md) 8.11).
 

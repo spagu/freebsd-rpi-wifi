@@ -728,7 +728,7 @@ In monitor mode it adds a histogram of the radiotap signal per channel.
 The values are readings of the chip in dBm and are not calibrated.
 Use them to compare channels on one board, not as a measurement.
 The monitor part takes the link away from the station interface.
-Run on the Raspberry Pi 3 Model B.
+Run on the Raspberry Pi 3 Model B and the Raspberry Pi 5.
 .Pp
 On the BCM43430 family the firmware writes the signal, or 0, over bytes 2
 and 3 of each frame, where the duration belongs, so the FCS no longer fits
@@ -740,7 +740,7 @@ must come before the other arguments of
 .Cm create .
 Other values count as 0, and net80211 then refuses the mode with
 .Dq MONITOR mode not supported .
-Run on the Zero 2 W and the Pi 4.
+Run on the Zero 2 W, the Pi 4, the Pi 3 Model B and the Pi 5.
 Default 0.
 Read at load.
 .It Va ap_* , ap2_* , iface_create_ver

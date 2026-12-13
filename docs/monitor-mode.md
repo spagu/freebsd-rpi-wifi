@@ -409,7 +409,7 @@ What the driver does with them (`cywfmMonFrameParse()` and `cywfmMonFrameScrub()
 
 Options weighed: keeping the FCS and the flag (zm2's behaviour) leaves a check that fails on more than half the frames; marking frames with the radiotap flag "bad FCS" (0x40) would call good frames bad and would need the same CRC to choose which; putting the duration back would need a CRC and the solve above per frame in the poll thread of a Zero 2 W, for a field no tool needs. Stripping is the simplest of these that does not mislead.
 
-The Pi 4's firmware hands frames over in another form (U10, 8.11): there the FCS is right on every frame as received and is kept. The Pi 5 has the same chip and was not run.
+The Pi 4's firmware hands frames over in another form (U10, 8.11): there the FCS is right on every frame as received and is kept. The Pi 5 has the same chip; every frame of its channel 36 captures carried a signal field, and the FCS was not checked there (measured, [boards.md](boards.md#pi-5-reload-gate-monitor-signal-survey-and-access-point-02221-t98)).
 
 With `mon_probe` 1 the M3 log lines still show the bytes as received: the probe reads the receive buffer, and only the mbuf copy is changed (read in source, not run).
 
