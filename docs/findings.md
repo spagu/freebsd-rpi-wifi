@@ -68,7 +68,7 @@ Read from the code; nothing was built or run.
 - Patch 01 adds a global mutex taken in the SDHCI interrupt handler for both the Wi-Fi and the SD-card controller, and the driver sets the controller IRQ's CPU affinity itself.
 - Patch 02 changes the size of `struct ieee80211vap` (kernel binary interface of every wlan module) and adds a fixed Extended Capabilities element to association requests of all drivers.
 - Power: neither driver nor patches touch `WL_ON` or the power sequence; it relies on the state left by the boot firmware. Nothing in the repository mentions `dtoverlay=mmc` or `config.txt`.
-- MAC address is read from the firmware; the shipped NVRAM contains a fixed `macaddr`. Whether the address ends up unique per board is **untested**.
+- MAC address is read from the firmware; the shipped NVRAM contains a fixed `macaddr`. The address is not unique on every board: the Pi 5 comes up with that fixed address (measured; [mac-address.md](mac-address.md)).
 - Licences: BSD-2-Clause; `bwfm_chip.*`, `bwfmreg.h`, `bwfm_sdio_regs.h` BSD-2-Clause and ISC; `bwfm_sdpcm.*` ISC. No GPL code. Reuse requires keeping both notices.
 - Project state: one author, 3 commits, no tests, no issues. Lengths from the chip are checked in the SDPCM, BCDC and event paths. No scripts, nothing fetched or executed at build time; the only binaries are firmware images.
 
