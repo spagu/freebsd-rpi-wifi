@@ -37,17 +37,24 @@ On the Pi 4 each load drives `WL_ON` low for 100 ms, then high, and waits 250 ms
 
 ## Writing the address
 
-`cywfmVarSet()` and `cywfmVarSetIf()` write any variable (read: `driver/cywfm_ctlvar.c` 115-139); `fw_get=<name>:<hex>` does it at run time ([sysctl.md](sysctl.md), line 285). `WLC_UP` goes out only at scan, join or interface up (read: `driver/cywfm_scan.c` 243, `driver/cywfm_wlan.c` 557), so a write placed before the `cur_etheraddr` read finds the radio down. Whether the firmware takes it, and whether it must be down, is unverified. The second interface's address is derived from `sc->mac` (read: `driver/cywfm_iface.c` 131-133, `driver/cywfm_wlif.h` 48-50), so two boards on the default share that one too.
+`cywfmVarSet()` and `cywfmVarSetIf()` write any variable (read: `driver/cywfm_ctlvar.c` 115-139); `fw_get=<name>:<hex>` does it at run time ([sysctl.md](sysctl.md), line 285). `WLC_UP` goes out only at scan, join or interface up (read: `driver/cywfm_scan.c` 243, `driver/cywfm_wlan.c` 557), so a write placed before the `cur_etheraddr` read finds the radio down. The second interface's address is derived from `sc->mac` (read: `driver/cywfm_iface.c` 131-133, `driver/cywfm_wlif.h` 48-50), so two boards on the default share that one too.
+
+Measured on the Pi 5 with module 0.22.21-t98, one run:
+
+- A write of a locally administered address to `cur_etheraddr` after the load, before `wlan0` exists, returns errno 0. `cur_etheraddr` then reads the new address and `perm_etheraddr` still reads the NVRAM default.
+- `wlan0` created with the same address as `wlanaddr` joined the WPA2 network, got a DHCP lease different from the board's usual one, and answered 20 of 20 pings to the router and 3 of 3 to the Pi 4. Another host on the network had the new address in its ARP table for that lease.
+- A second write while the station was associated also returned errno 0 and `cur_etheraddr` read the second address, but the link stopped: 5 pings to the router got no answer. The write belongs before the radio comes up.
+- The address does not survive an unload: three loads without a write each read the NVRAM default in both variables.
 
 ## net80211 and ifconfig
 
-`wlanaddr` sets `IEEE80211_CLONE_MACADDR`, and net80211 then passes `icp_macaddr` instead of `ic_macaddr` (read: `ieee80211_ioctl.h` 881, `ieee80211_freebsd.c` 156-157) on to `ether_ifattach()` (read: `ieee80211.c` 710). `cywfmApVapCheck()` refuses it for an access point on the primary interface (read: `driver/cywfm_apif.c` 223-227). A primary station takes it into the ifnet while the firmware keeps its own address (read: `driver/cywfm_wlan.c` 460-496), and `ifconfig wlan0 ether` reaches no driver method (read: `ieee80211_freebsd.c` 1128-1131); the effect on air is unverified. `ether_gen_addr_byname()` derives a stable address from `kern.hostuuid`, or a random one without it (read: `if_ethersubr.c` 1477-1521).
+`wlanaddr` sets `IEEE80211_CLONE_MACADDR`, and net80211 then passes `icp_macaddr` instead of `ic_macaddr` (read: `ieee80211_ioctl.h` 881, `ieee80211_freebsd.c` 156-157) on to `ether_ifattach()` (read: `ieee80211.c` 710). `cywfmApVapCheck()` refuses it for an access point on the primary interface (read: `driver/cywfm_apif.c` 223-227). A primary station takes it into the ifnet while the firmware keeps its own address (read: `driver/cywfm_wlan.c` 460-496), and `ifconfig wlan0 ether` reaches no driver method (read: `ieee80211_freebsd.c` 1128-1131). With the same address written to `cur_etheraddr` first, a station created with `wlanaddr` works (measured on the Pi 5, above); with the two addresses different the effect on air is unverified. `ether_gen_addr_byname()` derives a stable address from `kern.hostuuid`, or a random one without it (read: `if_ethersubr.c` 1477-1521).
 
 ## Design options
 
 | Option | Needs |
 | --- | --- |
-| Write a board address when the firmware reports the NVRAM default | the default from the packed NVRAM; a source per board (mailbox on FDT boards, none yet on the Pi 5); a working `cur_etheraddr` write |
+| Write a board address when the firmware reports the NVRAM default | the default from the packed NVRAM; a source per board (mailbox on FDT boards; on the Pi 5 the SMBIOS serial is a candidate); the `cur_etheraddr` write, which works on the Pi 5 before the radio is up |
 | Tunable `hw.cywfm.macaddr` | a unicast check, the same write, a man page entry |
 | `wlanaddr` on the primary station | the write before `WLC_UP`, a refusal while up |
 | `ether_gen_addr_byname()` as fallback | a stable `kern.hostuuid`; stable per installation, not per board |
@@ -55,8 +62,8 @@ On the Pi 4 each load drives `WL_ON` low for 100 ms, then high, and waits 250 ms
 
 ## To measure before a design
 
-- Pi 5: a `cur_etheraddr` write before `WLC_UP`: does it read back and show on air? (Not measured: the board was not reachable.)
 - Pi 4: the access point with a client, and the Pi 4 alone as a 2.4 GHz station of the Pi 5's access point, with the address of each board known.
 - Pi 4: `chip_state` (PMU `res_state`) and an OTP read in the good and in the default state, and whether a monitor load brings the default on at all (a series of plain loads against a series with `hw.cywfm.monitor=1`).
 - Pi 3 B and Zero 2 W: `hw.cywfm.mac` against the NVRAM default.
-- Pi 5 under UEFI: does SMBIOS or ACPI carry the board serial or an address?
+- Pi 5 under UEFI: SMBIOS carries a 16-character system serial, equal to the planar serial, and a system UUID (measured, `kenv`). Whether the serial is the board's own and whether ACPI carries an address is not checked.
+- Pi 4: the same `cur_etheraddr` write, in the good state and in the default state.
