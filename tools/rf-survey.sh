@@ -77,15 +77,16 @@
 # rf-survey.awk; the commands tcpdump and timeout.
 #
 # The scan command starts a scan with `ifconfig wlan0 up scan` and reads the
-# list after CYWFM_SCAN_WAIT s, CYWFM_SCANS times (on a Pi 3 Model B `up scan`
-# returned after the scan and the list was current at once, so the wait was
-# not needed there; it stays as a reserve for other boards).  When wlan0 is associated it starts none (a scan of a station
-# in use can disturb the link): it reads the list net80211 holds once, unless
+# list after CYWFM_SCAN_WAIT s, CYWFM_SCANS times.  The wait is 0 by default:
+# `up scan` returns after the scan with the list current (read at 0 to 4 s on
+# a Pi 3 Model B; 0 against 4 s gave the same rows on a Pi 4 and a Pi 5).
+# When wlan0 is associated it starts none (a scan of a station in use can
+# disturb the link): it reads the list net80211 holds once, unless
 # CYWFM_SCAN_FORCE=1.  A wlan0 that was
 # down is put down again at the end.
 #
 # Variables (all optional):
-#   CYWFM_SCANS (3), CYWFM_SCAN_WAIT (4), CYWFM_SCAN_FORCE (0)
+#   CYWFM_SCANS (3), CYWFM_SCAN_WAIT (0), CYWFM_SCAN_FORCE (0)
 #   CYWFM_CHANNELS  channel numbers, or 2g (1 to 13) or 5g (36 to 165);
 #                   default 2g.  The 5 GHz channels with radar detection may
 #                   be silent in monitor mode: a result of 0 frames there is
@@ -128,7 +129,7 @@ rfNumber() {	# rfNumber name value minimum
 }
 
 scans=${CYWFM_SCANS:-3}
-scanWait=${CYWFM_SCAN_WAIT:-4}
+scanWait=${CYWFM_SCAN_WAIT:-0}
 scanForce=${CYWFM_SCAN_FORCE:-0}
 dwell=${CYWFM_DWELL:-10}
 settle=${CYWFM_SETTLE:-1}
