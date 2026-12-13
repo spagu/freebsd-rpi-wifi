@@ -26,6 +26,7 @@ FreeBSD ships no driver for the Wi-Fi chip on Raspberry Pi boards. `cywfm` is on
 | Pi 4 Model B Rev 1.4 | CYW43455 | 2.4 + 5 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
 | Pi Zero 2 W Rev 1.0 | 43430 family | 2.4 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
 | Pi 3 Model B Rev 1.2 | 43430 family | 2.4 GHz | ✓ **works**: [test matrix](docs/test-matrix.md) |
+| Pi 4 Model B Rev 1.2 | CYW43455 | 2.4 + 5 GHz | ● reported working by a user as a 2.4 GHz station: [report](https://github.com/spagu/freebsd-rpi-wifi/issues/3) |
 | Pi 4 Model B, other revisions | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 | Compute Module 4 (wireless) | CYW43455 or CYW43456 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 | Pi 400 | CYW43456 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
@@ -34,7 +35,7 @@ FreeBSD ships no driver for the Wi-Fi chip on Raspberry Pi boards. `cywfm` is on
 | Pi 5 Model B | CYW43455 | 2.4 + 5 GHz | ✓ **works**: [Pi 5 notes](docs/pi5.md) |
 | Compute Module 5, Pi 500 | CYW43455 | 2.4 + 5 GHz | ◌ expected to work, [report wanted](#test-your-board) |
 
-Every board runs the stock GENERIC kernel; the Pi 5 starts through UEFI firmware. ✓ ran here. ◌ has the same chip as a tested board and nobody has reported a run yet. Per board: [docs/boards.md](docs/boards.md).
+Every board runs the stock GENERIC kernel; the Pi 5 starts through UEFI firmware. ✓ ran here. ● ran on a user's board, from their report. ◌ has the same chip as a tested board and nobody has reported a run yet. Per board: [docs/boards.md](docs/boards.md).
 
 ## FreeBSD versions
 

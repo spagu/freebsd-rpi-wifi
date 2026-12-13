@@ -9,6 +9,7 @@ The chip of every board other than the Pi 4 Model B, the Pi Zero 2 W and the Pi 
 | Board | Wi-Fi chip | Bands | Kernel | FreeBSD 15 | Tested |
 | --- | --- | --- | --- | --- | --- |
 | Pi 4 Model B Rev 1.4 | CYW43455 (`0x4345` rev 6, read from the chip) | 2.4 and 5 GHz | GENERIC | arm64, 15.1 | **yes**; newest run `0.22.13-t90`. See [Raspberry Pi 4 Model B](#raspberry-pi-4-model-b) |
+| Pi 4 Model B Rev 1.2 | CYW43455 (rev 6, firmware 7.45.286, from a user's self-test report) | 2.4 and 5 GHz | GENERIC | arm64, 15.1 | by a user, `0.22.19-t96`: bring-up to `net80211`, a WPA2-PSK join on channel 6 with country JP, an IPv4 address and 18 of 20 pings to the router; error counters 0. Not run here; 5 GHz and the other modes are not in the report. [Report](https://github.com/spagu/freebsd-rpi-wifi/issues/3) |
 | Pi 4 Model B, other revisions | CYW43455 **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Compute Module 4 (wireless variants) | CYW43455 or CYW43456 by variant (the firmware repository carries files for both) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no |
 | Pi 400 | CYW43456 (`0x4345` rev 9) **unverified** | 2.4 and 5 GHz | GENERIC | arm64 | no; chip selection and firmware fetch are in the module, never run |
