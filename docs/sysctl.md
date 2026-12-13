@@ -577,7 +577,7 @@ The layout is that of `wl_wme_cnt_t` in the Broadcom headers and was checked on 
 
 - Access point, wide and DFS channels (never run): `chanspecs` gives counts of the firmware's last `chanspecs` list per width, skipped entries (among them a chanspec with a control channel above 255, or 2.4 GHz at 80 or 160 MHz, which is refused), and 5 GHz channels marked radar and not for an access point; `not read` with `ap_wide` 0. `ap_chanspec` is the chanspec sent at the last BSS start; the one read back is in the log. `ap_dfs_state` is `none`, `cac` (data gate closed, waiting for the firmware), `service`, or `stopped`, which is kept until the next start. `ap_dfs_stops` counts BSS stops on a radar channel; the reason is in the log.
 
-- Station join: No status 6 event has occurred since the fix.
+- Station join: one status 6 event has been seen on a board, in a load on the Pi 4; the join went on (measured).
 
   `join_ie_differs` counts joins whose association request, as `assoc_req_ies` reports it, carried another RSN or WPA element than the one the join gave the firmware. The check reads the elements from byte 0 Each one is logged `cywfm: join: request has RSN capabilities 0x...., wpa_supplicant's element 0x....` when only the capabilities differ, else `cywfm: join: request element against wpa_supplicant's: element differs`. `no RSN or WPA element sent` and `request elements not readable` are logged and not counted. It needs `assoc_info` 1 ([net80211-design.md](net80211-design.md#the-element-in-the-request-and-in-message-2-of-4)).
 
