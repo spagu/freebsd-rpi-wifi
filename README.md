@@ -1,3 +1,5 @@
+> **This repository has moved.** The code is now in [`drivers/wifi` of spagu/freebsd-rpi-drivers](https://github.com/spagu/freebsd-rpi-drivers/tree/main/drivers/wifi). New work and releases happen there; this repository stays for its history.
+
 <h1 align="center">freebsd-rpi-wifi</h1>
 
 <p align="center"><b>cywfm</b>: FullMAC driver for the on-board Wi-Fi (Broadcom/Cypress chip on SDIO) of the Raspberry Pi under FreeBSD.</p>
